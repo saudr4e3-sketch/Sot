@@ -4,12 +4,10 @@ const path = require('path');
 const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
-  // هذا السطر هو الحل الجذري لمنع الـ Hang أثناء البناء
   typescript: {
     tsconfigPath: './tsconfig.json',
   },
   images: {
-    // نطاقات CDN موثوقة لصور اللاعبين — أضفت نطاقات شائعة وموثوقة
     domains: [
       'cdn.sofifa.net',
       'cdn.sofifa.com',
@@ -19,7 +17,6 @@ const nextConfig = {
       'lh3.googleusercontent.com',
       'platform-lookaside.fbsbx.com'
     ],
-    // ضبط قواعد remotePatterns لضمان التوافق مع المسارات المحتملة على هذه النطاقات
     remotePatterns: [
       { protocol: 'https', hostname: 'cdn.sofifa.net', pathname: '/**' },
       { protocol: 'https', hostname: 'cdn.sofifa.com', pathname: '/**' },
@@ -33,10 +30,9 @@ const nextConfig = {
     minimumCacheTTL: 60
   },
   env: {
-    NEXT_PUBLIC_WS_URL: process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:8000',
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api',
+    NEXT_PUBLIC_WS_URL: process.env.NEXT_PUBLIC_WS_URL || 'https://osm-fut-backend.onrender.com',
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com',
   },
-  // إضافة إعدادات الـ Webpack لتعريف المسارات المختصرة
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
