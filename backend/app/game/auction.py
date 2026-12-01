@@ -5,6 +5,7 @@ OSM FUT Dual Battle - Advanced Auction & Game Logic Engine
 """
 
 import random
+import string
 import uuid
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
@@ -20,17 +21,21 @@ POSITION_DISPLAY = {
 }
 
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
-# توليد بيانات ضخمة وواقعية (50 حارس، 50 مدافع، 50 وسط، 50 هجوم، 50 مدرب)
 def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
     db = {"GK": [], "DEF": [], "MID": [], "ATT": [], "COACH": []}
     
-    first_names = ["محمد", "أحمد", "عمر", "خالد", "يوسف", "إبراهيم", "كريستيانو", "ليونيل", "كيفين", "كيليان", "جود", "فينيسيوس", "ر[...]"]
-    last_names = ["الدوسري", "العمري", "البلوي", "المالكي", "الشهري", "سيلفا", "موسيالا", "رودريغو", "بيلينغهام", "مبابي", "هال�[..."]
+    first_names = [
+        "محمد", "أحمد", "عمر", "خالد", "يوسف", "إبراهيم", "كريستيانو",
+        "ليونيل", "كيفين", "كيليان", "جود", "فينيسيوس", "رودري", "إيرلينغ", "لامين"
+    ]
+    last_names = [
+        "الدوسري", "العمري", "البلوي", "المالكي", "الشهري", "سيلفا",
+        "موسيالا", "رودريغو", "بيلينغهام", "مبابي", "هالاند", "يامال", "ميسي", "رونالدو"
+    ]
 
     for pos in ["GK", "DEF", "MID", "ATT"]:
         for i in range(1, 51):
             name = f"{random.choice(first_names)} {random.choice(last_names)} {i}"
-            # تدرج القوة: من ضعيف (70) إلى وسط (82) إلى قوي/أسطوري (94)
             if i <= 15:
                 tier = "weak"
                 ovr = random.randint(70, 76)
@@ -54,7 +59,6 @@ def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
                 "image": f"https://cdn.sofifa.net/players/0{random.randint(100,999)}/24_120.png"
             })
 
-    # 50 مدرباً
     coach_styles = ["هجومي شامل", "دفاع حديدي", "استحواذ وسط", "مرتدات سريعة"]
     for i in range(1, 51):
         db["COACH"].append({
@@ -71,47 +75,99 @@ def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
 
 GLOBAL_PLAYERS_DB = generate_massive_database()
 
+
+def normalize_room_code(code: Optional[str]) -> str:
+    """تنظيف كود الغرفة من المسافات وتوحيده لحروف كبيرة"""
+    if not code:
+        return ""
+    return str(code).strip().upper()
+
+
 # ==================== كلاس إدارة نظام المزاد واللعبة ====================
 class OSMDualBattle:
     def __init__(self):
         self.sessions: Dict[str, Dict[str, Any]] = {}
 
-    def create_session(self, player_id: str) -> Dict[str, Any]:
-        session_id = str(uuid.uuid4())[:8]
+    def _generate_unique_code(self, length: int = 6) -> str:
+        chars = string.ascii_uppercase + string.digits
+        while True:
+            code = "".join(random.choices(chars, k=length))
+            if code not in self.sessions:
+                return code
+
+    def create_session(self, player_id: str, vs_bot: bool = False) -> Dict[str, Any]:
+        session_id = self._generate_unique_code(6)
         
-        # اختيار عشوائي لبطاقات المزاد للجلسة (مثلاً 5 جولات)
         auction_pool = []
         for pos in AUCTION_POSITIONS:
             if GLOBAL_PLAYERS_DB[pos]:
                 auction_pool.append(random.choice(GLOBAL_PLAYERS_DB[pos]))
 
+        players = {
+            player_id: {"budget": 150, "squad": [], "ovr": 85}
+        }
+        if vs_bot:
+            players["Bot_AI"] = {"budget": 150, "squad": [], "ovr": 85}
+
         self.sessions[session_id] = {
             "session_id": session_id,
+            "room_code": session_id,
             "host": player_id,
-            "status": "waiting", # waiting, active, finished
+            "guest": "Bot_AI" if vs_bot else None,
+            "vs_bot": vs_bot,
+            "status": "waiting",  # waiting, active, finished
             "current_round": 0,
             "auction_pool": auction_pool,
             "current_card": None,
             "current_bid": 0,
             "highest_bidder": None,
             "timer": 30,
-            "players": {
-                player_id: {"budget": 150, "squad": [], "ovr": 85},
-                "Bot_AI": {"budget": 150, "squad": [], "ovr": 85}
-            }
+            "players": players
         }
         return self.sessions[session_id]
 
+    def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
+        clean_id = normalize_room_code(session_id)
+        return self.sessions.get(clean_id) or self.sessions.get(session_id)
+
+    def join_session(self, room_code: str, player_id: str) -> Dict[str, Any]:
+        clean_code = normalize_room_code(room_code)
+        if not clean_code:
+            return {"success": False, "error": "يرجى إدخال كود الغرفة"}
+
+        session = self.get_session(clean_code)
+        if not session:
+            return {"success": False, "error": f"الغرفة ({clean_code}) غير موجودة أو انتهت"}
+
+        # السماح بإعادة الاتصال لنفس اللاعب الموجود مسبقاً في الغرفة
+        if player_id in session["players"]:
+            return {"success": True, "session": session, "reconnected": True}
+
+        # التحقق إذا كانت الغرفة ممتلئة
+        real_players = [p for p in session["players"].keys() if p != "Bot_AI"]
+        if len(real_players) >= 2:
+            return {"success": False, "error": "الغرفة ممتلئة بالفعل"}
+
+        # إزالة البوت إذا كان موجوداً واستبداله باللاعب الحقيقي
+        if "Bot_AI" in session["players"]:
+            del session["players"]["Bot_AI"]
+
+        session["players"][player_id] = {"budget": 150, "squad": [], "ovr": 85}
+        session["guest"] = player_id
+        session["vs_bot"] = False
+
+        return {"success": True, "session": session}
+
     def start_auction(self, session_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"error": "الجلسة غير موجودة"}
         
         session["status"] = "active"
-        return self.load_next_card(session_id)
+        return self.load_next_card(session["session_id"])
 
     def load_next_card(self, session_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"error": "الجلسة غير موجودة"}
 
@@ -119,8 +175,7 @@ class OSMDualBattle:
         if session["current_round"] < len(pool):
             session["current_card"] = pool[session["current_round"]]
             session["current_bid"] = session["current_card"]["base_price"]
-            # Fixed incorrect dictionary key assignment that caused a TypeError: used slicing syntax by mistake
-            session["highest_bidder"] = None  # تم التعديل: إصلاح السطر ليعيّن highest_bidder بشكل صحيح بدلاً من استخدام صيغة الشرائح
+            session["highest_bidder"] = None
             session["timer"] = 30
             session["current_round"] += 1
             return {"success": True, "card": session["current_card"], "status": "bidding"}
@@ -129,9 +184,12 @@ class OSMDualBattle:
             return {"success": True, "status": "auction_ended"}
 
     def place_bid(self, session_id: str, player_id: str, amount: float) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session or session["status"] != "active":
             return {"success": False, "result": {"error": "المزاد غير فعال"}}
+
+        if player_id not in session["players"]:
+            return {"success": False, "result": {"error": "اللاعب غير مسجل في هذه الغرفة"}}
 
         if amount <= session["current_bid"]:
             return {"success": False, "result": {"error": "مبلغ العرض يجب أن يكون أكبر من السعر الحالي"}}
@@ -141,7 +199,7 @@ class OSMDualBattle:
 
         session["current_bid"] = amount
         session["highest_bidder"] = player_id
-        session["timer"] = 30 # إعادة ضبط العداد لـ 30 ثانية لكل مزايدة ناجحة
+        session["timer"] = 30
 
         return {
             "success": True,
@@ -151,22 +209,21 @@ class OSMDualBattle:
         }
 
     def skip_turn(self, session_id: str, player_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"success": False, "result": {"error": "الجلسة غير موجودة"}}
 
-        # إذا انسحب اللاعب، تذهب البطاقة للطرف الآخر أو تنتهي الجولة
-        winner = "Bot_AI" if player_id != "Bot_AI" else session["host"]
+        other_players = [p for p in session["players"].keys() if p != player_id]
+        winner = other_players[0] if other_players else session["host"]
         card = session["current_card"]
         
-        if session["highest_bidder"]:
+        if session["highest_bidder"] and card:
             winner = session["highest_bidder"]
             winning_price = session["current_bid"]
             session["players"][winner]["squad"].append(card)
             session["players"][winner]["budget"] -= winning_price
 
-        # الانتقال للبطاقة التالية
-        next_result = self.load_next_card(session_id)
+        next_result = self.load_next_card(session["session_id"])
         return {
             "success": True,
             "message": f"انتهت الجولة لصالح {winner}",
@@ -174,36 +231,38 @@ class OSMDualBattle:
         }
 
     def get_auction_state(self, session_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"error": "الجلسة غير موجودة"}
         return session
 
     def reveal_team(self, session_id: str, player_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"error": "الجلسة غير موجودة"}
         return {"player_id": player_id, "squad": session["players"].get(player_id, {}).get("squad", [])}
 
     def play_match(self, session_id: str) -> Dict[str, Any]:
-        session = self.sessions.get(session_id)
+        session = self.get_session(session_id)
         if not session:
             return {"error": "الجلسة غير موجودة"}
 
-        host_id = session["host"]
-        host_ovr = session["players"][host_id]["ovr"]
-        bot_ovr = session["players"]["Bot_AI"]["ovr"]
+        player_ids = list(session["players"].keys())
+        p1 = player_ids[0]
+        p2 = player_ids[1] if len(player_ids) > 1 else "Bot_AI"
 
-        # محاكاة مباراة واقعية بناءً على القوة وتقييم الفريق
-        host_goals = random.randint(0, 4) if host_ovr >= bot_ovr else random.randint(0, 2)
-        bot_goals = random.randint(0, 3)
+        p1_ovr = session["players"][p1]["ovr"]
+        p2_ovr = session["players"].get(p2, {"ovr": 85})["ovr"]
 
-        winner = host_id if host_goals > bot_goals else ("Bot_AI" if bot_goals > host_goals else "تعادل")
+        p1_goals = random.randint(0, 4) if p1_ovr >= p2_ovr else random.randint(0, 2)
+        p2_goals = random.randint(0, 3)
+
+        winner = p1 if p1_goals > p2_goals else (p2 if p2_goals > p1_goals else "تعادل")
 
         return {
             "match_result": {
-                host_id: host_goals,
-                "Bot_AI": bot_goals,
+                p1: p1_goals,
+                p2: p2_goals,
                 "winner": winner
             }
         }
