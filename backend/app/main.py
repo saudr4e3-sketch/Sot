@@ -1,23 +1,24 @@
 """
 OSM FUT Dual Battle - Main Application Server (Ultimate Extended Edition)
 ==========================================================================
-FastAPI Application Entry Point with Advanced Features
+FastAPI Application Entry Point with Advanced Features & Unified Room/WS Sync
 
-الميزات الجديدة والإضافات:
-- نظام تخزين مؤقت متكامل (JSON files + Redis optional)
-- مسار تاريخ المباريات مع ترقيم الصفحات والتصفية
-- WebSocket محسّن مع heartbeat وإعادة الاتصال التلقائي
+الميزات المتكاملة والإضافات:
+- نظام تخزين مؤقت ودائم متكامل (JSON files + Redis optional) مع استعادة تلقائية
+- توحيد كامل لحالة الغرف والجلسات بين REST API واتصالات WebSocket
+- نظام إنشاء الغرف والانضمام عبر كود الغرفة (Room Code Normalization & Validation)
+- مسار تاريخ المباريات مع ترقيم الصفحات والتصفية والفرز
+- WebSocket محسّن مع heartbeat، وإعادة الاتصال التلقائي، وبث آمن ضد تضارب الطلبات
 - دعم JWT للمصادقة (اختياري)
-- لوحة تحكم ويب متقدمة مع رسوم بيانية بسيطة
-- مراقبة شاملة للأداء والموارد
+- مراقبة شاملة للأداء والموارد ونقاط فحص النظام (/api/metrics, /api/diagnostics)
 - توثيق API موسع مع أمثلة
-- إدارة متقدمة للجلسات (حذف بالجملة، إحصائيات)
-- معالجة أخطاء محسنة مع رموز خطأ مخصصة
+- إدارة متقدمة للجلسات (حذف فردي وبالجملة، تنظيف الجلسات المنتهية، إحصائيات)
+- معالجة أخطاء محسنة مع رموز خطأ مخصصة وتتبع الطلبات (X-Request-ID)
 - تكامل كامل مع الراوترات الأصلية (players, websocket)
-- دعم تحميل ملفات الصور (للاستخدام المستقبلي)
-- نظام إشعارات عبر WebSocket
+- دعم تحميل والوصول للملفات الثابتة
+- نظام إشعارات فوري عبر WebSocket لجميع أطراف الغرفة
 - تكوين مرن عبر متغيرات البيئة
-- اختبارات ذاتية عند بدء التشغيل
+- تشخيص ذاتي شامل عند بدء التشغيل
 """
 
 import os
@@ -31,18 +32,18 @@ import asyncio
 import hashlib
 import uuid
 import shutil
+import pickle
+import base64
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional, List, Union, Tuple
 from contextlib import asynccontextmanager
 from collections import defaultdict, OrderedDict
 from functools import wraps
-import pickle
-import base64
 from pathlib import Path
 
 from fastapi import (
-    FastAPI, Request, Response, status, HTTPException, 
-    Path as FastPath, Query, WebSocket, WebSocketDisconnect, 
+    FastAPI, Request, Response, status, HTTPException,
+    Path as FastPath, Query, WebSocket, WebSocketDisconnect,
     Depends, BackgroundTasks, UploadFile, File, Form
 )
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,7 +53,7 @@ from fastapi.responses import JSONResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from pydantic import BaseModel, Field, validator, root_validator
+from pydantic import BaseModel, Field
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
@@ -75,27 +76,46 @@ except ImportError:
 try:
     from app.utils.constants import CORS_ORIGINS
 except ImportError:
-    CORS_ORIGINS = ["*"]
+    CORS_ORIGINS = [
+        origin.strip().rstrip("/")
+        for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+        if origin.strip()
+    ] or ["*"]
 
 # ==================== استيراد نظام المزاد ====================
 try:
-    # استيراد واضح ضمن حزمة التطبيق
-    from app.game.auction import OSMDualBattle, AUCTION_POSITIONS, POSITION_DISPLAY
+    from app.game.auction import (
+        OSMDualBattle,
+        AUCTION_POSITIONS,
+        POSITION_DISPLAY,
+        normalize_room_code,
+    )
     GAME_AVAILABLE = True
 except Exception:
     try:
-        # محاولة استيراد نسبي إذا شُغل الملف بشكل مستقل
-        from .game.auction import OSMDualBattle, AUCTION_POSITIONS, POSITION_DISPLAY
+        from .game.auction import (
+            OSMDualBattle,
+            AUCTION_POSITIONS,
+            POSITION_DISPLAY,
+            normalize_room_code,
+        )
         GAME_AVAILABLE = True
-    except Exception as e:
-        GAME_AVAILABLE = False
-        # استخدام logger لو كان معدًّا لاحقًا
+    except Exception:
         try:
-            logging.getLogger("main").error("FATAL: auction module not found: %s", e)
-        except Exception:
-            pass
-        print("FATAL: auction module not found. System cannot start.")
-        sys.exit(1)
+            from app.game.auction import OSMDualBattle, AUCTION_POSITIONS, POSITION_DISPLAY
+
+            def normalize_room_code(code: Optional[str]) -> str:
+                return str(code).strip().upper() if code else ""
+
+            GAME_AVAILABLE = True
+        except Exception as e:
+            GAME_AVAILABLE = False
+            try:
+                logging.getLogger("main").error("FATAL: auction module not found: %s", e)
+            except Exception:
+                pass
+            print("FATAL: auction module not found. System cannot start.")
+            sys.exit(1)
 
 # ==================== إعداد التسجيل المتقدم ====================
 LOG_FORMAT = (
@@ -104,36 +124,40 @@ LOG_FORMAT = (
 )
 LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
+
 def setup_logging():
-    """تكوين شامل لنظام التسجيل"""
-    logger = logging.getLogger()
-    logger.setLevel(logging.DEBUG)
-    
+    """تكوين شامل لنظام التسجيل (Console + Error + Server + Performance)"""
+    root_logger = logging.getLogger()
+    if root_logger.handlers:
+        return
+    root_logger.setLevel(logging.DEBUG)
+
     # معالج الكونسول
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
-    logger.addHandler(console_handler)
-    
+    root_logger.addHandler(console_handler)
+
     # معالج الملف للأخطاء
     error_handler = logging.FileHandler("error.log", encoding="utf-8")
     error_handler.setLevel(logging.ERROR)
     error_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
-    logger.addHandler(error_handler)
-    
+    root_logger.addHandler(error_handler)
+
     # معالج الملف العام
     file_handler = logging.FileHandler("server.log", encoding="utf-8")
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
-    logger.addHandler(file_handler)
-    
+    root_logger.addHandler(file_handler)
+
     # معالج ملف الأداء
     perf_handler = logging.FileHandler("performance.log", encoding="utf-8")
     perf_handler.setLevel(logging.INFO)
     perf_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
-    perf_logger = logging.getLogger("performance")
-    perf_logger.addHandler(perf_handler)
-    perf_logger.propagate = False
+    perf_logger_inst = logging.getLogger("performance")
+    perf_logger_inst.addHandler(perf_handler)
+    perf_logger_inst.propagate = False
+
 
 setup_logging()
 
@@ -141,35 +165,27 @@ logger = logging.getLogger("main")
 error_logger = logging.getLogger("error")
 perf_logger = logging.getLogger("performance")
 
+
 # ==================== أدوات التشخيص المتقدمة ====================
-def print_extended_diagnostics():
-    """تشخيصات شاملة للمطورين"""
-    sep = "=" * 80
-    print(f"\n{sep}")
-    print(f"🔍 EXTENDED SYSTEM DIAGNOSTICS")
-    print(f"{sep}")
-    print(f"🖥️  Platform: {platform.platform()} ({platform.machine()})")
-    print(f"🐍 Python: {sys.version}")
-    print(f"📁 Working Directory: {os.getcwd()}")
-    
-    # متغيرات البيئة
+def get_diagnostics_snapshot() -> Dict[str, Any]:
+    """جمع لقطة تشخيصية كاملة لحالة الخادم والبيئة والموارد"""
     env_vars = [
-        "PORT", "ENVIRONMENT", "DATABASE_URL", "REDIS_URL", 
-        "SECRET_KEY", "JWT_ALGORITHM", "MAX_WORKERS", "LOG_LEVEL"
+        "PORT", "ENVIRONMENT", "DATABASE_URL", "REDIS_URL",
+        "SECRET_KEY", "JWT_ALGORITHM", "MAX_WORKERS", "LOG_LEVEL", "CORS_ORIGINS"
     ]
-    print(f"\n📋 Environment Variables:")
+    env_summary: Dict[str, str] = {}
     for var in env_vars:
         value = os.environ.get(var)
         if value:
-            if "SECRET" in var or "KEY" in var or "PASSWORD" in var:
-                value = "***HIDDEN***"
-            print(f"   {var}: {value}")
+            if any(secret_word in var for secret_word in ("SECRET", "KEY", "PASSWORD")):
+                env_summary[var] = "***HIDDEN***"
+            else:
+                env_summary[var] = value
         else:
-            print(f"   {var}: [NOT SET]")
-    
-    # فحص الملفات والمجلدات
+            env_summary[var] = "[NOT SET]"
+
     critical_paths = [
-        ("auction.py", "Game Engine"),
+        ("app/game/auction.py", "Game Engine"),
         ("app/static", "Static Files"),
         ("app/api", "API Routers"),
         ("app/utils", "Utilities"),
@@ -177,102 +193,176 @@ def print_extended_diagnostics():
         ("sessions", "Session Storage"),
         ("uploads", "Upload Directory"),
     ]
-    print(f"\n📂 Critical Paths:")
+    paths_summary = []
     for path, desc in critical_paths:
         full = os.path.join(os.getcwd(), path)
         exists = os.path.exists(full)
-        icon = "✅" if exists else "❌"
-        print(f"   {icon} {desc}: {path}")
+        item_count = None
         if exists and os.path.isdir(full):
             try:
-                files = os.listdir(full)
-                print(f"      Files: {len(files)} items")
-            except:
-                pass
-    
-    # فحص المكونات
-    print(f"\n🔌 Component Status:")
-    print(f"   {'✅' if ROUTERS_AVAILABLE else '❌'} Original Routers (players, websocket)")
-    print(f"   {'✅' if GAME_AVAILABLE else '❌'} Game Engine (auction.py)")
-    print(f"   {'✅' if REDIS_AVAILABLE else '❌'} Redis Support")
-    
-    # موارد النظام
+                item_count = len(os.listdir(full))
+            except Exception:
+                item_count = None
+        paths_summary.append({
+            "path": path,
+            "description": desc,
+            "exists": exists,
+            "items": item_count,
+        })
+
+    resources: Dict[str, Any] = {"available": False}
     try:
         import psutil
         mem = psutil.virtual_memory()
         disk = psutil.disk_usage(os.getcwd())
-        print(f"\n💻 System Resources:")
-        print(f"   CPU: {psutil.cpu_percent(interval=0.1)}%")
-        print(f"   Memory: {mem.percent}% used of {mem.total / 1e9:.1f} GB")
-        print(f"   Disk: {disk.percent}% used of {disk.total / 1e9:.1f} GB")
+        resources = {
+            "available": True,
+            "cpu_percent": psutil.cpu_percent(interval=0.1),
+            "memory_percent": mem.percent,
+            "memory_total_gb": round(mem.total / 1e9, 2),
+            "disk_percent": disk.percent,
+            "disk_total_gb": round(disk.total / 1e9, 2),
+        }
     except ImportError:
-        print(f"\n💻 System Resources: [psutil not installed]")
-    
+        pass
+
+    return {
+        "platform": f"{platform.platform()} ({platform.machine()})",
+        "python": sys.version,
+        "working_directory": os.getcwd(),
+        "environment_variables": env_summary,
+        "critical_paths": paths_summary,
+        "components": {
+            "routers_available": ROUTERS_AVAILABLE,
+            "game_available": GAME_AVAILABLE,
+            "redis_available": REDIS_AVAILABLE,
+        },
+        "system_resources": resources,
+    }
+
+
+def print_extended_diagnostics():
+    """طباعة تشخيصات شاملة عند إقلاع السيرفر"""
+    sep = "=" * 80
+    diag = get_diagnostics_snapshot()
+    print(f"\n{sep}")
+    print("🔍 EXTENDED SYSTEM DIAGNOSTICS")
+    print(f"{sep}")
+    print(f"🖥️  Platform: {diag['platform']}")
+    print(f"🐍 Python: {diag['python']}")
+    print(f"📁 Working Directory: {diag['working_directory']}")
+
+    print("\n📋 Environment Variables:")
+    for var, val in diag["environment_variables"].items():
+        print(f"   {var}: {val}")
+
+    print("\n📂 Critical Paths:")
+    for item in diag["critical_paths"]:
+        icon = "✅" if item["exists"] else "❌"
+        print(f"   {icon} {item['description']}: {item['path']}")
+        if item["items"] is not None:
+            print(f"      Files: {item['items']} items")
+
+    print("\n🔌 Component Status:")
+    print(f"   {'✅' if ROUTERS_AVAILABLE else '❌'} Original Routers (players, websocket)")
+    print(f"   {'✅' if GAME_AVAILABLE else '❌'} Game Engine (auction.py)")
+    print(f"   {'✅' if REDIS_AVAILABLE else '❌'} Redis Support")
+
+    res = diag["system_resources"]
+    if res.get("available"):
+        print("\n💻 System Resources:")
+        print(f"   CPU: {res['cpu_percent']}%")
+        print(f"   Memory: {res['memory_percent']}% used of {res['memory_total_gb']} GB")
+        print(f"   Disk: {res['disk_percent']}% used of {res['disk_total_gb']} GB")
+    else:
+        print("\n💻 System Resources: [psutil not installed]")
+
     print(f"\n{sep}\n")
 
+
 print_extended_diagnostics()
+
 
 # ==================== نظام التخزين المتقدم ====================
 class StorageProvider:
     """فئة أساسية لجميع مزودي التخزين"""
+
     async def save(self, key: str, data: dict) -> bool:
         raise NotImplementedError
+
     async def load(self, key: str) -> Optional[dict]:
         raise NotImplementedError
+
     async def delete(self, key: str) -> bool:
         raise NotImplementedError
+
     async def list_keys(self, pattern: str = "*") -> List[str]:
         raise NotImplementedError
+
     async def exists(self, key: str) -> bool:
         raise NotImplementedError
+
     async def clear(self) -> bool:
         raise NotImplementedError
 
+
 class FileStorageProvider(StorageProvider):
-    """تطبيق تخزين قائم على الملفات"""
+    """تطبيق تخزين قائم على الملفات JSON"""
+
     def __init__(self, base_dir: str = "sessions"):
         self.base_dir = Path(base_dir)
         self.base_dir.mkdir(parents=True, exist_ok=True)
+
+    def _resolve_path(self, key: str) -> Path:
+        safe_key = normalize_room_code(key).replace("/", "_").replace("\\", "_")
+        return self.base_dir / f"{safe_key}.json"
+
     async def save(self, key: str, data: dict) -> bool:
         try:
-            safe_key = key.replace("/", "_")
-            path = self.base_dir / f"{safe_key}.json"
-            with open(path, "w", encoding="utf-8") as f:
+            path = self._resolve_path(key)
+            tmp_path = path.with_suffix(".json.tmp")
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
+            tmp_path.replace(path)
+            PERFORMANCE_METRICS["storage_operations"] += 1
             return True
-        except Exception:
+        except Exception as e:
+            logger.error(f"FileStorage save failed for {key}: {e}")
             return False
+
     async def load(self, key: str) -> Optional[dict]:
         try:
-            safe_key = key.replace("/", "_")
-            path = self.base_dir / f"{safe_key}.json"
+            path = self._resolve_path(key)
             if not path.exists():
                 return None
             with open(path, "r", encoding="utf-8") as f:
+                PERFORMANCE_METRICS["storage_operations"] += 1
                 return json.load(f)
-        except Exception:
+        except Exception as e:
+            logger.error(f"FileStorage load failed for {key}: {e}")
             return None
+
     async def delete(self, key: str) -> bool:
         try:
-            safe_key = key.replace("/", "_")
-            path = self.base_dir / f"{safe_key}.json"
+            path = self._resolve_path(key)
             if path.exists():
                 path.unlink()
+                PERFORMANCE_METRICS["storage_operations"] += 1
                 return True
             return False
-        except Exception:
+        except Exception as e:
+            logger.error(f"FileStorage delete failed for {key}: {e}")
             return False
+
     async def list_keys(self, pattern: str = "*") -> List[str]:
         try:
-            keys = []
-            for f in self.base_dir.glob(f"{pattern}.json"):
-                key = f.stem
-                keys.append(key)
-            return keys
+            return [f.stem for f in self.base_dir.glob(f"{pattern}.json")]
         except Exception:
             return []
+
     async def exists(self, key: str) -> bool:
-        return (self.base_dir / f"{key}.json").exists()
+        return self._resolve_path(key).exists()
+
     async def clear(self) -> bool:
         try:
             for f in self.base_dir.glob("*.json"):
@@ -281,39 +371,56 @@ class FileStorageProvider(StorageProvider):
         except Exception:
             return False
 
+
 class RedisStorageProvider(StorageProvider):
     """تطبيق تخزين قائم على Redis (اختياري)"""
+
     def __init__(self, url: str = None):
         if not REDIS_AVAILABLE:
             raise RuntimeError("redis not installed")
         self.redis = redis.from_url(url or os.environ.get("REDIS_URL", "redis://localhost"))
+
     async def save(self, key: str, data: dict) -> bool:
         try:
-            await self.redis.set(key, json.dumps(data, ensure_ascii=False))
+            clean_key = normalize_room_code(key)
+            await self.redis.set(clean_key, json.dumps(data, ensure_ascii=False))
+            PERFORMANCE_METRICS["storage_operations"] += 1
             return True
-        except Exception:
+        except Exception as e:
+            logger.error(f"Redis save failed for {key}: {e}")
             return False
+
     async def load(self, key: str) -> Optional[dict]:
         try:
-            raw = await self.redis.get(key)
+            clean_key = normalize_room_code(key)
+            raw = await self.redis.get(clean_key)
+            PERFORMANCE_METRICS["storage_operations"] += 1
             return json.loads(raw) if raw else None
-        except Exception:
+        except Exception as e:
+            logger.error(f"Redis load failed for {key}: {e}")
             return None
+
     async def delete(self, key: str) -> bool:
         try:
-            return await self.redis.delete(key) > 0
+            clean_key = normalize_room_code(key)
+            PERFORMANCE_METRICS["storage_operations"] += 1
+            return await self.redis.delete(clean_key) > 0
         except Exception:
             return False
+
     async def list_keys(self, pattern: str = "*") -> List[str]:
         try:
             return [k.decode() for k in await self.redis.keys(pattern)]
         except Exception:
             return []
+
     async def exists(self, key: str) -> bool:
         try:
-            return await self.redis.exists(key) > 0
+            clean_key = normalize_room_code(key)
+            return await self.redis.exists(clean_key) > 0
         except Exception:
             return False
+
     async def clear(self) -> bool:
         try:
             await self.redis.flushdb()
@@ -321,21 +428,23 @@ class RedisStorageProvider(StorageProvider):
         except Exception:
             return False
 
+
 def get_storage_provider() -> StorageProvider:
     """اختيار مزود التخزين المناسب بناءً على الإعدادات"""
     if REDIS_AVAILABLE and os.environ.get("REDIS_URL"):
         try:
             return RedisStorageProvider()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"Falling back to FileStorageProvider because Redis failed: {e}")
     return FileStorageProvider()
+
 
 storage = get_storage_provider()
 
-# ==================== إعدادات الخادم ====================
+# ==================== إعدادات الخادم ومقاييس الأداء ====================
 SERVER_INFO = {
     "application": "OSM FUT Dual Battle",
-    "version": "2.3.0-extended",
+    "version": "2.4.0-extended-unified",
     "environment": os.environ.get("ENVIRONMENT", "development"),
     "python_version": sys.version,
     "platform": platform.platform(),
@@ -356,89 +465,200 @@ PERFORMANCE_METRICS = {
     "api_calls": defaultdict(int),
 }
 
-# ==================== نظام اللعبة الرئيسي ====================
+# ==================== نظام اللعبة الرئيسي الموحد ====================
 game = OSMDualBattle()
+match_history_store: List[Dict[str, Any]] = []
+
+
+async def ensure_session_loaded(session_id: str) -> Optional[Dict[str, Any]]:
+    """البحث عن الجلسة في الذاكرة أو استرجاعها من التخزين الدائم وتوحيد مفتاحها"""
+    clean_id = normalize_room_code(session_id)
+    if not clean_id:
+        return None
+    session = game.get_session(clean_id)
+    if session:
+        return session
+    stored = await storage.load(clean_id)
+    if stored and isinstance(stored, dict):
+        game.sessions[clean_id] = stored
+        return stored
+    return None
+
+
+def sync_session_metrics():
+    """تحديث عدادات الجلسات النشطة والمكتملة في المقاييس"""
+    active = sum(1 for s in game.sessions.values() if s.get("status") != "finished")
+    completed = sum(1 for s in game.sessions.values() if s.get("status") == "finished")
+    PERFORMANCE_METRICS["active_sessions"] = active
+    PERFORMANCE_METRICS["completed_sessions"] = completed
+
 
 # ==================== WebSocket Manager المتقدم ====================
 class AdvancedWebSocketManager:
+    """مدير اتصالات WebSocket موحد مع أقفال تزامن ونبضات قلب وإعادة اتصال"""
+
     def __init__(self):
         self.connections: Dict[str, List[WebSocket]] = defaultdict(list)
+        self.socket_meta: Dict[WebSocket, Dict[str, Optional[str]]] = {}
+        self.player_sockets: Dict[Tuple[str, str], WebSocket] = {}
         self.heartbeat_task: Optional[asyncio.Task] = None
         self.reconnect_tokens: Dict[str, str] = {}
-        
-    async def connect(self, session_id: str, websocket: WebSocket):
+        self._lock = asyncio.Lock()
+
+    async def connect(self, session_id: str, websocket: WebSocket, player_id: Optional[str] = None):
+        clean_id = normalize_room_code(session_id)
         await websocket.accept()
-        self.connections[session_id].append(websocket)
-        SERVER_INFO["websocket_connections"] = self._count_all()
-        token = hashlib.sha256(f"{session_id}:{time.time()}".encode()).hexdigest()[:8]
-        self.reconnect_tokens[session_id] = token
-        await websocket.send_json({"type": "connected", "session": session_id, "token": token})
-        
-    def disconnect(self, session_id: str, websocket: WebSocket, reason: str = ""):
-        if websocket in self.connections[session_id]:
-            self.connections[session_id].remove(websocket)
+        async with self._lock:
+            self.connections[clean_id].append(websocket)
+            self.socket_meta[websocket] = {"session_id": clean_id, "player_id": player_id}
+            if player_id:
+                self.player_sockets[(clean_id, player_id)] = websocket
             SERVER_INFO["websocket_connections"] = self._count_all()
-            if not self.connections[session_id]:
-                del self.connections[session_id]
-                self.reconnect_tokens.pop(session_id, None)
-                
+            token = hashlib.sha256(f"{clean_id}:{time.time()}".encode()).hexdigest()[:12]
+            self.reconnect_tokens[clean_id] = token
+
+        await websocket.send_json({
+            "type": "connected",
+            "session": clean_id,
+            "session_id": clean_id,
+            "room_code": clean_id,
+            "player_id": player_id,
+            "token": token,
+            "timestamp": time.time(),
+        })
+
+    async def register_player(self, session_id: str, websocket: WebSocket, player_id: str):
+        clean_id = normalize_room_code(session_id)
+        async with self._lock:
+            if websocket in self.socket_meta:
+                self.socket_meta[websocket]["player_id"] = player_id
+            self.player_sockets[(clean_id, player_id)] = websocket
+
+    async def disconnect(self, session_id: str, websocket: WebSocket, reason: str = ""):
+        clean_id = normalize_room_code(session_id)
+        async with self._lock:
+            if websocket in self.connections.get(clean_id, []):
+                self.connections[clean_id].remove(websocket)
+            meta = self.socket_meta.pop(websocket, None)
+            if meta and meta.get("player_id"):
+                key = (clean_id, meta["player_id"])
+                if self.player_sockets.get(key) is websocket:
+                    del self.player_sockets[key]
+            SERVER_INFO["websocket_connections"] = self._count_all()
+            if clean_id in self.connections and not self.connections[clean_id]:
+                del self.connections[clean_id]
+                self.reconnect_tokens.pop(clean_id, None)
+        if reason:
+            logger.debug(f"WebSocket disconnected [{clean_id}] reason={reason}")
+
     async def broadcast(self, session_id: str, message: dict):
-        stale = []
-        for ws in self.connections.get(session_id, []):
+        clean_id = normalize_room_code(session_id)
+        async with self._lock:
+            sockets_snapshot = list(self.connections.get(clean_id, []))
+
+        stale: List[WebSocket] = []
+        for ws in sockets_snapshot:
             try:
                 await ws.send_json(message)
                 PERFORMANCE_METRICS["websocket_messages"] += 1
             except Exception:
                 stale.append(ws)
+
         for ws in stale:
-            self.disconnect(session_id, ws)
-            
+            await self.disconnect(clean_id, ws, reason="broadcast_send_failed")
+
     async def send_to_player(self, session_id: str, player_id: str, message: dict):
-        await self.broadcast(session_id, message)
-        
-    def _count_all(self):
+        clean_id = normalize_room_code(session_id)
+        async with self._lock:
+            target_ws = self.player_sockets.get((clean_id, player_id))
+
+        if target_ws is not None:
+            try:
+                await target_ws.send_json(message)
+                PERFORMANCE_METRICS["websocket_messages"] += 1
+                return
+            except Exception:
+                await self.disconnect(clean_id, target_ws, reason="direct_send_failed")
+
+        await self.broadcast(clean_id, message)
+
+    def _count_all(self) -> int:
         return sum(len(v) for v in self.connections.values())
-    
+
     async def start_heartbeat(self, interval: int = 30):
         while True:
             await asyncio.sleep(interval)
-            for session_id in list(self.connections.keys()):
-                stale = []
-                for ws in self.connections.get(session_id, []):
+            async with self._lock:
+                session_ids = list(self.connections.keys())
+
+            for session_id in session_ids:
+                async with self._lock:
+                    sockets_snapshot = list(self.connections.get(session_id, []))
+                stale: List[WebSocket] = []
+                for ws in sockets_snapshot:
                     try:
                         await ws.send_json({"type": "ping", "timestamp": time.time()})
                     except Exception:
                         stale.append(ws)
                 for ws in stale:
-                    self.disconnect(session_id, ws, reason="heartbeat_timeout")
-                    
+                    await self.disconnect(session_id, ws, reason="heartbeat_timeout")
+
     async def get_session_info(self, session_id: str) -> dict:
-        return {
-            "connections": len(self.connections.get(session_id, [])),
-            "token": self.reconnect_tokens.get(session_id, None)
-        }
+        clean_id = normalize_room_code(session_id)
+        async with self._lock:
+            conns = self.connections.get(clean_id, [])
+            connected_players = [
+                self.socket_meta[ws].get("player_id")
+                for ws in conns
+                if ws in self.socket_meta and self.socket_meta[ws].get("player_id")
+            ]
+            return {
+                "session_id": clean_id,
+                "connections": len(conns),
+                "connected_players": connected_players,
+                "token": self.reconnect_tokens.get(clean_id, None),
+            }
+
 
 ws_manager = AdvancedWebSocketManager()
 
-# ==================== نماذج البيانات ====================
+
+# ==================== نماذج البيانات (Pydantic Models) ====================
 class BidRequest(BaseModel):
     player_id: str = Field(..., description="معرف اللاعب")
     amount: float = Field(..., gt=0, description="مبلغ العرض (أكبر من صفر)")
 
+
 class SkipRequest(BaseModel):
     player_id: str = Field(..., description="معرف اللاعب")
 
+
 class CreateSessionRequest(BaseModel):
-    player_id: str = Field(..., description="معرف اللاعب البشري")
+    player_id: str = Field(..., description="معرف اللاعب المضيف")
+    vs_bot: Optional[bool] = Field(False, description="اللعب ضد البوت أم انتظار لاعب حقيقي")
     bot_name: Optional[str] = Field("Goat_Bot", description="اسم البوت")
+
+
+class JoinSessionRequest(BaseModel):
+    room_code: Optional[str] = Field(None, description="كود الغرفة المراد الانضمام إليها")
+    session_id: Optional[str] = Field(None, description="معرف الجلسة البديل")
+    player_id: str = Field(..., description="معرف اللاعب المنضم")
+
+
+class BulkDeleteRequest(BaseModel):
+    session_ids: List[str] = Field(default_factory=list, description="قائمة معرفات الجلسات للحذف")
+    only_finished: bool = Field(False, description="حذف الجلسات المنتهية فقط")
+
 
 # ==================== مساعدات الأمان ====================
 security = HTTPBearer(auto_error=False)
+
 
 async def verify_auth(credentials: HTTPAuthorizationCredentials = Depends(security)):
     if credentials:
         pass
     return True
+
 
 # ==================== دورة حياة التطبيق ====================
 @asynccontextmanager
@@ -447,45 +667,53 @@ async def lifespan(app: FastAPI):
     logger.info("=" * 60)
     logger.info("🎮 OSM FUT Dual Battle Server Starting...")
     SERVER_INFO["start_time"] = datetime.now(timezone.utc)
-    
+
+    # استعادة الجلسات من التخزين الدائم
     try:
         keys = await storage.list_keys()
+        restored = 0
         for key in keys:
             data = await storage.load(key)
-            if data and data.get("status") == "completed":
-                game.completed_auctions[key] = data
-        logger.info(f"✅ Restored {len(game.completed_auctions)} completed sessions")
+            if data and isinstance(data, dict):
+                clean_id = normalize_room_code(data.get("session_id") or key)
+                if clean_id:
+                    game.sessions[clean_id] = data
+                    restored += 1
+        sync_session_metrics()
+        logger.info(f"✅ Restored {restored} sessions from storage")
     except Exception as e:
         logger.error(f"Session restoration error: {e}")
-    
+
+    # بدء مهمة نبضات القلب للـ WebSocket
     heartbeat_task = asyncio.create_task(ws_manager.start_heartbeat())
-    
+
     startup_duration = time.time() - startup_start
     logger.info(f"✅ Server initialized in {startup_duration:.2f}s")
     logger.info("=" * 60)
-    
+
     yield
-    
+
+    # إيقاف الخادم وحفظ الحالة
     logger.info("🛑 Server shutting down...")
     heartbeat_task.cancel()
     try:
         await heartbeat_task
     except asyncio.CancelledError:
         pass
-    
-    for session_id, auction in game.active_auctions.items():
-        state = auction.get_state() if hasattr(auction, 'get_state') else auction
-        await storage.save(session_id, state)
-    for session_id, data in game.completed_auctions.items():
-        await storage.save(session_id, data)
-    
-    logger.info(f"💾 Saved all sessions. Shutdown complete.")
+
+    saved_count = 0
+    for session_id, session_data in list(game.sessions.items()):
+        if await storage.save(session_id, session_data):
+            saved_count += 1
+
+    logger.info(f"💾 Saved {saved_count} sessions. Shutdown complete.")
+
 
 # ==================== إنشاء التطبيق ====================
 app = FastAPI(
     title="OSM FUT Dual Battle API",
     description="⚔️ نظام المزاد والمباريات المتكامل - واجهة برمجة تطبيقات متطورة",
-    version="2.3.0",
+    version="2.4.0",
     lifespan=lifespan,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -499,7 +727,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID", "X-Response-Time"],
+    expose_headers=["X-Request-ID", "X-Response-Time", "X-Server-Version"],
 )
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -507,35 +735,44 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 if SERVER_INFO["environment"] == "production":
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
 
+
 @app.middleware("http")
 async def global_middleware(request: Request, call_next):
     request_id = str(uuid.uuid4())[:8]
     request.state.request_id = request_id
     start = time.time()
-    
+
     SERVER_INFO["requests_processed"] += 1
     PERFORMANCE_METRICS["total_requests"] += 1
-    
+
     try:
         response = await call_next(request)
         process_time = time.time() - start
-        
+
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Response-Time"] = f"{process_time:.3f}s"
         response.headers["X-Server-Version"] = SERVER_INFO["version"]
-        
+
         path = request.url.path
         if path not in PERFORMANCE_METRICS["endpoints"]:
             PERFORMANCE_METRICS["endpoints"][path] = {"count": 0, "total_time": 0.0, "errors": 0}
         PERFORMANCE_METRICS["endpoints"][path]["count"] += 1
         PERFORMANCE_METRICS["endpoints"][path]["total_time"] += process_time
-        
+        PERFORMANCE_METRICS["api_calls"][f"{request.method} {path}"] += 1
+
+        if process_time > 1.0:
+            perf_logger.info(f"SLOW REQUEST [{request_id}] {request.method} {path} took {process_time:.3f}s")
+
         return response
     except Exception as e:
         SERVER_INFO["errors_encountered"] += 1
         PERFORMANCE_METRICS["total_errors"] += 1
+        path = request.url.path
+        if path in PERFORMANCE_METRICS["endpoints"]:
+            PERFORMANCE_METRICS["endpoints"][path]["errors"] += 1
         logger.error(f"❌ Request [{request_id}] failed: {e}")
         raise
+
 
 # ==================== معالجات الأخطاء ====================
 @app.exception_handler(StarletteHTTPException)
@@ -546,9 +783,10 @@ async def http_handler(request: Request, exc):
             "success": False,
             "error": {"code": exc.status_code, "message": str(exc.detail)},
             "request_id": getattr(request.state, "request_id", "unknown"),
-            "timestamp": datetime.now(timezone.utc).isoformat()
-        }
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
     )
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc):
@@ -558,9 +796,10 @@ async def validation_handler(request: Request, exc):
         content={
             "success": False,
             "error": {"code": 422, "message": "فشل التحقق من المدخلات", "details": errors},
-            "request_id": getattr(request.state, "request_id", "unknown")
-        }
+            "request_id": getattr(request.state, "request_id", "unknown"),
+        },
     )
+
 
 @app.exception_handler(Exception)
 async def general_handler(request: Request, exc):
@@ -570,9 +809,10 @@ async def general_handler(request: Request, exc):
         content={
             "success": False,
             "error": {"code": 500, "message": "خطأ داخلي في الخادم"},
-            "request_id": getattr(request.state, "request_id", "unknown")
-        }
+            "request_id": getattr(request.state, "request_id", "unknown"),
+        },
     )
+
 
 # ==================== Static Files ====================
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -580,39 +820,92 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # ==================== Original Routers ====================
-if ROUTERS_AVAILABLE:
+if ROUTERS_AVAILABLE and players is not None:
     app.include_router(players.router, prefix="/api/players", tags=["Players"])
-    app.include_router(websocket.router, prefix="/api/ws", tags=["WebSocket"])
+if ROUTERS_AVAILABLE and websocket is not None:
+    app.include_router(websocket.router, prefix="/api/ws-legacy", tags=["WebSocket Legacy"])
 
-# ==================== مسارات المراقبة ====================
+
+# ==================== مسارات المراقبة والتشخيص ====================
 @app.get("/", tags=["Root"])
 async def root():
-    return {"application": SERVER_INFO["application"], "version": SERVER_INFO["version"], "status": "operational"}
+    return {
+        "application": SERVER_INFO["application"],
+        "version": SERVER_INFO["version"],
+        "status": "operational",
+        "active_rooms": len(game.sessions),
+    }
+
 
 @app.get("/health", tags=["Monitoring"])
+@app.get("/api/health", tags=["Monitoring"])
 async def health():
-    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+    sync_session_metrics()
+    uptime = 0.0
+    if SERVER_INFO["start_time"]:
+        uptime = (datetime.now(timezone.utc) - SERVER_INFO["start_time"]).total_seconds()
+    return {
+        "status": "healthy",
+        "uptime_seconds": round(uptime, 2),
+        "websocket_connections": SERVER_INFO["websocket_connections"],
+        "active_sessions": PERFORMANCE_METRICS["active_sessions"],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/metrics", tags=["Monitoring"])
+async def metrics():
+    sync_session_metrics()
+    return {
+        "success": True,
+        "server": {
+            **SERVER_INFO,
+            "start_time": SERVER_INFO["start_time"].isoformat() if SERVER_INFO["start_time"] else None,
+        },
+        "metrics": {
+            **PERFORMANCE_METRICS,
+            "api_calls": dict(PERFORMANCE_METRICS["api_calls"]),
+        },
+    }
+
+
+@app.get("/api/diagnostics", tags=["Monitoring"])
+async def diagnostics():
+    return {
+        "success": True,
+        "diagnostics": get_diagnostics_snapshot(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/ws/{session_id}/status", tags=["WebSocket"])
+async def websocket_room_status(session_id: str):
+    info = await ws_manager.get_session_info(session_id)
+    return {"success": True, "data": info}
+
 
 # ==================== مسار تاريخ المباريات ====================
 @app.get("/api/matches/history", tags=["Matches"])
 async def match_history(
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    sort: str = Query("desc", regex="^(asc|desc)$"),
-    player_id: Optional[str] = Query(None)
+    sort: str = Query("desc"),
+    player_id: Optional[str] = Query(None),
 ):
-    history = game.get_match_history(limit + offset)
+    history = list(match_history_store)
     if player_id:
-        history = [m for m in history if m.get("team1_info",{}).get("player_id") == player_id or m.get("team2_info",{}).get("player_id") == player_id]
-    
-    if sort == "desc":
-        history = sorted(history, key=lambda x: x.get("played_at", 0), reverse=True)
-    else:
-        history = sorted(history, key=lambda x: x.get("played_at", 0))
-    
+        history = [
+            m for m in history
+            if m.get("team1_info", {}).get("player_id") == player_id
+            or m.get("team2_info", {}).get("player_id") == player_id
+            or player_id in m.get("match_result", {})
+        ]
+
+    reverse_sort = str(sort).lower() != "asc"
+    history = sorted(history, key=lambda x: x.get("played_at", 0), reverse=reverse_sort)
     total = len(history)
-    page = history[offset:offset+limit]
-    
+    page = history[offset : offset + limit]
+
     return {
         "success": True,
         "data": page,
@@ -620,130 +913,391 @@ async def match_history(
             "total": total,
             "limit": limit,
             "offset": offset,
-            "has_more": (offset + limit) < total
-        }
+            "has_more": (offset + limit) < total,
+        },
     }
 
-# ==================== WebSocket ====================
+
+# ==================== WebSocket الموحد للغرف والمزاد ====================
 @app.websocket("/api/ws/{session_id}")
-async def ws_endpoint(websocket: WebSocket, session_id: str):
-    await ws_manager.connect(session_id, websocket)
+@app.websocket("/ws/{session_id}")
+async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Optional[str] = None):
+    clean_id = normalize_room_code(session_id)
+    await ws_manager.connect(clean_id, websocket_conn, player_id=player_id)
+
+    # إرسال حالة الغرفة فور الاتصال إذا كانت موجودة
+    session = await ensure_session_loaded(clean_id)
+    if session:
+        await websocket_conn.send_json({
+            "type": "state_update",
+            "session_id": clean_id,
+            "room_code": clean_id,
+            "data": session,
+        })
+
     try:
         while True:
-            data = await websocket.receive_json()
-            action = data.get("action")
-            if action == "get_state":
-                state = game.get_auction_state(session_id)
-                await websocket.send_json({"type": "state_update", "data": state})
+            try:
+                raw_data = await websocket_conn.receive_json()
+            except WebSocketDisconnect:
+                raise
+            except Exception as parse_err:
+                logger.warning(f"Invalid JSON payload on WS room={clean_id}: {parse_err}")
+                await websocket_conn.send_json({
+                    "type": "error",
+                    "message": "تنسيق رسالة JSON غير صالح",
+                })
+                continue
+
+            if not isinstance(raw_data, dict):
+                await websocket_conn.send_json({
+                    "type": "error",
+                    "message": "يجب أن تكون الرسالة كائن JSON",
+                })
+                continue
+
+            action = raw_data.get("action") or raw_data.get("type")
+            msg_player_id = raw_data.get("player_id") or player_id
+
+            if msg_player_id:
+                await ws_manager.register_player(clean_id, websocket_conn, msg_player_id)
+
+            if action == "join":
+                if not msg_player_id:
+                    await websocket_conn.send_json({"type": "error", "message": "معرف اللاعب مطلوب للانضمام"})
+                    continue
+
+                await ensure_session_loaded(clean_id)
+                if hasattr(game, "join_session"):
+                    join_res = game.join_session(clean_id, msg_player_id)
+                else:
+                    s = game.get_session(clean_id)
+                    if not s:
+                        join_res = {"success": False, "error": "الغرفة غير موجودة"}
+                    else:
+                        s["players"].setdefault(msg_player_id, {"budget": 150, "squad": [], "ovr": 85})
+                        join_res = {"success": True, "session": s}
+
+                if join_res.get("success"):
+                    updated = join_res["session"]
+                    await storage.save(clean_id, updated)
+                    sync_session_metrics()
+                    await ws_manager.broadcast(
+                        clean_id,
+                        {
+                            "type": "player_joined",
+                            "player_id": msg_player_id,
+                            "session_id": clean_id,
+                            "room_code": clean_id,
+                            "data": updated,
+                        },
+                    )
+                else:
+                    await websocket_conn.send_json({
+                        "type": "error",
+                        "message": join_res.get("error", "تعذر الانضمام إلى الغرفة"),
+                    })
+
+            elif action == "get_state":
+                state = await ensure_session_loaded(clean_id)
+                if state:
+                    await websocket_conn.send_json({
+                        "type": "state_update",
+                        "session_id": clean_id,
+                        "room_code": clean_id,
+                        "data": state,
+                    })
+                else:
+                    await websocket_conn.send_json({
+                        "type": "error",
+                        "message": f"الغرفة ({clean_id}) غير موجودة",
+                    })
+
+            elif action == "start":
+                await ensure_session_loaded(clean_id)
+                result = game.start_auction(clean_id)
+                if "error" in result:
+                    await websocket_conn.send_json({"type": "error", "message": result["error"]})
+                else:
+                    state = game.get_auction_state(clean_id)
+                    await storage.save(clean_id, state)
+                    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": state})
+
+            elif action == "bid":
+                if not msg_player_id:
+                    await websocket_conn.send_json({"type": "error", "message": "معرف اللاعب مطلوب للمزايدة"})
+                    continue
+                await ensure_session_loaded(clean_id)
+                try:
+                    amount = float(raw_data.get("amount", 0))
+                except (TypeError, ValueError):
+                    await websocket_conn.send_json({"type": "error", "message": "قيمة العرض غير صالحة"})
+                    continue
+
+                result = game.place_bid(clean_id, msg_player_id, amount)
+                if result.get("success"):
+                    state = game.get_auction_state(clean_id)
+                    await storage.save(clean_id, state)
+                    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": state})
+                else:
+                    await websocket_conn.send_json({
+                        "type": "error",
+                        "message": result.get("result", {}).get("error", "فشل تنفيذ العرض"),
+                    })
+
+            elif action == "skip":
+                if not msg_player_id:
+                    await websocket_conn.send_json({"type": "error", "message": "معرف اللاعب مطلوب للتخطي"})
+                    continue
+                await ensure_session_loaded(clean_id)
+                result = game.skip_turn(clean_id, msg_player_id)
+                if result.get("success"):
+                    state = game.get_auction_state(clean_id)
+                    await storage.save(clean_id, state)
+                    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": state})
+                else:
+                    await websocket_conn.send_json({
+                        "type": "error",
+                        "message": result.get("result", {}).get("error", "فشل تخطي الدور"),
+                    })
+
+            elif action == "ping":
+                await websocket_conn.send_json({"type": "pong", "timestamp": time.time()})
+
             elif action == "pong":
                 pass
-    except WebSocketDisconnect:
-        ws_manager.disconnect(session_id, websocket)
-    except Exception as e:
-        logger.error(f"WebSocket error: {e}")
-        ws_manager.disconnect(session_id, websocket)
 
-# ==================== API الجلسات ====================
+            else:
+                await websocket_conn.send_json({
+                    "type": "error",
+                    "message": f"إجراء غير معروف: {action}",
+                })
+
+    except WebSocketDisconnect:
+        await ws_manager.disconnect(clean_id, websocket_conn, reason="client_disconnect")
+    except Exception as e:
+        logger.error(f"WebSocket unexpected error in room {clean_id}: {e}")
+        await ws_manager.disconnect(clean_id, websocket_conn, reason="unexpected_error")
+
+
+# ==================== API الجلسات والغرف ====================
 @app.post("/session", tags=["Sessions"])
+@app.post("/api/session", tags=["Sessions"])
 async def create_session(request: CreateSessionRequest):
     try:
-        data = game.create_session(request.player_id)
-        sid = data.get("session_id")
-        await storage.save(sid, {"status": "active", "created_at": time.time(), **data})
-        # إرجاع الاستجابة متوافقة بالكامل مع ما يتوقعه الفرونت إند
+        try:
+            data = game.create_session(request.player_id, vs_bot=bool(request.vs_bot))
+        except TypeError:
+            data = game.create_session(request.player_id)
+
+        sid = normalize_room_code(data.get("session_id"))
+        data["session_id"] = sid
+        data["room_code"] = sid
+        data["created_at"] = time.time()
+        game.sessions[sid] = data
+
+        await storage.save(sid, data)
+        sync_session_metrics()
+
         return {
             "success": True,
             "session_id": sid,
-            "data": data
+            "room_code": sid,
+            "data": data,
         }
     except Exception as e:
         error_logger.error(f"Create session error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.post("/session/join", tags=["Sessions"])
+@app.post("/api/session/join", tags=["Sessions"])
+async def join_session(request: JoinSessionRequest):
+    raw_code = request.room_code or request.session_id
+    clean_code = normalize_room_code(raw_code)
+    if not clean_code:
+        raise HTTPException(status_code=400, detail="يرجى إدخال كود الغرفة")
+
+    await ensure_session_loaded(clean_code)
+
+    if hasattr(game, "join_session"):
+        result = game.join_session(clean_code, request.player_id)
+    else:
+        session = game.get_session(clean_code)
+        if not session:
+            result = {"success": False, "error": f"الغرفة ({clean_code}) غير موجودة"}
+        else:
+            session["players"].setdefault(request.player_id, {"budget": 150, "squad": [], "ovr": 85})
+            result = {"success": True, "session": session}
+
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "تعذر الانضمام للغرفة"))
+
+    session_data = result["session"]
+    await storage.save(clean_code, session_data)
+    sync_session_metrics()
+
+    await ws_manager.broadcast(
+        clean_code,
+        {
+            "type": "player_joined",
+            "player_id": request.player_id,
+            "session_id": clean_code,
+            "room_code": clean_code,
+            "data": session_data,
+        },
+    )
+
+    return {
+        "success": True,
+        "session_id": clean_code,
+        "room_code": clean_code,
+        "data": session_data,
+    }
+
+
 @app.get("/sessions", tags=["Sessions"])
+@app.get("/api/sessions", tags=["Sessions"])
 async def list_sessions():
-    active = list(game.active_auctions.keys())
-    completed = list(game.completed_auctions.keys())
+    active = [sid for sid, s in game.sessions.items() if s.get("status") != "finished"]
+    completed = [sid for sid, s in game.sessions.items() if s.get("status") == "finished"]
+    sync_session_metrics()
     return {
         "success": True,
         "data": {
             "active": active,
             "completed": completed,
-            "count": len(active) + len(completed)
-        }
+            "count": len(game.sessions),
+        },
     }
 
+
+@app.post("/api/sessions/cleanup", tags=["Sessions"])
+async def bulk_delete_sessions(payload: BulkDeleteRequest):
+    deleted: List[str] = []
+    if payload.only_finished:
+        targets = [sid for sid, s in list(game.sessions.items()) if s.get("status") == "finished"]
+    else:
+        targets = [normalize_room_code(sid) for sid in payload.session_ids if sid]
+
+    for sid in targets:
+        if sid in game.sessions:
+            del game.sessions[sid]
+            await storage.delete(sid)
+            deleted.append(sid)
+
+    sync_session_metrics()
+    return {
+        "success": True,
+        "deleted_count": len(deleted),
+        "deleted_sessions": deleted,
+    }
+
+
 @app.delete("/session/{session_id}", tags=["Sessions"])
+@app.delete("/api/session/{session_id}", tags=["Sessions"])
 async def delete_session(session_id: str):
-    if session_id in game.active_auctions:
-        del game.active_auctions[session_id]
-    elif session_id in game.completed_auctions:
-        del game.completed_auctions[session_id]
+    clean_id = normalize_room_code(session_id)
+    if clean_id in game.sessions:
+        del game.sessions[clean_id]
+    elif session_id in game.sessions:
+        del game.sessions[session_id]
     else:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
-    await storage.delete(session_id)
+    await storage.delete(clean_id)
+    sync_session_metrics()
     return {"success": True, "message": "تم حذف الجلسة"}
 
+
 @app.post("/session/{session_id}/start", tags=["Auction"])
+@app.post("/api/session/{session_id}/start", tags=["Auction"])
 async def start_auction(session_id: str):
-    result = game.start_auction(session_id)
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    result = game.start_auction(clean_id)
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
-    await ws_manager.broadcast(session_id, {"type": "auction_started", "data": result})
-    return {"success": True, "data": result}
-
-@app.post("/session/{session_id}/bid", tags=["Auction"])
-async def place_bid(session_id: str, bid: BidRequest):
-    result = game.place_bid(session_id, bid.player_id, bid.amount)
-    if not result.get("success"):
-        raise HTTPException(status_code=400, detail=result.get("result", {}).get("error", "فشل العرض"))
-    state = game.get_auction_state(session_id)
-    await ws_manager.broadcast(session_id, {"type": "bid_placed", "data": state})
-    await storage.save(session_id, state)
-    return result
-
-@app.post("/session/{session_id}/skip", tags=["Auction"])
-async def skip_turn(session_id: str, skip: SkipRequest):
-    result = game.skip_turn(session_id, skip.player_id)
-    if not result.get("success"):
-        raise HTTPException(status_code=400, detail="فشل التخطي")
-    state = game.get_auction_state(session_id)
-    await ws_manager.broadcast(session_id, {"type": "turn_skipped", "data": state})
-    await storage.save(session_id, state)
-    return result
-
-@app.get("/session/{session_id}/state", tags=["Auction"])
-async def get_state(session_id: str):
-    state = game.get_auction_state(session_id)
-    if "error" in state:
-        raise HTTPException(status_code=404, detail=state["error"])
+    state = game.get_auction_state(clean_id)
+    await storage.save(clean_id, state)
+    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": state})
     return {"success": True, "data": state}
 
+
+@app.post("/session/{session_id}/bid", tags=["Auction"])
+@app.post("/api/session/{session_id}/bid", tags=["Auction"])
+async def place_bid(session_id: str, bid: BidRequest):
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    result = game.place_bid(clean_id, bid.player_id, bid.amount)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("result", {}).get("error", "فشل العرض"))
+    state = game.get_auction_state(clean_id)
+    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": state})
+    await storage.save(clean_id, state)
+    return result
+
+
+@app.post("/session/{session_id}/skip", tags=["Auction"])
+@app.post("/api/session/{session_id}/skip", tags=["Auction"])
+async def skip_turn(session_id: str, skip: SkipRequest):
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    result = game.skip_turn(clean_id, skip.player_id)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail="فشل التخطي")
+    state = game.get_auction_state(clean_id)
+    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": state})
+    await storage.save(clean_id, state)
+    return result
+
+
+@app.get("/session/{session_id}/state", tags=["Auction"])
+@app.get("/api/session/{session_id}/state", tags=["Auction"])
+async def get_state(session_id: str):
+    clean_id = normalize_room_code(session_id)
+    state = await ensure_session_loaded(clean_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    return {"success": True, "data": state}
+
+
 @app.get("/session/{session_id}/team/{player_id}", tags=["Teams"])
+@app.get("/api/session/{session_id}/team/{player_id}", tags=["Teams"])
 async def reveal_team(session_id: str, player_id: str):
-    team = game.reveal_team(session_id, player_id)
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    team = game.reveal_team(clean_id, player_id)
     if "error" in team:
         raise HTTPException(status_code=404, detail=team["error"])
     return {"success": True, "data": team}
 
+
 @app.post("/session/{session_id}/match", tags=["Match"])
+@app.post("/api/session/{session_id}/match", tags=["Match"])
 async def play_match(session_id: str):
-    result = game.play_match(session_id)
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    result = game.play_match(clean_id)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
-    await ws_manager.broadcast(session_id, {"type": "match_result", "data": result})
-    await storage.save(session_id, game.get_auction_state(session_id))
+    state = game.get_auction_state(clean_id)
+    match_history_store.append({"session_id": clean_id, "played_at": time.time(), **result})
+    await ws_manager.broadcast(clean_id, {"type": "match_result", "data": result})
+    await storage.save(clean_id, state)
+    sync_session_metrics()
     return {"success": True, "data": result}
+
 
 # ==================== نقطة الدخول ====================
 if __name__ == "__main__":
     import uvicorn
+
     port = int(os.environ.get("PORT", 8080))
     host = os.environ.get("HOST", "0.0.0.0")
     debug = SERVER_INFO["environment"] == "development"
     workers = int(os.environ.get("WORKERS", 1))
-    
-    logger.info(f"🚀 Starting Uvicorn on {host}:{port}")
+
+    logger.info(f"🚀 Starting Uvicorn on {host}:{port} (workers={workers})")
     uvicorn_target = "app.main:app"
     uvicorn.run(
         uvicorn_target if not debug else app,
@@ -752,5 +1306,5 @@ if __name__ == "__main__":
         workers=workers,
         log_level="debug" if debug else "info",
         access_log=True,
-        reload=debug
+        reload=debug,
     )
