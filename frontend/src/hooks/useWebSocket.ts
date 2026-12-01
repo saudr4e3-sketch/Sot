@@ -12,6 +12,7 @@ interface GameMessage {
   session_id?: string
   opponent_id?: string
   room_pin?: string
+  room_code?: string
   error?: string
   message?: string
   timestamp?: number | string
@@ -116,6 +117,7 @@ export const useWebSocket = ({
   const healthCheckIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const isMountedRef = useRef<boolean>(true)
   const isManuallyClosedRef = useRef<boolean>(false)
+  const isConnectedRef = useRef<boolean>(false)
   const reconnectAttemptsRef = useRef<number>(0)
   const currentReconnectDelayRef = useRef<number>(INITIAL_RECONNECT_DELAY_MS)
   const onMessageRef = useRef(onMessage)
@@ -123,9 +125,9 @@ export const useWebSocket = ({
   const onDisconnectRef = useRef(onDisconnect)
   const missedHeartbeatsRef = useRef<number>(0)
   const lastSuccessfulMessageRef = useRef<number>(Date.now())
-  const messageBufferRef = useRef<GameMessage[]>([])
+  const outgoingQueueRef = useRef<GameMessage[]>([])
   const isReconnectingRef = useRef<boolean>(false)
-  const pendingBidsRef = useRef<Map<string, { amount: number; timestamp: number }>>(new Map())
+  const pendingBidsRef = useRef>(new Map())
   const acquiredPlayerIdsRef = useRef<Set<string>>(new Set())
 
   onMessageRef.current = onMessage
@@ -137,7 +139,7 @@ export const useWebSocket = ({
     const now = Date.now()
     const timeSinceLastMessage = now - lastSuccessfulMessageRef.current
 
-    if (!isConnected) {
+    if (!isConnectedRef.current) {
       setConnectionHealth('offline')
     } else if (missedHeartbeatsRef.current >= MAX_MISSED_HEARTBEATS) {
       setConnectionHealth('critical')
@@ -146,7 +148,7 @@ export const useWebSocket = ({
     } else {
       setConnectionHealth('healthy')
     }
-  }, [isConnected])
+  }, [])
 
   const clearAllTimers = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -184,6 +186,7 @@ export const useWebSocket = ({
       }
       socketRef.current = null
     }
+    isConnectedRef.current = false
     if (isMountedRef.current) {
       setIsConnected(false)
       setConnectionHealth('offline')
@@ -230,15 +233,17 @@ export const useWebSocket = ({
   }, [updateConnectionHealth])
 
   const buildWebSocketUrl = useCallback((): string => {
-    if (!sessionId || !playerId) return ''
+    const cleanSessionId = sessionId?.trim()
+    const cleanPlayerId = playerId?.trim()
+    if (!cleanSessionId || !cleanPlayerId) return ''
 
     const envUrl = process.env.NEXT_PUBLIC_WS_URL
     const wsBase = normalizeWsBase(envUrl)
 
-    return `${wsBase}/api/ws/game/${sessionId}/${playerId}`
+    return `${wsBase}/api/ws/game/${encodeURIComponent(cleanSessionId)}/${encodeURIComponent(cleanPlayerId)}`
   }, [sessionId, playerId])
 
-  const parseIncomingMessage = useCallback((event: MessageEvent): GameMessage | null => {
+  const parseIncomingMessage = useCallback(async (event: MessageEvent): Promise<GameMessage | null> => {
     try {
       if (typeof event.data === 'string') {
         return JSON.parse(event.data)
@@ -247,8 +252,8 @@ export const useWebSocket = ({
         const text = decoder.decode(event.data)
         return JSON.parse(text)
       } else if (event.data instanceof Blob) {
-        console.warn('[WebSocket] Received Blob data - using synchronous fallback')
-        return null
+        const text = await event.data.text()
+        return JSON.parse(text)
       } else {
         console.warn('[WebSocket] Unknown message data type:', typeof event.data)
         return null
@@ -275,8 +280,8 @@ export const useWebSocket = ({
             socketRef.current.send(JSON.stringify({
               type: 'request_new_player',
               action: 'request_new_player',
-              session_id: sessionId,
-              player_id: playerId,
+              session_id: sessionId.trim(),
+              player_id: playerId.trim(),
               position: message.auction_state.current_position,
               exclude_ids: Array.from(acquiredPlayerIdsRef.current)
             }))
@@ -292,9 +297,30 @@ export const useWebSocket = ({
     return message
   }, [sessionId, playerId])
 
+  const flushOutgoingQueue = useCallback((ws: WebSocket) => {
+    if (ws.readyState !== WebSocket.OPEN || outgoingQueueRef.current.length === 0) return
+
+    const queued = [...outgoingQueueRef.current]
+    outgoingQueueRef.current = []
+
+    for (const msg of queued) {
+      try {
+        ws.send(JSON.stringify(msg))
+        lastSuccessfulMessageRef.current = Date.now()
+      } catch (err) {
+        console.error('[WebSocket] Failed to flush queued message:', err)
+        if (outgoingQueueRef.current.length < MESSAGE_BUFFER_MAX_SIZE) {
+          outgoingQueueRef.current.push(msg)
+        }
+      }
+    }
+  }, [])
+
   const connectSocket = useCallback(() => {
     if (!isMountedRef.current) return
-    if (!sessionId || !playerId) {
+    const cleanSessionId = sessionId?.trim()
+    const cleanPlayerId = playerId?.trim()
+    if (!cleanSessionId || !cleanPlayerId) {
       console.warn('[WebSocket] Missing sessionId or playerId')
       return
     }
@@ -332,7 +358,6 @@ export const useWebSocket = ({
 
     socketRef.current = ws
     isManuallyClosedRef.current = false
-    isReconnectingRef.current = false
 
     connectionTimeoutRef.current = setTimeout(() => {
       if (ws.readyState === WebSocket.CONNECTING) {
@@ -348,6 +373,8 @@ export const useWebSocket = ({
         connectionTimeoutRef.current = null
       }
       console.log('[WebSocket] Connected successfully')
+      isConnectedRef.current = true
+      isReconnectingRef.current = false
       setIsConnected(true)
       setError(null)
       setConnectionAttempts(0)
@@ -358,13 +385,14 @@ export const useWebSocket = ({
       lastSuccessfulMessageRef.current = Date.now()
 
       startHeartbeat()
+      flushOutgoingQueue(ws)
       onConnectRef.current?.()
     }
 
-    ws.onmessage = (event: MessageEvent) => {
+    ws.onmessage = async (event: MessageEvent) => {
       if (!isMountedRef.current) return
 
-      let parsedMessage = parseIncomingMessage(event)
+      let parsedMessage = await parseIncomingMessage(event)
       if (!parsedMessage) return
 
       parsedMessage = processMessageForDuplicates(parsedMessage)
@@ -385,13 +413,6 @@ export const useWebSocket = ({
         setError(parsedMessage.message || parsedMessage.error || 'Unknown server error')
       }
 
-      if (isReconnectingRef.current) {
-        if (messageBufferRef.current.length < MESSAGE_BUFFER_MAX_SIZE) {
-          messageBufferRef.current.push(parsedMessage)
-        }
-        return
-      }
-
       onMessageRef.current?.(parsedMessage)
       updateConnectionHealth()
     }
@@ -410,6 +431,7 @@ export const useWebSocket = ({
       console.log(`[WebSocket] Closed - Code: ${event.code}, Reason: ${event.reason}`)
       clearAllTimers()
 
+      isConnectedRef.current = false
       if (isMountedRef.current) {
         setIsConnected(false)
         setConnectionHealth('offline')
@@ -422,7 +444,7 @@ export const useWebSocket = ({
         scheduleReconnect()
       }
     }
-  }, [sessionId, playerId, buildWebSocketUrl, clearAllTimers, startHeartbeat, parseIncomingMessage, processMessageForDuplicates, updateConnectionHealth])
+  }, [sessionId, playerId, buildWebSocketUrl, clearAllTimers, startHeartbeat, flushOutgoingQueue, parseIncomingMessage, processMessageForDuplicates, updateConnectionHealth])
 
   const scheduleReconnect = useCallback(() => {
     if (!isMountedRef.current) return
@@ -461,25 +483,40 @@ export const useWebSocket = ({
   }, [closeSocket, connectSocket])
 
   const send = useCallback((message: Partial<GameMessage>) => {
-    if (message.type === 'init_bot_match' || message.type === 'start_auction') {
-      message.auction_sequence = DEFAULT_AUCTION_SEQUENCE
-      message.match_weights = DEFAULT_MATCH_WEIGHTS
+    const normalizedMessage: Partial<GameMessage> = { ...message }
+
+    if (normalizedMessage.session_id) {
+      normalizedMessage.session_id = normalizedMessage.session_id.trim()
+    }
+    if (normalizedMessage.room_pin) {
+      normalizedMessage.room_pin = normalizedMessage.room_pin.trim().toUpperCase()
+    }
+    if (normalizedMessage.room_code) {
+      normalizedMessage.room_code = normalizedMessage.room_code.trim().toUpperCase()
+    }
+    if (!normalizedMessage.player_id && playerId) {
+      normalizedMessage.player_id = playerId.trim()
     }
 
-    if (message.type === 'request_new_player' || message.type === 'start_auction') {
-      message.exclude_ids = Array.from(acquiredPlayerIdsRef.current)
+    if (normalizedMessage.type === 'init_bot_match' || normalizedMessage.type === 'start_auction') {
+      normalizedMessage.auction_sequence = DEFAULT_AUCTION_SEQUENCE
+      normalizedMessage.match_weights = DEFAULT_MATCH_WEIGHTS
+    }
+
+    if (normalizedMessage.type === 'request_new_player' || normalizedMessage.type === 'start_auction') {
+      normalizedMessage.exclude_ids = Array.from(acquiredPlayerIdsRef.current)
     }
 
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       try {
-        const payload = JSON.stringify(message)
+        const payload = JSON.stringify(normalizedMessage)
         socketRef.current.send(payload)
         lastSuccessfulMessageRef.current = Date.now()
 
-        if (message.type === 'place_bid' && message.amount) {
-          const bidKey = `${playerId}_${message.amount}`
+        if (normalizedMessage.type === 'place_bid' && normalizedMessage.amount) {
+          const bidKey = `${playerId}_${normalizedMessage.amount}`
           pendingBidsRef.current.set(bidKey, {
-            amount: message.amount,
+            amount: normalizedMessage.amount,
             timestamp: Date.now()
           })
         }
@@ -487,25 +524,28 @@ export const useWebSocket = ({
         console.error('[WebSocket] Send failed:', sendError)
         setError('Failed to send message')
 
-        if (message.type === 'place_bid' && message.amount) {
-          const bidKey = `${playerId}_${message.amount}`
+        if (normalizedMessage.type === 'place_bid' && normalizedMessage.amount) {
+          const bidKey = `${playerId}_${normalizedMessage.amount}`
           pendingBidsRef.current.set(bidKey, {
-            amount: message.amount,
+            amount: normalizedMessage.amount,
             timestamp: Date.now()
           })
         }
       }
     } else {
-      console.warn('[WebSocket] Cannot send - socket not open. ReadyState:', socketRef.current?.readyState)
-      if (message.type && ['place_bid', 'skip_bid', 'start_match', 'init_bot_match', 'join_room'].includes(message.type)) {
-        if (messageBufferRef.current.length < MESSAGE_BUFFER_MAX_SIZE) {
-          messageBufferRef.current.push(message as GameMessage)
+      console.warn('[WebSocket] Socket not open yet - queuing message:', normalizedMessage.type)
+      if (
+        normalizedMessage.type &&
+        ['place_bid', 'skip_bid', 'start_match', 'init_bot_match', 'join_room', 'create_room', 'start_auction'].includes(normalizedMessage.type)
+      ) {
+        if (outgoingQueueRef.current.length < MESSAGE_BUFFER_MAX_SIZE) {
+          outgoingQueueRef.current.push(normalizedMessage as GameMessage)
         }
 
-        if (message.type === 'place_bid' && message.amount) {
-          const bidKey = `${playerId}_${message.amount}`
+        if (normalizedMessage.type === 'place_bid' && normalizedMessage.amount) {
+          const bidKey = `${playerId}_${normalizedMessage.amount}`
           pendingBidsRef.current.set(bidKey, {
-            amount: message.amount,
+            amount: normalizedMessage.amount,
             timestamp: Date.now()
           })
         }
@@ -518,7 +558,6 @@ export const useWebSocket = ({
     isManuallyClosedRef.current = false
     reconnectAttemptsRef.current = 0
     currentReconnectDelayRef.current = INITIAL_RECONNECT_DELAY_MS
-    messageBufferRef.current = []
     pendingBidsRef.current = new Map()
     acquiredPlayerIdsRef.current = new Set()
 
@@ -534,7 +573,7 @@ export const useWebSocket = ({
       isManuallyClosedRef.current = true
       closeSocket()
       clearAllTimers()
-      messageBufferRef.current = []
+      outgoingQueueRef.current = []
       pendingBidsRef.current.clear()
       acquiredPlayerIdsRef.current.clear()
     }
