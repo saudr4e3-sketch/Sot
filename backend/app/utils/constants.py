@@ -4,7 +4,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # CORS
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+CORS_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
 
 # Auction Constants
 AUCTION_POSITIONS = [
