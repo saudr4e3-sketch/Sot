@@ -127,7 +127,7 @@ export const useWebSocket = ({
   const lastSuccessfulMessageRef = useRef<number>(Date.now())
   const outgoingQueueRef = useRef<GameMessage[]>([])
   const isReconnectingRef = useRef<boolean>(false)
-  const pendingBidsRef = useRef>(new Map())
+    const pendingBidsRef = useRef>(new Map())
   const acquiredPlayerIdsRef = useRef<Set<string>>(new Set())
 
   onMessageRef.current = onMessage
