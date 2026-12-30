@@ -30,6 +30,7 @@ function GamePageInner() {
   const [wakeMsg, setWakeMsg] = useState('نصحّي الخادم من نومه… ثواني ويبدأ المزاد 😴');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState('');
   const [seconds, setSeconds] = useState(30);
   const [match, setMatch] = useState<any>(null);
   // ساعة المحاكاة: دقيقة جارية 0..90، سرعة 1x/4x، إيقاف، تخطي، استراحة شوطين
@@ -174,21 +175,29 @@ function GamePageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
 
-  const act = async (path: string, body: any) => {
+  const act = async (path: string, body: any, label: string) => {
     if (!sessionId || busy) return;
-    setBusy(true); setError(null);
+    // استجابة فورية: حالة معالجة واضحة + تحديث متفائل قبل رد الخادم
+    setBusy(true); setBusyLabel(label); setError(null);
+    if (path === 'bid') {
+      setState((prev: any) => prev ? { ...prev, current_bid: body.amount, highest_bidder: player1 } : prev);
+    }
     try {
       const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/${path}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.detail || 'فشلت العملية');
-      await fetchState(sessionId);
-    } catch (e: any) { setError(e?.message || 'فشلت العملية'); }
-    finally { setBusy(false); }
+      // لا نعلّق الأزرار على جلب الحالة: نحررها فور الرد ونحدّث بالخلفية
+      setBusy(false); setBusyLabel('');
+      fetchState(sessionId).catch(() => null);
+    } catch (e: any) {
+      setError(e?.message || 'فشلت العملية');
+      fetchState(sessionId).catch(() => null);
+    } finally { setBusy(false); setBusyLabel(''); }
   };
-  const bid = (inc: number) => { if (canBid) act('bid', { player_id: player1, amount: price + inc }); };
-  const doWithdraw = () => act('skip', { player_id: player1 });
+  const bid = (inc: number) => { if (canBid) act('bid', { player_id: player1, amount: price + inc }, `⏳ جاري تنفيذ مزايدتك ${money(price + inc)}…`); };
+  const doWithdraw = () => act('skip', { player_id: player1 }, '⏳ جاري الانسحاب…');
 
   // نهاية المزاد: المحاكاة تلقائيًا، القوة تظهر هنا فقط
   useEffect(() => {
@@ -241,7 +250,7 @@ function GamePageInner() {
       <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF', backgroundImage: 'linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)', backgroundSize: '44px 44px' }}>
         <div className="text-6xl animate-bounce">⚽</div>
         <p className="text-xl font-black">{wakeMsg}</p>
-        <p className="text-sm opacity-70">لا تسكّر الصفحة، المزاد بيبدأ لحاله</p>
+        <p className="text-sm font-bold text-[#DBEAFE]">لا تسكّر الصفحة، المزاد بيبدأ لحاله</p>
       </main>
     );
   }
@@ -293,9 +302,9 @@ function GamePageInner() {
           style={{ animation: 'simSlide .45s ease both' }}>
           <div className={mine ? 'pr-2' : ''}>
             {mine && (
-              <div dir="rtl" className="rounded-2xl bg-white/95 shadow-lg px-3 py-2 border-r-4" style={{ borderColor: '#D99A2B' }}>
+              <div dir="rtl" className="rounded-2xl bg-white shadow-lg px-3 py-2 border-r-4 text-[#0B1E4B]" style={{ borderColor: '#D99A2B' }}>
                 <p className="font-black text-sm">{icon} {title}</p>
-                <p className="text-[11px] font-bold opacity-60">{sub}</p>
+                <p className="text-[11px] font-bold text-[#334155]">{sub}</p>
               </div>
             )}
           </div>
@@ -305,9 +314,9 @@ function GamePageInner() {
           </div>
           <div className={!mine ? 'pl-2' : ''}>
             {!mine && (
-              <div dir="rtl" className="rounded-2xl bg-white/95 shadow-lg px-3 py-2 border-l-4" style={{ borderColor: '#3B82F6' }}>
+              <div dir="rtl" className="rounded-2xl bg-white shadow-lg px-3 py-2 border-l-4 text-[#0B1E4B]" style={{ borderColor: '#3B82F6' }}>
                 <p className="font-black text-sm">{icon} {title}</p>
-                <p className="text-[11px] font-bold opacity-60">{sub}</p>
+                <p className="text-[11px] font-bold text-[#334155]">{sub}</p>
               </div>
             )}
           </div>
@@ -315,12 +324,12 @@ function GamePageInner() {
       );
     };
     return (
-      <main dir="rtl" className="min-h-screen pb-10 text-white" style={{ background: 'linear-gradient(180deg,#071633 0%,#0B2A5B 34%,#0E6B57 34.2%,#0a5c4a 100%)' }}>
+      <main dir="rtl" className="min-h-screen pb-10 text-white" style={{ background: 'linear-gradient(180deg,#04102E 0%,#071633 45%,#0B2A5B 72%,#0E4D3A 88%,#0E6B57 100%)' }}>
         <style>{`@keyframes simSlide{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes simPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}`}</style>
         <div className="max-w-3xl mx-auto px-4 pt-5 space-y-4">
           <h1 className="text-center text-3xl font-black drop-shadow">🏟️ مباراة المحاكاة النهائية</h1>
-          <p className="text-center text-sm font-bold opacity-80">
+          <p className="text-center text-sm font-black text-[#DBEAFE]">
             {commentaryDone ? 'ظهرت القوة الآن بعد صافرة النهاية' : 'القوة مخفية حتى صافرة النهاية'} · 40٪ حظ · 30٪ قوة فريق · 30٪ تكتيك مدرب
           </p>
 
@@ -345,6 +354,17 @@ function GamePageInner() {
               </p>
             )}
           </div>
+
+          {match && ((match?.squads?.[player1] || state?.players?.[player1]?.squad || []).length === 0) && (
+            <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-3 text-center font-black shadow" role="alert">
+              ⚠️ تنبيه: فريقك فارغ! ما خطفت أي لاعب في المزاد، فالمحاكاة انلعبت بدون تشكيلة. العب مباراة جديدة وزايد على اللاعبين.
+            </p>
+          )}
+          {match && ((match?.squads?.[oppId] || state?.players?.[oppId]?.squad || []).length === 0) && (
+            <p className="rounded-2xl bg-white text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-3 text-center font-black shadow" role="alert">
+              ⚠️ تنبيه: فريق {opponentLabel} فارغ، فالمحاكاة انلعبت بدون تشكيلة له.
+            </p>
+          )}
 
           {/* أزرار التحكم بالسرعة */}
           {match && !commentaryDone && (
@@ -386,8 +406,11 @@ function GamePageInner() {
           )}
 
           {/* الخط الزمني العمودي على العشب */}
-          <div className="relative rounded-3xl shadow-2xl px-3 py-5 overflow-hidden"
-            style={{ background: 'repeating-linear-gradient(0deg,#12805F 0 64px,#0E6B57 64px 128px)' }}>
+          <div className="relative rounded-3xl shadow-2xl px-3 py-5 overflow-hidden border border-white/20"
+            style={{ background: 'linear-gradient(180deg,#071633 0%,#0B2A5B 52%,#0E4D3A 78%,#12805F 100%)' }}>
+            {/* عشب أخضر مخطط في أسفل الملعب الليلي الأزرق */}
+            <div className="absolute inset-x-0 bottom-0 h-[30%] pointer-events-none"
+              style={{ background: 'repeating-linear-gradient(0deg,rgba(18,128,95,0.85) 0 36px,rgba(14,107,87,0.85) 36px 72px)' }} />
             <div className="absolute left-1/2 top-0 bottom-0 w-1 -translate-x-1/2 bg-white/35 rounded" />
             <div className="absolute left-1/2 top-0 w-1 -translate-x-1/2 bg-yellow-300 rounded transition-all duration-300"
               style={{ height: `${(simMinute / 90) * 100}%` }} />
@@ -411,19 +434,22 @@ function GamePageInner() {
           {/* بعد النهاية: التشكيلتان والقوى والتحليل */}
           {commentaryDone && (
             <>
-              <div className="rounded-3xl p-4 shadow-xl text-[#2B1A0E]" style={{ background: 'repeating-linear-gradient(0deg,#0E6B57 0 56px,#0c5f4c 56px 112px)' }}>
-                <div className="grid grid-cols-2 gap-3">
+              <div className="relative rounded-3xl p-4 shadow-xl text-[#0B1E4B] overflow-hidden border border-white/20"
+                style={{ background: 'linear-gradient(180deg,#071633 0%,#0B2A5B 58%,#0E4D3A 82%,#12805F 100%)' }}>
+                <div className="absolute inset-x-0 bottom-0 h-[26%] pointer-events-none"
+                  style={{ background: 'repeating-linear-gradient(0deg,rgba(18,128,95,0.8) 0 32px,rgba(14,107,87,0.8) 32px 64px)' }} />
+                <div className="relative grid grid-cols-2 gap-3">
                   {[player1, oppId].map((pid) => (
                     <div key={pid} className="space-y-2">
                       <p className="text-center text-white font-black">{pid === player1 ? player1 : opponentLabel}</p>
                       {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
-                        <div key={i} className="flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 shadow">
+                        <div key={i} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow text-[#0B1E4B]">
                           {c.image ? <img key={`${c.id || ''}-${c.name}`} src={c.image} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
                           <div className="flex-1 min-w-0">
                             <p className="font-black text-sm truncate">{c.name}</p>
-                            <p className="text-[11px] opacity-60">{POS_AR[c.position] || c.position}</p>
+                            <p className="text-[11px] font-bold text-[#334155]">{POS_AR[c.position] || c.position}</p>
                           </div>
-                          <span className="font-black rounded-full px-2 py-1 text-sm text-white" style={{ background: '#D99A2B' }}>
+                          <span className="font-black rounded-full px-2 py-1 text-sm text-[#2B1A0E]" style={{ background: '#F7C65C' }}>
                             {c.ovr ?? c.rating ?? '–'}
                           </span>
                         </div>
@@ -434,7 +460,7 @@ function GamePageInner() {
               </div>
 
               {match?.breakdown && (
-                <div className="rounded-3xl bg-white/95 text-[#2B1A0E] p-5 shadow space-y-2 text-sm font-bold">
+                <div className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow space-y-2 text-sm font-bold border-[3px] border-[#06122E]">
                   <h2 className="font-black text-lg">📊 تحليل المباراة: كيف حُسبت قوة الفريق؟</h2>
                   {[player1, oppId].map((pid) => {
                     const b = match.breakdown[pid] || {};
@@ -449,11 +475,11 @@ function GamePageInner() {
                       </p>
                     );
                   })}
-                  <p className="opacity-70">النتيجة بالأوزان: 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب، وتوزيع الأهداف حسب الهجوم والدفاع والمراكز.</p>
+                  <p className="text-[#334155]">النتيجة بالأوزان: 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب، وتوزيع الأهداف حسب الهجوم والدفاع والمراكز.</p>
                 </div>
               )}
 
-              <details className="rounded-3xl bg-white/90 text-[#2B1A0E] p-5 shadow">
+              <details className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E]">
                 <summary className="font-black text-lg cursor-pointer">🎙️ التعليق النصي الكامل</summary>
                 <div className="mt-2 space-y-1.5">
                   {commentary.map((line, i) => <p key={i} className="font-bold text-sm">• {line.replace(/Bot_AI/g, 'البوت')}</p>)}
@@ -479,22 +505,22 @@ function GamePageInner() {
       <div className="max-w-xl mx-auto space-y-4">
         {/* الشريط العلوي: ميزانية، جولة، وقت */}
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl bg-white/85 p-3 shadow">
-            <p className="text-[11px] font-bold opacity-60">فلوسك 💰</p>
+          <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
+            <p className="text-[11px] font-black text-[#334155]">فلوسك 💰</p>
             <p className="text-2xl font-black" style={{ color: '#0E6B57' }}>{money(myBudget)}</p>
           </div>
-          <div className="rounded-2xl bg-white/85 p-3 shadow">
-            <p className="text-[11px] font-bold opacity-60">الجولة</p>
+          <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
+            <p className="text-[11px] font-black text-[#334155]">الجولة</p>
             <p className="text-2xl font-black">{round} / 9</p>
           </div>
-          <div className="rounded-2xl bg-white/85 p-3 shadow">
-            <p className="text-[11px] font-bold opacity-60">الوقت</p>
+          <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
+            <p className="text-[11px] font-black text-[#334155]">الوقت</p>
             <p className="text-2xl font-black" style={{ color: seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{seconds}ث</p>
           </div>
         </div>
 
         <div className={`rounded-full py-2.5 text-center font-black text-white shadow ${iAmHighest ? '' : ''}`}
-          style={{ background: iAmHighest ? '#0E6B57' : highestBidder ? '#C63B2A' : '#B9822E' }}>
+          style={{ background: iAmHighest ? '#047857' : highestBidder ? '#B91C1C' : '#FFC800', color: iAmHighest || highestBidder ? '#FFFFFF' : '#0B1E4B' }}>
           {iAmHighest ? '✅ أنت الأعلى الآن، انتظر الخصم'
             : highestBidder ? `⚠️ ${opponentLabel} أعلى منك، زايد أو انسحب`
             : '👉 دورك: زايد على اللاعب أو انسحب'}
@@ -502,16 +528,16 @@ function GamePageInner() {
 
         {/* بطاقة اللاعب */}
         <div className="relative rounded-[28px] p-1.5 shadow-2xl" style={{ background: 'linear-gradient(160deg,#F7C65C,#D99A2B)' }}>
-          <div className="rounded-[24px] bg-[#FFF8E8] p-6 flex flex-col items-center gap-3 text-center">
+          <div className="rounded-[24px] bg-[#FFF8E8] text-[#2B1A0E] p-6 flex flex-col items-center gap-3 text-center">
             {card?.image
               ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} className="w-36 h-36 rounded-full object-cover border-4 shadow" style={{ borderColor: '#D99A2B' }}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
               : <div className="w-36 h-36 rounded-full flex items-center justify-center text-5xl bg-[#F2E3BE]">⚽</div>}
             <h1 className="text-3xl font-black leading-tight">{card?.name || 'ننتظر اللاعب الجاي…'}</h1>
-            <p className="font-black" style={{ color: '#0E6B57' }}>
+            <p className="font-black" style={{ color: '#065F46' }}>
               {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
             </p>
-            <p className="text-xs font-bold opacity-60">القوة مخفية… تنكشف بعد المحاكاة 🙈</p>
+            <p className="text-xs font-black text-[#5B3A1A] bg-[#F2E3BE] rounded-full px-3 py-1">القوة مخفية… تنكشف بعد المحاكاة 🙈</p>
             <div className="rounded-full px-6 py-2 font-black text-xl text-white shadow" style={{ background: '#2B1A0E' }}>
               السعر وصل: {money(price)}
             </div>
@@ -524,15 +550,20 @@ function GamePageInner() {
             <button key={inc} onClick={() => bid(inc)} disabled={!canBid}
               className="py-4 rounded-full font-black text-xl shadow-lg active:translate-y-1 disabled:opacity-40 border-[3px] border-[#06122E]"
               style={{ background: ['#22C55E', '#FFC800', '#FF4D8D'][idx], color: idx === 1 ? '#0B1E4B' : '#fff', boxShadow: '0 6px 0 #06122E', transform: `rotate(${idx === 1 ? 0 : idx === 0 ? -1 : 1}deg)` }}>
-              +{inc}M
+              {busy ? '⏳' : `+${inc}M`}
             </button>
           ))}
         </div>
         <button onClick={doWithdraw} disabled={!canBid && !highestBidder}
-          className="w-full py-4 rounded-2xl font-black text-lg bg-white/85 shadow active:translate-y-0.5 disabled:opacity-40"
-          style={{ color: '#FF4D8D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
-          خلاص، ما أبغاه 🙅
+          className="w-full py-4 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-40"
+          style={{ color: '#BE185D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
+          {busy ? '⏳ جاري التنفيذ…' : 'خلاص، ما أبغاه 🙅'}
         </button>
+        {busy && (
+          <p className="text-center font-black rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] py-2.5 px-3 shadow" role="status">
+            {busyLabel || '⏳ جاري التنفيذ…'}
+          </p>
+        )}
         {error && <p className="text-center font-bold rounded-2xl bg-red-100 text-red-700 py-2.5 px-3">{error}</p>}
 
         {state?.last_result && (
@@ -541,7 +572,7 @@ function GamePageInner() {
           </div>
         )}
         {Array.isArray(state?.bid_log) && state.bid_log.length > 0 && (
-          <div className="rounded-2xl bg-white/70 p-3 shadow text-sm">
+          <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="font-black mb-1.5">📜 سجل المزايدات</p>
             {state.bid_log.slice(-6).reverse().map((e: any, i: number) => (
               <p key={i} className="font-bold">
@@ -556,20 +587,20 @@ function GamePageInner() {
 
         {/* تشكيلتك حتى الآن */}
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-2xl bg-white/70 p-3 shadow">
+          <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="font-black mb-1.5">تشكيلتك ({mySquad.length})</p>
             {mySquad.length ? mySquad.map((c: any, i: number) => (
-              <p key={i} className="font-bold truncate">• {c.name} <span className="opacity-50">({POS_AR[c.position] || c.position})</span></p>
-            )) : <p className="opacity-50 font-bold">لسه ما خطفت أحد</p>}
+              <p key={i} className="font-bold truncate">• {c.name} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
+            )) : <p className="text-[#475569] font-bold">لسه ما خطفت أحد</p>}
           </div>
-          <div className="rounded-2xl bg-white/70 p-3 shadow">
+          <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="font-black mb-1.5">{opponentLabel} ({oppSquad.length})</p>
             {oppSquad.length ? oppSquad.map((c: any, i: number) => (
-              <p key={i} className="font-bold truncate">• {c.name} <span className="opacity-50">({POS_AR[c.position] || c.position})</span></p>
-            )) : <p className="opacity-50 font-bold">لسه ما خطف أحد</p>}
+              <p key={i} className="font-bold truncate">• {c.name} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
+            )) : <p className="text-[#475569] font-bold">لسه ما خطف أحد</p>}
           </div>
         </div>
-        <p className="text-center text-xs font-bold text-white/70">{player1} ضد {opponentLabel} · كود الغرفة: {sessionId}</p>
+        <p className="text-center text-xs font-bold text-[#DBEAFE]">{player1} ضد {opponentLabel} · كود الغرفة: {sessionId}</p>
       </div>
     </main>
   );

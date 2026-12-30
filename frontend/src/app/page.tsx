@@ -118,6 +118,16 @@ export default function Home() {
   const player1Tag = generatePlayerTag(player1Id)
   const player2Tag = generatePlayerTag(player2Id)
 
+  // حفظ اسم اللاعب: يرجع تلقائيًا عند بدء مباراة جديدة
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('mazad-player-name')
+      if (saved) setPlayer1Id(saved)
+      const savedOpp = localStorage.getItem('mazad-opponent-name')
+      if (savedOpp) setPlayer2Id(savedOpp)
+    } catch { /* التخزين اختياري */ }
+  }, [])
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
@@ -142,6 +152,10 @@ export default function Home() {
       return
     }
     setError('')
+    try {
+      localStorage.setItem('mazad-player-name', player1Id.trim())
+      localStorage.setItem('mazad-opponent-name', player2Id.trim())
+    } catch { /* */ }
     router.push(`/game/${encodeURIComponent(player1Id.trim())}/${encodeURIComponent(player2Id.trim())}`)
   }
 
@@ -151,10 +165,15 @@ export default function Home() {
       return
     }
     setError('')
+    try { localStorage.setItem('mazad-player-name', player1Id.trim()) } catch { /* */ }
     router.push(`/game/${encodeURIComponent(player1Id.trim())}/Goat_Bot?difficulty=${botDifficulty}`)
   }
 
   const handleResetProfile = () => {
+    try {
+      localStorage.removeItem('mazad-player-name')
+      localStorage.removeItem('mazad-opponent-name')
+    } catch { /* */ }
     setPlayer1Id('')
     setPlayer2Id('')
     setError('')
@@ -357,7 +376,7 @@ export default function Home() {
                   type="text"
                   placeholder="وش اسمك؟"
                   value={player1Id}
-                  onChange={(e) => setPlayer1Id(e.target.value)}
+                  onChange={(e) => { setPlayer1Id(e.target.value); try { localStorage.setItem('mazad-player-name', e.target.value) } catch { /* */ } }}
                   className="w-full"
                   maxLength={50}
                 />
