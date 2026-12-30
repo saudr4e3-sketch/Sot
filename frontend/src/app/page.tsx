@@ -652,15 +652,24 @@ export default function Home() {
                 const rec = picker.players === 'solo' ? ['تخمين الصور', '/takhmeen']
                   : picker.mood === 'fun' ? ['حصة الفنية', '/fannia']
                   : picker.mood === 'think' ? ['تحدي الصور', '/picture'] : ['مزاد المحنكين', '/mazad']
-                return <button type="button" onClick={() => router.push(rec[1])}
-                  className="px-4 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">نرشح لك: {rec[0]} ▶️</button>
+                const all: [string, string][] = [['مزاد المحنكين', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia']]
+                const recs = [rec as [string, string], ...all.filter((a) => a[1] !== rec[1])].slice(0, 3)
+                return <div className="flex flex-wrap gap-2">{recs.map(([l, href], i) => (
+                  <button key={href} type="button" onClick={() => router.push(href)}
+                    className={`px-4 py-2 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] ${i === 0 ? 'bg-[#FF4D8D] text-white' : 'bg-white'}`}>{i === 0 ? 'نرشح لك: ' : ''}{l} ▶️</button>
+                ))}</div>
               })()}
+              <button type="button" onClick={() => router.push(['/mazad', '/picture', '/takhmeen', '/fannia'][Math.floor(Math.random() * 4)])}
+                className="px-4 py-2 rounded-full font-black bg-[#7C3AED] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">🎲 عشوائي، فاجئني</button>
               <p className="text-xs font-bold">حسابك يحفظ نقاطك وأصدقاءك وبروفايلك.</p>
             </div>
             <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
               <p className="font-black text-lg">☕ غرفة جلستنا</p>
               {sessionCode
                 ? <><p className="font-black">كود جلستك: {sessionCode} — تنقّل بين الألعاب بنفس الاسم والأصدقاء</p>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img alt="QR الجلسة" className="w-28 h-28 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(typeof window !== 'undefined' ? window.location.origin + '/?session=' + sessionCode : sessionCode)}`} />
                     <div className="flex flex-wrap gap-2">
                       {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia']].map(([l, href]) => (
                         <button key={href} type="button" onClick={() => router.push(href)}
