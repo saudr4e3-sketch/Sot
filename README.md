@@ -1,6 +1,6 @@
 # OSM FUT Dual Battle
 
-A high-performance, real-time 1v1 tactical football auction game built with FastAPI, React, and WebSockets.
+A high-performance, real-time 1v1 tactical football auction game built with FastAPI, Next.js, React, and WebSockets.
 
 ## 🎮 Game Overview
 
@@ -27,9 +27,9 @@ A high-performance, real-time 1v1 tactical football auction game built with Fast
 - **External APIs**: API-Football for player data (optional)
 
 ### Frontend Stack
-- **Framework**: React with TypeScript
+- **Framework**: Next.js 14 (App Router) with React 18 and TypeScript
 - **Styling**: Tailwind CSS
-- **State Management**: React Context + useReducer
+- **State Management**: Zustand (`frontend/src/store/gameStore.ts`)
 - **Audio**: Web Audio API
 - **Real-time**: Native WebSocket client
 
@@ -62,45 +62,26 @@ OSM-FUT-Dual-Battle/
 │   └── .env.example
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/
-│   │   │   ├── HomePage.tsx
-│   │   │   ├── GameRoom.tsx
-│   │   │   └── ResultPage.tsx
-│   │   ├── components/
-│   │   │   ├── AuctionCard.tsx
-│   │   │   ├── Timer.tsx
-│   │   │   ├── BidControls.tsx
-│   │   │   ├── TeamDisplay.tsx
-│   │   │   ├── MatchCommentary.tsx
-│   │   │   └── MysteryCardReveal.tsx
-│   │   ├── hooks/
-│   │   │   ├── useWebSocket.ts
-│   │   │   ├── useTimer.ts
-│   │   │   └── useAudio.ts
-│   │   ├── context/
-│   │   │   └── GameContext.tsx
+│   │   ├── app/                  # Next.js App Router (layout.tsx, page.tsx, game/)
+│   │   ├── components/           # game/ and ui/ components
+│   │   ├── hooks/                # useWebSocket.ts and related hooks
+│   │   ├── store/
+│   │   │   └── gameStore.ts      # Zustand store
 │   │   ├── styles/
 │   │   │   └── globals.css
-│   │   ├── utils/
-│   │   │   ├── imageFallback.ts
-│   │   │   └── audioManager.ts
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── public/
-│   │   ├── audio/
-│   │   │   ├── bid-tick.mp3
-│   │   │   ├── auction-win.mp3
-│   │   │   ├── stadium-ambient.mp3
-│   │   │   └── goal-roar.mp3
-│   │   └── favicon.ico
-│   ├── index.html
+│   │   └── types/
+│   ├── .env.production
+│   ├── next.config.js
 │   ├── package.json
+│   ├── postcss.config.js
 │   ├── tsconfig.json
-│   ├── vite.config.ts
 │   └── tailwind.config.js
-├── docker-compose.yml
-├── Dockerfile.backend
-├── Dockerfile.frontend
+├── app/
+│   └── data/
+│       └── players.json
+├── ARCHITECTURE.md
+├── DEPLOYMENT_GUIDE.md
+├── ENV_VARIABLES_REFERENCE.md
 └── README.md
 
 ## 🚀 Quick Start
@@ -108,7 +89,7 @@ OSM-FUT-Dual-Battle/
 ### Prerequisites
 - Python 3.9+
 - Node.js 18+
-- Docker & Docker Compose (optional)
+- Docker (optional, backend image: `backend/Dockerfile`)
 
 ### Backend Setup
 ```bash
@@ -122,6 +103,8 @@ Frontend Setup
 cd frontend
 npm install
 npm run dev
+
+Frontend environment (`frontend/.env.local` or Vercel): set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL` to the backend origin **without** a trailing `/api` (for example `https://osm-fut-backend.onrender.com`); the frontend appends API/WebSocket paths itself. See `ENV_VARIABLES_REFERENCE.md`.
 
 📋 Game Rules (Non-Negotiable)
 Auction Mechanics
