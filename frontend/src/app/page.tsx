@@ -182,6 +182,22 @@ export default function Home() {
       if (savedFriends) setFriends(JSON.parse(savedFriends))
       const savedToken = localStorage.getItem('mzad-token')
       if (savedToken) setAuthToken(savedToken)
+      const savedUser = localStorage.getItem('mzad-user')
+      if (savedUser && savedToken) {
+        const uname = JSON.parse(savedUser)?.name
+        if (uname) {
+          fetch(`${API_BASE}/auth/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: uname, token: savedToken }) })
+            .then((r) => r.json()).then((j) => {
+              const d = j?.data
+              if (!d) return
+              setLoggedIn(true); setPlayer1Id(d.username)
+              if (d.club) { setClub(d.club); try { localStorage.setItem('mzad-club', JSON.stringify(d.club)) } catch { /* */ } }
+              if (Array.isArray(d.friends)) { setFriends(d.friends); try { localStorage.setItem('mzad-friends', JSON.stringify(d.friends)) } catch { /* */ } }
+              try { localStorage.setItem('mazad-player-name', d.username) } catch { /* */ }
+            }).catch(() => { /* الخادم يصحى، البيانات المحلية تكفي مؤقتًا */ })
+        }
+      }
       const invite = new URLSearchParams(window.location.search).get('friend')
       if (invite) {
         setFriendInput(invite)
@@ -374,7 +390,7 @@ export default function Home() {
               <div className="text-4xl animate-bounce">⚽</div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
-                  جلسة قهوة ☕
+                  جلسة حنكة ☕
                 </h1>
                 <p className="text-xs sm:text-sm text-text-secondary">مزاد لاعبين ومحاكاة مباراة… مين المحنك؟</p>
               </div>
@@ -539,7 +555,7 @@ export default function Home() {
       {/* الواجهة الرئيسية: لعبتان بنفس الحساب والأصدقاء، ظاهرة دائمًا */}
       {(
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <h2 className="text-2xl sm:text-3xl font-black mb-4">☕ جلسة قهوة — اختر لعبتك يا {player1Id || 'بطل'}</h2>
+          <h2 className="text-2xl sm:text-3xl font-black mb-4">☕ جلسة حنكة — اختر لعبتك يا {player1Id || 'بطل'}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🔨⚽</p>
@@ -639,7 +655,7 @@ export default function Home() {
 
             <div className="flex items-center gap-2 mb-6 relative">
               <Gamepad2 className="text-accent-terracotta" size={24} />
-              <h3 className="text-2xl font-bold text-text-primary">حسابك في جلسة قهوة ☕</h3>
+              <h3 className="text-2xl font-bold text-text-primary">حسابك في جلسة حنكة ☕</h3>
             </div>
 
             <div className="space-y-4 relative">
@@ -722,90 +738,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Leaderboard Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="text-2xl sm:text-3xl font-bold text-text-primary flex items-center gap-2">
-            <Crown className="text-accent-terracotta" size={26} />
-            المحنكين الكبار هالموسم 👑
-          </h2>
-          <span className="text-xs text-text-secondary hidden sm:block">يتم التحديث كل ساعة</span>
-        </div>
-
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-dark-card text-text-secondary text-xs uppercase">
-                  <th className="text-right px-4 py-3 font-semibold">الترتيب</th>
-                  <th className="text-right px-4 py-3 font-semibold">اللاعب</th>
-                  <th className="text-right px-4 py-3 font-semibold hidden sm:table-cell">التشكيلة</th>
-                  <th className="text-right px-4 py-3 font-semibold">فوز/خسارة</th>
-                  <th className="text-right px-4 py-3 font-semibold hidden md:table-cell">السلسلة</th>
-                  <th className="text-right px-4 py-3 font-semibold">التصنيف</th>
-                </tr>
-              </thead>
-              <tbody>
-                {LEADERBOARD_DATA.map((entry) => (
-                  <tr
-                    key={entry.tag}
-                    className="border-b border-dark-card last:border-0 hover:bg-dark-card/60 transition-colors"
-                  >
-                    <td className="px-4 py-3 font-bold text-text-primary">
-                      <div className="flex items-center gap-1.5">
-                        {entry.rank === 1 && <Crown size={14} className="text-[#FFD700]" />}
-                        {entry.rank === 2 && <Crown size={14} className="text-[#C0C0C0]" />}
-                        {entry.rank === 3 && <Crown size={14} className="text-[#CD7F32]" />}
-                        #{entry.rank}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent-terracotta to-[#7a3b2e] flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                          {getInitials(entry.name)}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-text-primary leading-tight">{entry.name}</p>
-                          <p className="text-[11px] text-accent-terracotta font-mono">{entry.tag}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-text-secondary hidden sm:table-cell">
-                      {entry.favoriteFormation}
-                    </td>
-                    <td className="px-4 py-3 text-text-secondary">
-                      <span className="text-green-500 font-semibold">{entry.wins}</span>
-                      {' / '}
-                      <span className="text-status-error font-semibold">{entry.losses}</span>
-                    </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                          entry.streak >= 0
-                            ? 'text-green-500 bg-green-500/10'
-                            : 'text-status-error bg-status-error/10'
-                        }`}
-                      >
-                        {entry.streak >= 0 ? `+${entry.streak}` : entry.streak}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-bold text-accent-terracotta">
-                      {entry.rating.toLocaleString('en-US')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </section>
-
       {/* Footer with Developer Signature */}
       <footer className="bg-dark-bg border-t border-dark-card py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between items-center text-center sm:text-left gap-2">
             <p className="text-text-secondary text-sm">
-              © 2026 جلسة قهوة. كل الحقوق محفوظة.
+              © 2026 جلسة حنكة. كل الحقوق محفوظة.
             </p>
             <p className="text-text-secondary text-sm">
               Developer: <span className="text-accent-terracotta font-semibold">Saud Yahya Al-Faifi</span> |{' '}
