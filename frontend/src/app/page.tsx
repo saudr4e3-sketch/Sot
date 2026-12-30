@@ -536,8 +536,8 @@ export default function Home() {
         </div>
       </header>
 
-      {/* الواجهة الرئيسية بعد تسجيل الدخول: لعبتان بنفس الحساب والأصدقاء */}
-      {loggedIn && (
+      {/* الواجهة الرئيسية: لعبتان بنفس الحساب والأصدقاء، ظاهرة دائمًا */}
+      {(
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <h2 className="text-2xl sm:text-3xl font-black mb-4">🎮 اختر لعبتك يا {player1Id || 'بطل'}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
