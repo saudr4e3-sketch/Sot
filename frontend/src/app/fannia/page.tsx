@@ -32,7 +32,7 @@ export default function HessaFannia() {
   useEffect(() => {
     try {
       const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : localStorage.getItem('mazad-player-name')
+      const saved = user ? (JSON.parse(user)?.name || '') : '' // دخول موحد: اسم الحساب فقط، لا اسم تجريبي قديم
       if (saved) setName(saved)
       const f = localStorage.getItem('mzad-friends')
       if (f) setFriends(JSON.parse(f))
@@ -174,7 +174,7 @@ export default function HessaFannia() {
           <h1 className="text-3xl font-black">🎨 حصة الفنية</h1>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] !px-4 !py-2`}>☕ جلسة حنكة</Link>
         </div>
-        <p className="font-bold text-white/85">الرسام تجيه أربع كلمات يختار وحدة ويرسمها، وإذا ما عجبته يبدّلها بأربع بديلة فرصة أخيرة. خويك يكتب التقريبي ويكفي!</p>
+        <p className="font-bold text-white/85">٦ جولات بالتناوب: الرسام تجيه أربع كلمات يختار وحدة ويرسمها، وإذا ما عجبته يبدّلها بأربع بديلة جديدة كليًا فرصة أخيرة. خويك يكتب التقريبي ويكفي، وحرف ينكشف مجانًا كل ٣٠ ثانية.</p>
         {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
         {error && <p className="font-black bg-[#FF4D8D] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
         {inviteMsg && <p className="font-black bg-[#22C55E] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
@@ -243,6 +243,13 @@ export default function HessaFannia() {
                 <p className="font-black">
                   {isDrawer ? `ارسم: ${state.my_word} 🎨` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters} · ${state.hint?.revealed || ''}`}
                 </p>
+                {!isDrawer && state.hint && (
+                  <p className="text-sm font-bold text-[#475569]">
+                    الحروف المكشوفة: {state.hint.free_revealed || 0} مجانًا (حرف كل ٣٠ ثانية{state.hint.next_free_in != null ? `، الجاي بعد ${state.hint.next_free_in} ثانية` : ''})
+                    {state.hint.paid_revealed ? ` + ${state.hint.paid_revealed} اشتريتها` : ''}
+                  </p>
+                )}
+                {state.feedback && <p className="font-black rounded-2xl bg-[#FFC800] border-[3px] border-[#06122E] px-4 py-2">{state.feedback}</p>}
                 <canvas ref={canvasRef} width={800} height={600}
                   className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
                   onMouseDown={startDraw} onMouseMove={moveDraw} onMouseUp={endDraw} onMouseLeave={endDraw}

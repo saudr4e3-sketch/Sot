@@ -121,7 +121,12 @@ export default function Home() {
             body: JSON.stringify({ username: uname, token: savedToken }) })
             .then((r) => r.json()).then((j) => {
               const d = j?.data
-              if (!d) return
+              if (!d) {
+                try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
+                setLoggedIn(false)
+                setError(j?.error?.message || 'انتهت جلستك، سجّل دخولك من جديد بنفس الاسم وكلمة المرور')
+                return
+              }
               setLoggedIn(true); setPlayer1Id(d.username); setProfile(d); setDisplayName(d.display_name || d.username)
               if (d.club) { setClub(d.club); try { localStorage.setItem('mzad-club', JSON.stringify(d.club)) } catch { /* */ } }
               if (Array.isArray(d.friends)) { setFriends(d.friends); try { localStorage.setItem('mzad-friends', JSON.stringify(d.friends)) } catch { /* */ } }
@@ -219,7 +224,7 @@ export default function Home() {
         body: JSON.stringify({ username: player1Id.trim(), password, club, friends }),
       })
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'فشل تسجيل الدخول')
+      if (!r.ok) throw new Error(j?.error?.message || j?.detail || 'فشل تسجيل الدخول: تأكد من الاسم وكلمة المرور')
       const d = j.data
       setAuthToken(d.token); setLoggedIn(true); setPassword(''); setProfile(d); setDisplayName(d.display_name || d.username)
       if (d.club) setClub(d.club)

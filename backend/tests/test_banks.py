@@ -96,3 +96,24 @@ class HomeUi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FanniaVisualFixes(unittest.TestCase):
+    def test_rounds_six(self):
+        from app.drawing_game import ROUNDS
+        self.assertEqual(ROUNDS, 6)
+
+    def test_swap_gives_four_new(self):
+        from app.drawing_game import _new_room, _options
+        room = _new_room("مختبر-بديلة", True)
+        first = {w["id"] for w in room["options"]}
+        _options(room, exclude_ids=first)
+        second = {w["id"] for w in room["options"]}
+        self.assertEqual(len(second), 4)
+        self.assertFalse(first & second)
+
+    def test_bot_drawings_cover_common_words(self):
+        from app.drawing_game import BOT_DRAWINGS
+        for word in ("مفتاح", "بيت", "مدرسة", "مسجد", "سيارة", "قطة", "جمل", "قهوة"):
+            self.assertIn(word, BOT_DRAWINGS)
+            self.assertGreaterEqual(len(BOT_DRAWINGS[word]), 3)
