@@ -68,7 +68,10 @@ except ImportError:
 try:
     from app.api import players, websocket
     ROUTERS_AVAILABLE = True
-except ImportError:
+except ImportError as e:
+    logging.getLogger("main").error(
+        "Failed to import original routers (players, websocket): %s", e
+    )
     players = None
     websocket = None
     ROUTERS_AVAILABLE = False
@@ -919,6 +922,7 @@ async def match_history(
 
 
 # ==================== WebSocket الموحد للغرف والمزاد ====================
+@app.websocket("/api/ws/game/{session_id}/{player_id}")
 @app.websocket("/api/ws/{session_id}")
 @app.websocket("/ws/{session_id}")
 async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Optional[str] = None):
