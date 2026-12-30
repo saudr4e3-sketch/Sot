@@ -47,6 +47,7 @@ export default function PictureChallenge() {
   const [listening, setListening] = useState(false)
   const [micMsg, setMicMsg] = useState('')
   const [bankInfo, setBankInfo] = useState<any>(null)
+  const reportedRef = useRef('')
   const chatRef = useRef<HTMLDivElement>(null)
   const code = state?.code
 
@@ -96,6 +97,20 @@ export default function PictureChallenge() {
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight })
   }, [state?.messages?.length])
+
+  useEffect(() => {
+    if (!state?.finished || !state?.code || reportedRef.current === state.code) return
+    reportedRef.current = state.code
+    try {
+      const token = localStorage.getItem('mzad-token')
+      if (name.trim() && token && state.players?.includes(name.trim())) {
+        fetch(`${API_BASE}/auth/stats`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: name.trim(), token, game: 'picture', won: state.winner === name.trim(), points: state.winner === name.trim() ? 10 : 0 }),
+        }).catch(() => {})
+      }
+    } catch { /* */ }
+  }, [state?.finished, state?.code, name])
 
   const needName = () => {
     if (!name.trim()) { setError('سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋'); return true }

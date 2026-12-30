@@ -177,6 +177,16 @@ export default function Takhmeen() {
         const prev = Number(localStorage.getItem('takhmeen-best') || 0)
         if (total > prev) { localStorage.setItem('takhmeen-best', String(total)); setBest(total) }
       } catch { /* */ }
+      try {
+        const user = JSON.parse(localStorage.getItem('mzad-user') || 'null')
+        const token = localStorage.getItem('mzad-token')
+        if (user?.name && token) {
+          fetch(`${(process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')}/auth/stats`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user.name, token, game: 'takhmeen', won: mode === 'solo' ? solo > 0 : red !== blue, points: total }),
+          }).catch(() => {})
+        }
+      } catch { /* */ }
       return
     }
     setRound(round + 1); setHints(0); setGuess(''); setMsg(''); setSolved(null); setRevealed(false); setConfirmReveal(false)
