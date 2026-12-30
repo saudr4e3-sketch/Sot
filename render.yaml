@@ -10,3 +10,8 @@ services:
         value: 3.11.9
       - key: CORS_ORIGINS
         value: https://sot-2.onrender.com
+      # رابط قاعدة Neon المجانية الدائمة؛ يُلصق مرة واحدة في Render
+      # Environment حتى لا تضيع الحسابات والأصدقاء عند إعادة النشر.
+      # الخطوات في DURABLE_STORAGE.md
+      - key: DATABASE_URL
+        sync: false
