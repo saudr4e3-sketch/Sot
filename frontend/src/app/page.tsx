@@ -75,7 +75,7 @@ const RULES: RuleCard[] = [
   {
     emoji: '🏆',
     title: 'زايد واخطفهم',
-    description: '٩ جولات بترتيب المراكز: حارس، مدافعين، وسط، مهاجمين، ومدربين. ميزانيتك 150M، فلا تصرفها كلها على أول نجم!',
+    description: '٩ جولات بترتيب المراكز: حارس، مدافعين، وسط، مهاجمين، ومدرب واحد آخر جولة. ميزانيتك 150M، والخاسر يجيه بديل من نفس المركز بالحظ 🎲',
     icon: <Trophy size={28} className="text-accent-terracotta" />,
   },
   {
@@ -87,7 +87,7 @@ const RULES: RuleCard[] = [
   {
     emoji: '⚽',
     title: 'المحاكاة تحسمها',
-    description: 'بعد المزاد تنلعب مباراة كاملة بخط زمني وتعليق: 40٪ حظ + 30٪ قوة فريقك + 30٪ تكتيك مدربك.',
+    description: 'بعد المزاد تنلعب مباراة كاملة ٤٥ ثانية بخط زمني وتعليق، والتعادل يروح لأشواط إضافية ثم بلنتيات 🎯',
     icon: <Swords size={28} className="text-accent-terracotta" />,
   },
   {
@@ -96,6 +96,40 @@ const RULES: RuleCard[] = [
     description: 'اللي يوازن بين السعر والقوة ويخطف المدرب الصح، هو اللي يضحك آخر المباراة.',
     icon: <Crown size={28} className="text-accent-terracotta" />,
   },
+]
+
+// أقوى 30 فريقًا جماهيريًا وإرثًا: اختر شعار فريقك أفاتارًا لك
+const CLUBS = [
+  { name: 'الهلال', logo: 'https://r2.thesportsdb.com/images/media/team/badge/w0b80d1661656916.png' },
+  { name: 'النصر', logo: 'https://r2.thesportsdb.com/images/media/team/badge/84yvqi1748524565.png' },
+  { name: 'برشلونة', logo: 'https://r2.thesportsdb.com/images/media/team/badge/wq9sir1639406443.png' },
+  { name: 'ريال مدريد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/vwvwrw1473502969.png' },
+  { name: 'مانشستر سيتي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/vwpvry1467462651.png' },
+  { name: 'ليفربول', logo: 'https://r2.thesportsdb.com/images/media/team/badge/kfaher1737969724.png' },
+  { name: 'أرسنال', logo: 'https://r2.thesportsdb.com/images/media/team/badge/uyhbfe1612467038.png' },
+  { name: 'مانشستر يونايتد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/xzqdr11517660252.png' },
+  { name: 'تشيلسي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/pbf4ul1782638263.png' },
+  { name: 'بايرن ميونخ', logo: 'https://r2.thesportsdb.com/images/media/team/badge/01ogkh1716960412.png' },
+  { name: 'باريس سان جيرمان', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/a/a7/Paris_Saint-Germain_F.C..svg/250px-Paris_Saint-Germain_F.C..svg.png' },
+  { name: 'إنتر ميلان', logo: 'https://r2.thesportsdb.com/images/media/team/badge/ryhu6d1617113103.png' },
+  { name: 'ميلان', logo: 'https://r2.thesportsdb.com/images/media/team/badge/wvspur1448806617.png' },
+  { name: 'يوفنتوس', logo: 'https://r2.thesportsdb.com/images/media/team/badge/uxf0gr1742983727.png' },
+  { name: 'أتلتيكو مدريد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/0ulh3q1719984315.png' },
+  { name: 'دورتموند', logo: 'https://r2.thesportsdb.com/images/media/team/badge/tqo8ge1716960353.png' },
+  { name: 'توتنهام', logo: 'https://r2.thesportsdb.com/images/media/team/badge/dfyfhl1604094109.png' },
+  { name: 'نيوكاسل', logo: 'https://r2.thesportsdb.com/images/media/team/badge/kwaz8w1793219401.png' },
+  { name: 'الاتحاد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/e5q6lh1745436268.png' },
+  { name: 'الأهلي السعودي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/1bbtgb1755192301.png' },
+  { name: 'الأهلي المصري', logo: 'https://r2.thesportsdb.com/images/media/team/badge/x8753q1751421890.png' },
+  { name: 'الزمالك', logo: 'https://r2.thesportsdb.com/images/media/team/badge/tgekj81580930027.png' },
+  { name: 'بوكا جونيورز', logo: 'https://r2.thesportsdb.com/images/media/team/badge/bm7krb1775741582.png' },
+  { name: 'ريفر بليت', logo: 'https://r2.thesportsdb.com/images/media/team/badge/03dmi31645539717.png' },
+  { name: 'فلامنغو', logo: 'https://r2.thesportsdb.com/images/media/team/badge/syptwx1473538074.png' },
+  { name: 'أياكس', logo: 'https://r2.thesportsdb.com/images/media/team/badge/zg9tii1755495289.png' },
+  { name: 'بنفيكا', logo: 'https://r2.thesportsdb.com/images/media/team/badge/s5kxf01794325225.png' },
+  { name: 'بورتو', logo: 'https://r2.thesportsdb.com/images/media/team/badge/xu47rb1628855600.png' },
+  { name: 'سلتيك', logo: 'https://r2.thesportsdb.com/images/media/team/badge/3uv1641758780002.png' },
+  { name: 'غلطة سراي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/io7jk21767941298.png' },
 ]
 
 const LIVE_STATS = [
@@ -112,6 +146,9 @@ export default function Home() {
   const [error, setError] = useState('')
   const [showProfile, setShowProfile] = useState(false)
   const [botDifficulty, setBotDifficulty] = useState('normal')
+  const [club, setClub] = useState<any>(null)
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [showClubs, setShowClubs] = useState(false)
 
   const profileRef = useRef<HTMLDivElement>(null)
 
@@ -125,6 +162,9 @@ export default function Home() {
       if (saved) setPlayer1Id(saved)
       const savedOpp = localStorage.getItem('mazad-opponent-name')
       if (savedOpp) setPlayer2Id(savedOpp)
+      const savedClub = localStorage.getItem('mzad-club')
+      if (savedClub) setClub(JSON.parse(savedClub))
+      if (localStorage.getItem('mzad-user')) setLoggedIn(true)
     } catch { /* التخزين اختياري */ }
   }, [])
 
@@ -169,13 +209,36 @@ export default function Home() {
     router.push(`/game/${encodeURIComponent(player1Id.trim())}/Goat_Bot?difficulty=${botDifficulty}`)
   }
 
+  const pickClub = (c: any) => {
+    setClub(c)
+    try { localStorage.setItem('mzad-club', JSON.stringify(c)) } catch { /* */ }
+  }
+  const handleLogin = () => {
+    if (!player1Id.trim()) { setError('اكتب اسمك أول عشان تسجل دخولك'); return }
+    setError('')
+    try {
+      localStorage.setItem('mzad-user', JSON.stringify({ name: player1Id.trim(), club }))
+      localStorage.setItem('mazad-player-name', player1Id.trim())
+      if (club) localStorage.setItem('mzad-club', JSON.stringify(club))
+    } catch { /* */ }
+    setLoggedIn(true)
+  }
+  const handleLogout = () => {
+    try { localStorage.removeItem('mzad-user') } catch { /* */ }
+    setLoggedIn(false)
+  }
+
   const handleResetProfile = () => {
     try {
       localStorage.removeItem('mazad-player-name')
       localStorage.removeItem('mazad-opponent-name')
+      localStorage.removeItem('mzad-user')
+      localStorage.removeItem('mzad-club')
     } catch { /* */ }
     setPlayer1Id('')
     setPlayer2Id('')
+    setClub(null)
+    setLoggedIn(false)
     setError('')
     setShowProfile(false)
   }
@@ -219,7 +282,10 @@ export default function Home() {
                         : 'bg-dark-card text-text-secondary border-dark-card group-hover:border-accent-terracotta/50'
                     }`}
                   >
-                    {getInitials(player1Id)}
+                    {club?.logo
+                      ? <img src={club.logo} alt={club.name} className="w-9 h-9 object-contain rounded-full bg-white p-0.5"
+                          onError={(e: any) => { e.currentTarget.style.display = 'none' }} />
+                      : getInitials(player1Id)}
                   </div>
                   <ChevronDown
                     size={16}
@@ -323,7 +389,7 @@ export default function Home() {
                 <Trophy className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
                 <div>
                   <h3 className="font-semibold text-text-primary">المدرب يفرق</h3>
-                  <p className="text-sm text-text-secondary">لا تنسَ المدرب آخر المزاد، تكتيكه 30٪ من النتيجة</p>
+                  <p className="text-sm text-text-secondary">لا تنسَ المدرب، جولته وحدة آخر المزاد وتكتيكه يفرق بالمباراة</p>
                 </div>
               </div>
             </div>
@@ -403,13 +469,48 @@ export default function Home() {
                 />
               </div>
 
+              {/* تسجيل دخول بسيط + شعار فريقك أفاتار */}
+              <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  {club?.logo
+                    ? <img src={club.logo} alt={club.name} className="w-14 h-14 object-contain rounded-2xl bg-white p-1"
+                        onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(club.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
+                    : <div className="w-14 h-14 rounded-2xl bg-dark-card flex items-center justify-center text-2xl">🛡️</div>}
+                  <div className="flex-1">
+                    <p className="font-black">{loggedIn ? `أهلًا ${player1Id || 'يا بطل'} 👋` : 'سجّل دخولك ببساطة'}</p>
+                    <p className="text-xs text-text-secondary">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'} · ينحفظ بجهازك بس، بدون كلمة مرور</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setShowClubs((v) => !v)}
+                    className="flex-1 py-2.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">
+                    {showClubs ? 'سكّر الشعارات' : '🛡️ اختر شعار فريقك'}
+                  </button>
+                  {loggedIn
+                    ? <button type="button" onClick={handleLogout} className="px-5 py-2.5 rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
+                    : <button type="button" onClick={handleLogin} className="px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>}
+                </div>
+                {showClubs && (
+                  <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">
+                    {CLUBS.map((c) => (
+                      <button key={c.name} type="button" title={c.name} onClick={() => pickClub(c)}
+                        className={`rounded-2xl p-1.5 bg-white border-[3px] active:scale-95 transition ${club?.name === c.name ? 'border-[#FFC800] ring-4 ring-[#FFC800]/50' : 'border-[#06122E]'}`}>
+                        <img src={c.logo} alt={c.name} loading="lazy" className="w-full h-11 object-contain"
+                          onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
+                        <span className="block text-[9px] font-black text-[#0B1E4B] leading-tight truncate">{c.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <Button onClick={handleStartGame} className="w-full mt-2" size="lg">
                 ادخل المزاد 🔨
               </Button>
 
               <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 text-sm leading-relaxed">
                 <p className="font-black mb-1">📋 وش السالفة باختصار؟</p>
-                <p>٩ جولات مزاد بترتيب المراكز وميزانيتك 150M. الاسم والصورة يبينون، والقوة مخفية لين نهاية المحاكاة. وبعد المزاد مباراة كاملة: 40٪ حظ + 30٪ قوة + 30٪ تكتيك.</p>
+                <p>٩ جولات مزاد وميزانيتك 150M، ومدرب واحد آخر جولة. الخاسر يجيه بديل بالحظ، وبعدها مباراة ٤٥ ثانية تحسمها، والتعادل أشواط إضافية وبلنتيات 🎯</p>
               </div>
 
               <div>

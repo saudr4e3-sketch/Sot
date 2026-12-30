@@ -16,8 +16,9 @@ from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 
 # ==================== ثوابت وتصنيفات اللعبة ====================
-# تسلسل الجولات التسع المعلن (نفس constants.py): حارس، مدافعان، وسط×2، مهاجمان، مدرب، Shadow Coach
-AUCTION_POSITIONS = ["GK", "DEF", "DEF", "MID", "MID", "ATT", "ATT", "MGR", "MGR"]
+# تسلسل الجولات التسع: حارس، مدافعان، وسط×3، مهاجمان، ومدرب واحد فقط في الجولة الأخيرة
+# (قرار سعود 2026-12-30: لا يظهر إلا مدرب واحد للمزايدة من الأساس)
+AUCTION_POSITIONS = ["GK", "DEF", "DEF", "MID", "MID", "MID", "ATT", "ATT", "MGR"]
 # مراكز قاعدة البيانات الفريدة (COACH في البيانات يقابل MGR في التسلسل)
 DATABASE_POSITIONS = ["GK", "DEF", "MID", "ATT", "COACH"]
 POSITION_DISPLAY = {
@@ -26,7 +27,7 @@ POSITION_DISPLAY = {
     "MID": "خط وسط",
     "ATT": "مهاجم",
     "COACH": "مدرب تكتيكي",
-    "MGR": "مدرب / Shadow Coach"
+    "MGR": "مدرب"
 }
 
 # أوزان المباراة المعلنة: 40٪ حظ + 30٪ قوة الفريق + 30٪ تكتيك المدرب
@@ -275,6 +276,31 @@ class OSMDualBattle:
         })
         session["bid_log"] = session["bid_log"][-30:]
 
+    def _replacement_card(self, session, position):
+        """بديل الخاسر: لاعب من نفس المركز يُسحب بالحظ من البيانات.
+
+        رمية حظ 0-100 تحدد شريحة القوة: حظ عالٍ = بديل أقوى،
+        وحظ منخفض = بديل أضعف، كما في فكرة سعود والفيديوهات.
+        """
+        db_pos = "COACH" if position in ("MGR", "COACH") else position
+        used = {c.get("id") for c in session.get("auction_pool", [])}
+        for p in session["players"].values():
+            used.update(c.get("id") for c in p.get("squad", []))
+        candidates = [c for c in GLOBAL_PLAYERS_DB.get(db_pos, []) if c["id"] not in used]
+        if not candidates:
+            return None
+        candidates.sort(key=lambda c: c.get("ovr", 80))
+        luck_roll = random.randint(0, 100)
+        # الشريحة حول نسبة الحظ من الترتيب، مع هامش عشوائي بسيط
+        center = int(luck_roll / 100 * (len(candidates) - 1))
+        lo = max(0, center - 3)
+        hi = min(len(candidates) - 1, center + 3)
+        card = dict(random.choice(candidates[lo:hi + 1]))
+        card["position"] = position
+        card["replacement"] = True
+        card["luck_roll"] = luck_roll
+        return card
+
     def _award_current_card(self, session, winner, price):
         card = session.get("current_card")
         if not card or winner not in session["players"]:
@@ -282,12 +308,26 @@ class OSMDualBattle:
         session["players"][winner]["squad"].append(card)
         session["players"][winner]["budget"] -= min(price, session["players"][winner]["budget"])
         session["players"][winner]["ovr"] = squad_breakdown(session["players"][winner]["squad"])["effective_ovr"]
+        # الخاسر (المنسحب) يحصل بديلًا مجانيًا من نفس المركز حسب الحظ
+        replacement = None
+        losers = [p for p in session["players"] if p != winner]
+        if losers:
+            loser = losers[0]
+            repl = self._replacement_card(session, card.get("position"))
+            if repl:
+                session["players"][loser]["squad"].append(repl)
+                session["players"][loser]["ovr"] = squad_breakdown(session["players"][loser]["squad"])["effective_ovr"]
+                replacement = {"player": loser, "card_name": repl.get("name"),
+                               "position": repl.get("position")}
+                self._log(session, "replacement", loser, 0)
+                session["bid_log"][-1]["card_name"] = repl.get("name")
         session["last_result"] = {
             "round": session.get("current_round"),
             "winner": winner,
             "card_name": card.get("name"),
             "position": card.get("position"),
             "price": price,
+            "replacement": replacement,
         }
         self._log(session, "won", winner, price)
 
@@ -303,7 +343,7 @@ class OSMDualBattle:
         pos = "MGR" if card.get("position") in ("COACH", "MGR") else card.get("position")
         bot_squad = session["players"].get("Bot_AI", {}).get("squad", [])
         owned = sum(1 for c in bot_squad if ("MGR" if c.get("position") in ("COACH", "MGR") else c.get("position")) == pos)
-        needed = {"GK": 1, "DEF": 2, "MID": 2, "ATT": 2, "MGR": 1}.get(pos, 1)
+        needed = {"GK": 1, "DEF": 2, "MID": 3, "ATT": 2, "MGR": 1}.get(pos, 1)
         if owned == 0:
             value *= 1.25
         elif owned >= needed:
@@ -537,6 +577,66 @@ class OSMDualBattle:
                                "player":out_c.get("name"),"player_in":in_c.get("name")})
         events.sort(key=lambda e:e["minute"])
 
+        # تعادل بعد 90: أشواط إضافية 91-120، وإن بقى التعادل بلنتيات
+        extra_time = goals[p1] == goals[p2]
+        penalties = None
+        if extra_time:
+            events.append({"minute": 90, "type": "extra_time", "team": None, "player": None})
+            for pid, opp in ((p1, p2), (p2, p1)):
+                attack = line_avg(squads[pid], ("ATT", "MID"), default=55)
+                defence = line_avg(squads[opp], ("GK", "DEF"), default=62)
+                lam = 0.5 + (score[pid] - score[opp]) / 90 + (attack - defence) / 70
+                outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
+                et_goals = min(3, _poisson(max(0.05, min(1.6, lam)))) if outfield else 0
+                for _ in range(et_goals):
+                    scorer = pick_scorer(squads[pid])
+                    scorer_name = scorer.get("name") if scorer else pid
+                    assist = pick_assist(squads[pid], scorer_name)
+                    events.append({"minute": random.randint(92, 120), "type": "goal", "team": pid,
+                                   "player": scorer_name,
+                                   "assist": assist.get("name") if assist else None, "extra": True})
+            events.sort(key=lambda e: e["minute"])
+            running = {p1: 0, p2: 0}
+            for e in events:
+                if e["type"] == "goal":
+                    running[e["team"]] += 1
+                    e["score"] = {p1: running[p1], p2: running[p2]}
+            goals = dict(running)
+        if goals[p1] == goals[p2]:
+            # بلنتيات: أفضل 5 ثم موت مفاجئ، الحارس والقوة يرجحان كفة
+            pens = {p1: 0, p2: 0}
+            events.append({"minute": 120, "type": "penalties_start", "team": None, "player": None})
+            def pen_takers(pid):
+                pool = [c for c in squads[pid] if c.get("position") in ("ATT", "MID", "DEF")]
+                pool.sort(key=lambda c: -(c.get("ovr") or 80))
+                return pool or [{"name": pid, "ovr": 80}]
+            takers = {pid: pen_takers(pid) for pid in (p1, p2)}
+            gk_ovr = {}
+            for pid in (p1, p2):
+                gk = next((c for c in squads[pid] if c.get("position") == "GK"), None)
+                gk_ovr[pid] = (gk.get("ovr") if gk else 72) or 72
+            minute = 121
+            round_no = 0
+            while True:
+                round_no += 1
+                for pid, opp in ((p1, p2), (p2, p1)):
+                    taker = takers[pid][(round_no - 1) % len(takers[pid])]
+                    chance = 0.74 + ((taker.get("ovr") or 80) - gk_ovr[opp]) / 220
+                    scored = random.random() < max(0.5, min(0.92, chance))
+                    if scored:
+                        pens[pid] += 1
+                    events.append({"minute": minute, "type": "penalty", "team": pid,
+                                   "player": taker.get("name"), "scored": scored,
+                                   "pens": {p1: pens[p1], p2: pens[p2]}})
+                    minute += 1
+                if round_no >= 5 and pens[p1] != pens[p2]:
+                    break
+                if round_no >= 12:  # سقف أمان: الحظ يحسم
+                    if pens[p1] == pens[p2]:
+                        pens[random.choice([p1, p2])] += 1
+                    break
+            penalties = pens
+
         label={p1:p1, p2:("البوت" if p2=="Bot_AI" else p2)}
         commentary=["🏟️ انطلقت مباراة المحاكاة النهائية، والتشكيلتان على الملعب!"]
         for e in events:
@@ -552,16 +652,29 @@ class OSMDualBattle:
                 commentary.append(f"🔁 الدقيقة {m}: تبديل في {label[e['team']]}: يخرج {e['player']} ويدخل {e.get('player_in')}")
             elif e["type"]=="var":
                 commentary.append(f"📺 الدقيقة {m}: تقنية الفيديو VAR تراجع الهدف… الهدف مؤكد!")
+            elif e["type"]=="extra_time":
+                commentary.append("⏱️ تعادل! نروح لأشواط إضافية")
+            elif e["type"]=="penalties_start":
+                commentary.append("🎯 لسه تعادل! الحسم بضربات الترجيح")
+            elif e["type"]=="penalty":
+                commentary.append(f"{'✅' if e.get('scored') else '❌'} بلنتي {label[e['team']]}: {e['player']} {'سجّلها!' if e.get('scored') else 'ضيّعها!'} ({e['pens'][p1]}-{e['pens'][p2]})")
             else:
                 commentary.append(f"❌ الدقيقة {m}: فرصة ضائعة من {e['player']} تمر بجوار المرمى!")
-        commentary.append(f"🏁 صافرة النهاية: {label[p1]} {goals[p1]} - {goals[p2]} {label[p2]}")
+        if penalties:
+            commentary.append(f"🏁 صافرة النهاية: {label[p1]} {goals[p1]} - {goals[p2]} {label[p2]}، والبلنتيات {penalties[p1]}-{penalties[p2]}")
+        else:
+            commentary.append(f"🏁 صافرة النهاية: {label[p1]} {goals[p1]} - {goals[p2]} {label[p2]}")
 
-        winner = p1 if goals[p1] > goals[p2] else (p2 if goals[p2] > goals[p1] else "تعادل")
+        if penalties:
+            winner = p1 if penalties[p1] > penalties[p2] else p2
+        else:
+            winner = p1 if goals[p1] > goals[p2] else (p2 if goals[p2] > goals[p1] else "تعادل")
         result = {
             p1: goals[p1], p2: goals[p2], "winner": winner,
             "weights": MATCH_WEIGHTS, "ovr": ovr, "tactic": tactic,
             "luck": luck, "score": {k: round(v,1) for k,v in score.items()},
             "breakdown": breakdown, "events": events, "commentary": commentary,
+            "extra_time": extra_time, "penalties": penalties,
             "squads": squads,
         }
         session["match_result"] = result

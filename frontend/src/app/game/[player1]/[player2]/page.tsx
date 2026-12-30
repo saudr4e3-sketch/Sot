@@ -30,6 +30,13 @@ function GamePageInner() {
   const searchParams = useSearchParams();
   const botDifficulty = searchParams?.get('difficulty') || 'normal';
   const opponentLabel = vsBot ? 'البوت 🤖' : player2;
+  const [myClub, setMyClub] = useState<any>(null);
+  const [showEmojis, setShowEmojis] = useState(false);
+  const [emojiPop, setEmojiPop] = useState<any>(null);
+  const emojiTsRef = useRef(0);
+  useEffect(() => {
+    try { const c = localStorage.getItem('mzad-club'); if (c) setMyClub(JSON.parse(c)); } catch { /* */ }
+  }, []);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [state, setState] = useState<any>(null);
@@ -153,6 +160,37 @@ function GamePageInner() {
     return () => { clearInterval(poll); try { ws?.close(); } catch { /* */ } };
   }, [sessionId, player1, fetchState]);
 
+  useEffect(() => {
+    const r = state?.last_emoji;
+    if (r && r.player !== player1 && r.ts > emojiTsRef.current) {
+      emojiTsRef.current = r.ts;
+      setEmojiPop({ emoji: r.emoji, from: opponentLabel });
+      const t = setTimeout(() => setEmojiPop(null), 2600);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.last_emoji?.ts]);
+
+  const sendEmoji = async (emoji: string) => {
+    setShowEmojis(false);
+    setEmojiPop({ emoji, from: 'أنت' });
+    setTimeout(() => setEmojiPop(null), 2600);
+    if (sessionId) {
+      fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/emoji`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player_id: player1, emoji }),
+      }).catch(() => null);
+    }
+    // ضد البوت: يرد بإيموجي أحيانًا
+    if (vsBot && Math.random() < 0.55) {
+      const replies = ['😂', '😭', '🔥', '😎'];
+      setTimeout(() => {
+        setEmojiPop({ emoji: replies[Math.floor(Math.random() * replies.length)], from: opponentLabel });
+        setTimeout(() => setEmojiPop(null), 2600);
+      }, 1100 + Math.random() * 900);
+    }
+  };
+
   const card = state?.current_card || state?.current_player || null;
   const price = Number(state?.current_bid ?? state?.highest_bid ?? card?.base_price ?? 0);
   const highestBidder = state?.highest_bidder ?? null;
@@ -222,9 +260,12 @@ function GamePageInner() {
   const commentary: string[] = match ? (Array.isArray(match.commentary) && match.commentary.length ? match.commentary : buildCommentary(match, player1, vsBot ? 'Bot_AI' : player2, opponentLabel)) : [];
   const simEvents: any[] = match ? (Array.isArray(match.events) && match.events.length ? [...match.events].sort((a, b) => a.minute - b.minute) : buildEvents(match, player1, vsBot ? 'Bot_AI' : player2)) : [];
   const commentaryDone = !!match && simPhase === 'done';
-  // تشغيل ساعة المباراة
+  // آخر دقيقة: 90 عادي، 120 أشواط إضافية، وبعدها البلنتيات
+  const maxMinute = match ? Math.max(90, ...simEvents.map((e: any) => e.minute || 0)) : 90;
+  // تشغيل ساعة المباراة: 45 ثانية إجمالًا (نحو 41 للعب + استراحة)
   useEffect(() => {
     if (!match || simPaused || simPhase !== 'live') return;
+    const perMinute = 41000 / maxMinute;
     const t = setInterval(() => {
       setSimMinute((m) => {
         const next = m + 1;
@@ -234,23 +275,50 @@ function GamePageInner() {
           playWhistle(false);
           return 45;
         }
-        if (next >= 90) {
+        if (next >= maxMinute) {
           setSimPhase('done');
           playWhistle(true);
-          return 90;
+          return maxMinute;
         }
         return next;
       });
-    }, 260 / simSpeed);
+    }, perMinute / simSpeed);
     return () => clearInterval(t);
-  }, [match, simPaused, simPhase, simSpeed, playWhistle]);
+  }, [match, simPaused, simPhase, simSpeed, playWhistle, maxMinute]);
   // استراحة الشوطين تنتهي تلقائيًا أو بزر
   useEffect(() => {
     if (simPhase !== 'halftime' || simPaused) return;
     const t = setTimeout(() => { setSimPhase('live'); playWhistle(false); }, 4200 / simSpeed);
     return () => clearTimeout(t);
   }, [simPhase, simPaused, simSpeed, playWhistle]);
-  const skipSim = () => { halftimeDoneRef.current = true; setSimMinute(90); setSimPhase('done'); playWhistle(true); };
+  const skipSim = () => { halftimeDoneRef.current = true; setSimMinute(maxMinute); setSimPhase('done'); playWhistle(true); };
+
+  const emojiWidget = (
+    <>
+      {emojiPop && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+          <div className="text-center" style={{ animation: 'emojiPop .45s ease both' }}>
+            <div className="text-[110px] leading-none drop-shadow-2xl">{emojiPop.emoji}</div>
+            <p className="font-black text-white text-lg drop-shadow">{emojiPop.from}</p>
+          </div>
+          <style>{`@keyframes emojiPop{0%{opacity:0;transform:scale(.4) rotate(-10deg)}60%{opacity:1;transform:scale(1.15) rotate(4deg)}100%{opacity:1;transform:scale(1)}}`}</style>
+        </div>
+      )}
+      <div className="fixed bottom-5 left-5 z-50 flex flex-col items-center gap-2">
+        {showEmojis && (
+          <div className="flex gap-2 rounded-full bg-white p-2 shadow-2xl border-[3px] border-[#06122E]" style={{ animation: 'emojiPop .3s ease both' }}>
+            {['😂', '😭', '🔥', '😎'].map((e) => (
+              <button key={e} onClick={() => sendEmoji(e)} className="text-4xl hover:scale-125 active:scale-95 transition" aria-label={`إرسال ${e}`}>{e}</button>
+            ))}
+          </div>
+        )}
+        <button onClick={() => setShowEmojis((v) => !v)} aria-label="إرسال إيموجي للخصم"
+          className="w-16 h-16 rounded-full bg-[#FFC800] border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] text-3xl active:translate-y-1">
+          😂
+        </button>
+      </div>
+    </>
+  );
 
   if (phase === 'waking') {
     return (
@@ -285,25 +353,35 @@ function GamePageInner() {
         <div className="w-14 h-16 flex items-center justify-center text-2xl font-black text-white shadow-lg"
           style={{ background: mine ? 'linear-gradient(180deg,#F7C65C,#D99A2B)' : 'linear-gradient(180deg,#3B82F6,#1D4ED8)',
                    clipPath: 'polygon(50% 0,100% 12%,100% 55%,50% 100%,0 55%,0 12%)', color: mine ? '#2B1A0E' : '#fff' }}>
-          {mine ? '⭐' : '🛡️'}
+          {mine && myClub?.logo
+            ? <img src={myClub.logo} alt={myClub.name} className="w-11 h-11 object-contain" onError={imgFallback(myClub.name)} />
+            : mine ? '⭐' : '🛡️'}
         </div>
         <span className="font-black text-sm text-center leading-tight">{label}</span>
       </div>
     );
     const eventCard = (e: any, i: number) => {
-      const mine = e.team === player1;
+      const mine = e.team === player1 || !e.team;
       const icon = e.type === 'goal' ? '⚽' : e.type === 'chance' ? '❌' : e.type === 'yellow' ? '🟨'
-        : e.type === 'save' ? '🧤' : e.type === 'sub' ? '🔁' : e.type === 'var' ? '📺' : '•';
+        : e.type === 'save' ? '🧤' : e.type === 'sub' ? '🔁' : e.type === 'var' ? '📺'
+        : e.type === 'penalty' ? (e.scored ? '🎯' : '🚫') : e.type === 'extra_time' ? '⏱️'
+        : e.type === 'penalties_start' ? '🎯' : '•';
       const title = e.type === 'goal' ? `هدف! ${e.player}`
         : e.type === 'chance' ? `فرصة ضائعة: ${e.player}`
         : e.type === 'yellow' ? `بطاقة صفراء: ${e.player}`
         : e.type === 'save' ? `تصدٍّ رائع: ${e.player}`
         : e.type === 'sub' ? `تبديل: يدخل ${e.player_in || ''}`
         : e.type === 'var' ? 'VAR: مراجعة الهدف… مؤكد!'
+        : e.type === 'penalty' ? `بلنتي: ${e.player} ${e.scored ? 'سجّلها ✅' : 'ضيّعها ❌'}`
+        : e.type === 'extra_time' ? 'تعادل! أشواط إضافية ⏱️'
+        : e.type === 'penalties_start' ? 'لسه تعادل! ضربات الترجيح 🎯'
         : `${e.player || ''}`;
       const sub = e.type === 'goal'
         ? `${e.assist ? `صناعة: ${e.assist} · ` : ''}النتيجة ${e.score ? `${e.score[player1]}-${e.score[oppId]}` : ''}`
-        : e.type === 'sub' ? `يخرج: ${e.player}` : mine ? 'لفريقك' : `لـ${opponentLabel}`;
+        : e.type === 'sub' ? `يخرج: ${e.player}`
+        : e.type === 'penalty' ? `البلنتيات ${e.pens ? `${e.pens[player1]}-${e.pens[oppId]}` : ''}`
+        : !e.team ? 'الحسم قرب!'
+        : mine ? 'لفريقك' : `لـ${opponentLabel}`;
       return (
         <div key={i} dir="ltr" className="relative grid grid-cols-[1fr_52px_1fr] items-center my-2"
           style={{ animation: 'simSlide .45s ease both' }}>
@@ -332,13 +410,11 @@ function GamePageInner() {
     };
     return (
       <main dir="rtl" className="min-h-screen pb-10 text-white" style={{ background: 'linear-gradient(180deg,#04102E 0%,#071633 45%,#0B2A5B 72%,#0E4D3A 88%,#0E6B57 100%)' }}>
+        {emojiWidget}
         <style>{`@keyframes simSlide{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes simPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}`}</style>
         <div className="max-w-3xl mx-auto px-4 pt-5 space-y-4">
           <h1 className="text-center text-3xl font-black drop-shadow">🏟️ مباراة المحاكاة النهائية</h1>
-          <p className="text-center text-sm font-black text-[#DBEAFE]">
-            {commentaryDone ? 'ظهرت القوة الآن بعد صافرة النهاية' : 'القوة مخفية حتى صافرة النهاية'} · 40٪ حظ · 30٪ قوة فريق · 30٪ تكتيك مدرب
-          </p>
 
           {/* الشريط العلوي: فريقك يسار، خصمك يمين، النتيجة تتحدث مباشرة */}
           <div dir="ltr" className="rounded-3xl bg-[#0B2A5B]/90 border border-white/20 shadow-2xl px-4 py-4">
@@ -349,15 +425,18 @@ function GamePageInner() {
                   {match ? `${liveMy} - ${liveOpp}` : '? - ?'}
                 </div>
                 <div className="mt-1 inline-block rounded-full bg-red-600 px-4 py-1 font-black text-sm shadow">
-                  {simPhase === 'done' ? '🏁 انتهت المباراة' : simPhase === 'halftime' ? '⏸️ استراحة الشوطين' : `⏱️ الدقيقة ${simMinute}'`}
+                  {simPhase === 'done' ? '🏁 انتهت المباراة' : simPhase === 'halftime' ? '⏸️ استراحة الشوطين'
+                    : simMinute > 120 ? '🎯 ضربات الترجيح' : simMinute > 90 ? `⏱️ أشواط إضافية ${simMinute}'` : `⏱️ الدقيقة ${simMinute}'`}
                 </div>
+                {simMinute > 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
+                  return pens ? <div className="mt-1 font-black text-yellow-300">البلنتيات {pens[player1]} - {pens[oppId]}</div> : null; })()}
               </div>
               {shield(opponentLabel, false)}
             </div>
             {match && commentaryDone && (
               <p className="mt-3 text-center text-xl font-black">
                 {winner === player1 ? '🏆 فزت! مبروك يا بطل' : winner === 'تعادل' ? '🤝 تعادل' : 'خسرت هذه المرة، العب من جديد'}
-                {match?.ovr ? ` · قوة فريقك ${match.ovr[player1] ?? '–'} · قوة الخصم ${match.ovr[oppId] ?? '–'}` : ''}
+                {match?.penalties ? ` بضربات الترجيح ${match.penalties[player1]}-${match.penalties[oppId]}` : match?.extra_time ? ' بعد الأشواط الإضافية' : ''}
               </p>
             )}
           </div>
@@ -420,7 +499,7 @@ function GamePageInner() {
               style={{ background: 'repeating-linear-gradient(0deg,rgba(18,128,95,0.85) 0 36px,rgba(14,107,87,0.85) 36px 72px)' }} />
             <div className="absolute left-1/2 top-0 bottom-0 w-1 -translate-x-1/2 bg-white/35 rounded" />
             <div className="absolute left-1/2 top-0 w-1 -translate-x-1/2 bg-yellow-300 rounded transition-all duration-300"
-              style={{ height: `${(simMinute / 90) * 100}%` }} />
+              style={{ height: `${Math.min(100, (simMinute / maxMinute) * 100)}%` }} />
             <div className="relative flex justify-center mb-2">
               <span className="z-10 w-14 h-14 rounded-full flex items-center justify-center font-black text-lg bg-[#071633] border-4 border-yellow-300 shadow-xl">
                 {simMinute}'
@@ -434,6 +513,7 @@ function GamePageInner() {
             {commentaryDone && (
               <p className="relative text-center font-black text-lg mt-3 drop-shadow">
                 🏁 صافرة النهاية: {player1} {match?.[player1] ?? liveMy} - {match?.[oppId] ?? liveOpp} {opponentLabel}
+                {match?.penalties ? ` · البلنتيات ${match.penalties[player1]}-${match.penalties[oppId]}` : ''}
               </p>
             )}
           </div>
@@ -466,26 +546,6 @@ function GamePageInner() {
                 </div>
               </div>
 
-              {match?.breakdown && (
-                <div className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow space-y-2 text-sm font-bold border-[3px] border-[#06122E]">
-                  <h2 className="font-black text-lg">📊 تحليل المباراة: كيف حُسبت قوة الفريق؟</h2>
-                  {[player1, oppId].map((pid) => {
-                    const b = match.breakdown[pid] || {};
-                    return (
-                      <p key={pid}>
-                        {pid === player1 ? player1 : opponentLabel}: متوسط البطاقات {b.base_average ?? '–'}
-                        {' '}+ دفعة المدرب {b.coach_boost ?? 0}
-                        {' '}− عقوبة اختلال المراكز {b.balance_penalty ?? 0}
-                        {b.missing_positions?.length ? ` (ناقص: ${b.missing_positions.map((x: string) => POS_AR[x] || x).join('، ')})` : ''}
-                        {' '}= <span className="font-black">{b.effective_ovr ?? '–'}</span>
-                        {' '}· التكتيك {match.tactic?.[pid] ?? '–'} · الحظ {match.luck?.[pid] ?? '–'}
-                      </p>
-                    );
-                  })}
-                  <p className="text-[#334155]">النتيجة بالأوزان: 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب، وتوزيع الأهداف حسب الهجوم والدفاع والمراكز.</p>
-                </div>
-              )}
-
               <details className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E]">
                 <summary className="font-black text-lg cursor-pointer">🎙️ التعليق النصي الكامل</summary>
                 <div className="mt-2 space-y-1.5">
@@ -509,6 +569,7 @@ function GamePageInner() {
 
   return (
     <main dir="rtl" className="min-h-screen p-4 pb-10" style={{ background: '#0B1E4B', color: '#FFFFFF', backgroundImage: 'linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)', backgroundSize: '44px 44px' }}>
+      {emojiWidget}
       <div className="max-w-xl mx-auto space-y-4">
         {/* الشريط العلوي: ميزانية، جولة، وقت */}
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -544,7 +605,6 @@ function GamePageInner() {
             <p className="font-black" style={{ color: '#065F46' }}>
               {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
             </p>
-            <p className="text-xs font-black text-[#5B3A1A] bg-[#F2E3BE] rounded-full px-3 py-1">القوة مخفية… تنكشف بعد المحاكاة 🙈</p>
             <div className="rounded-full px-6 py-2 font-black text-xl text-white shadow" style={{ background: '#2B1A0E' }}>
               السعر وصل: {money(price)}
             </div>
@@ -576,6 +636,9 @@ function GamePageInner() {
         {state?.last_result && (
           <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
             🏆 الجولة {state.last_result.round}: فاز {state.last_result.winner === player1 ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
+            {state.last_result.replacement && (
+              <span className="block mt-1 text-sm">🎲 والبديل بالحظ لـ{state.last_result.replacement.player === player1 ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}) مجانًا</span>
+            )}
           </div>
         )}
         {Array.isArray(state?.bid_log) && state.bid_log.length > 0 && (
@@ -586,6 +649,7 @@ function GamePageInner() {
                 جولة {e.round}: {e.player === player1 ? 'أنت' : opponentLabel}
                 {e.action === 'bid' ? ` زايد ${money(e.amount)} على ${e.card_name || ''}`
                   : e.action === 'won' ? ` فاز بـ${e.card_name || ''} مقابل ${money(e.amount)}`
+                  : e.action === 'replacement' ? ` جاه البديل بالحظ: ${e.card_name || ''} 🎲`
                   : ` انسحب من ${e.card_name || ''}`}
               </p>
             ))}
@@ -597,17 +661,20 @@ function GamePageInner() {
           <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="font-black mb-1.5">تشكيلتك ({mySquad.length})</p>
             {mySquad.length ? mySquad.map((c: any, i: number) => (
-              <p key={i} className="font-bold truncate">• {c.name} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
+              <p key={i} className="font-bold truncate">• {c.name}{c.replacement ? ' 🎲' : ''} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
             )) : <p className="text-[#475569] font-bold">لسه ما خطفت أحد</p>}
           </div>
           <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="font-black mb-1.5">{opponentLabel} ({oppSquad.length})</p>
             {oppSquad.length ? oppSquad.map((c: any, i: number) => (
-              <p key={i} className="font-bold truncate">• {c.name} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
+              <p key={i} className="font-bold truncate">• {c.name}{c.replacement ? ' 🎲' : ''} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
             )) : <p className="text-[#475569] font-bold">لسه ما خطف أحد</p>}
           </div>
         </div>
-        <p className="text-center text-xs font-bold text-[#DBEAFE]">{player1} ضد {opponentLabel} · كود الغرفة: {sessionId}</p>
+        <p className="text-center text-xs font-bold text-[#DBEAFE] flex items-center justify-center gap-2">
+          {myClub?.logo && <img src={myClub.logo} alt={myClub.name} className="w-6 h-6 object-contain inline" onError={imgFallback(myClub.name)} />}
+          {player1}{myClub?.name ? ` (${myClub.name})` : ''} ضد {opponentLabel} · كود الغرفة: {sessionId}
+        </p>
       </div>
     </main>
   );

@@ -136,7 +136,7 @@ def public_state(state):
     s = _copy.deepcopy(state)
     def _strip(obj):
         if isinstance(obj, dict):
-            for k in ("ovr", "rating", "boost", "tier"):
+            for k in ("ovr", "rating", "boost", "tier", "luck_roll"):
                 obj.pop(k, None)
             for v in obj.values():
                 _strip(v)
@@ -660,6 +660,11 @@ class BidRequest(BaseModel):
 
 class SkipRequest(BaseModel):
     player_id: str = Field(..., description="معرف اللاعب")
+
+
+class EmojiRequest(BaseModel):
+    player_id: str = Field(..., description="معرف اللاعب")
+    emoji: str = Field(..., description="الإيموجي المرسل")
 
 
 class CreateSessionRequest(BaseModel):
@@ -1301,6 +1306,24 @@ async def skip_turn(session_id: str, skip: SkipRequest):
     await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
     await storage.save(clean_id, state)
     return public_state(result)
+
+
+ALLOWED_EMOJIS = {"😂", "😭", "🔥", "😎"}
+
+@app.post("/session/{session_id}/emoji", tags=["Auction"])
+@app.post("/api/session/{session_id}/emoji", tags=["Auction"])
+async def send_emoji(session_id: str, req: EmojiRequest):
+    clean_id = normalize_room_code(session_id)
+    state = await ensure_session_loaded(clean_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    if req.emoji not in ALLOWED_EMOJIS:
+        raise HTTPException(status_code=400, detail="إيموجي غير مسموح")
+    import time as _time
+    reaction = {"player": req.player_id, "emoji": req.emoji, "ts": _time.time()}
+    state["last_emoji"] = reaction
+    await ws_manager.broadcast(clean_id, {"type": "emoji", "data": reaction})
+    return {"success": True, "data": reaction}
 
 
 @app.get("/session/{session_id}/state", tags=["Auction"])

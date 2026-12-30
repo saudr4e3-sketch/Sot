@@ -20,9 +20,9 @@ AUCTION_POSITIONS = [
     "DEF",
     "MID",
     "MID",
+    "MID",
     "ATT",
     "ATT",
-    "MGR",
     "MGR",
 ]
 
@@ -55,9 +55,9 @@ MANAGER_RATING_RANGES = {
 TEAM_COMPOSITION = {
     "GK": 1,
     "DEF": 2,
-    "MID": 2,
+    "MID": 3,
     "ATT": 2,
-    "MGR": 2,
+    "MGR": 1,
 }
 
 API_FOOTBALL_BASE_URL = os.getenv("API_FOOTBALL_BASE_URL", "https://api-football-v1.p.rapidapi.com")
