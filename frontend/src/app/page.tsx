@@ -74,26 +74,26 @@ const LEADERBOARD_DATA: LeaderboardEntry[] = [
 const RULES: RuleCard[] = [
   {
     emoji: '🏆',
-    title: 'مرحلة المزاد',
-    description: 'ابنِ فريقك عبر مزايدة استراتيجية. الترتيب: حارس مرمى ← 2 مدافع ← 2 وسط ← 2 مهاجم ← 2 مدرب. كل مزايدة 30 ثانية فقط.',
+    title: 'زايد واخطفهم',
+    description: '٩ جولات بترتيب المراكز: حارس، مدافعين، وسط، مهاجمين، ومدربين. ميزانيتك 150M، فلا تصرفها كلها على أول نجم!',
     icon: <Trophy size={28} className="text-accent-terracotta" />,
   },
   {
     emoji: '🎲',
-    title: 'البطاقات الغامضة',
-    description: 'خسرت المزاد؟ تحصل على بطاقة غامضة فوراً! توزيع الاحتمالات: 30% أسطوري، 30% متوسط، 40% ضعيف.',
+    title: 'القوة مخفية 🙈',
+    description: 'تشوف الاسم والصورة بس، وقوة اللاعب ما تنكشف إلا بصافرة نهاية المحاكاة. تعرف الكورة؟ ذي لعبتك.',
     icon: <Dices size={28} className="text-accent-terracotta" />,
   },
   {
     emoji: '⚽',
-    title: 'محاكاة المباراة',
-    description: 'تواجه الفرق ببعضها مع تعليق مباشر. النتيجة تُحسم عبر 30% قوة الفريق + 30% خطة المدرب + 40% الحظ.',
+    title: 'المحاكاة تحسمها',
+    description: 'بعد المزاد تنلعب مباراة كاملة بخط زمني وتعليق: 40٪ حظ + 30٪ قوة فريقك + 30٪ تكتيك مدربك.',
     icon: <Swords size={28} className="text-accent-terracotta" />,
   },
   {
     emoji: '👑',
-    title: 'نظام التصنيف',
-    description: 'كل انتصار يرفع تصنيفك العالمي (Rating) ويقربك من قمة لوحة المتصدرين الأسبوعية.',
+    title: 'مين المحنك؟',
+    description: 'اللي يوازن بين السعر والقوة ويخطف المدرب الصح، هو اللي يضحك آخر المباراة.',
     icon: <Crown size={28} className="text-accent-terracotta" />,
   },
 ]
@@ -130,15 +130,15 @@ export default function Home() {
 
   const handleStartGame = () => {
     if (!player1Id.trim()) {
-      setError('الرجاء إدخال معرف اللاعب الأول')
+      setError('اكتب اسمك أول يا بطل')
       return
     }
     if (!player2Id.trim()) {
-      setError('الرجاء إدخال معرف اللاعب الثاني')
+      setError('اكتب اسم خصمك عشان نتحداه')
       return
     }
     if (player1Id.trim() === player2Id.trim()) {
-      setError('يجب أن يكون معرفا اللاعبين مختلفين')
+      setError('ما يصير تلعب ضد نفسك، غيّر اسم الخصم')
       return
     }
     setError('')
@@ -147,7 +147,7 @@ export default function Home() {
 
   const handlePlayVsGoat = () => {
     if (!player1Id.trim()) {
-      setError('الرجاء إدخال معرف اللاعب الأول أولاً')
+      setError('اكتب اسمك أول، بعدين واجه البوت')
       return
     }
     setError('')
@@ -171,9 +171,9 @@ export default function Home() {
               <div className="text-4xl animate-bounce">⚽</div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
-                  OSM FUT Dual Battle
+                  مزاد المحنكين
                 </h1>
-                <p className="text-xs sm:text-sm text-text-secondary">Real-time 1v1 Auction Game</p>
+                <p className="text-xs sm:text-sm text-text-secondary">مزاد لاعبين ومحاكاة مباراة… مين المحنك؟</p>
               </div>
             </div>
 
@@ -220,7 +220,7 @@ export default function Home() {
                             {player1Id.trim() || 'ضيف'}
                           </p>
                           <p className="text-xs text-accent-terracotta font-mono font-semibold">
-                            {player1Tag || 'أدخل معرفك للحصول على رقم'}
+                            {player1Tag || 'اكتب اسمك ويطلع لك رقمك'}
                           </p>
                         </div>
                       </div>
@@ -231,7 +231,7 @@ export default function Home() {
                           <Shield size={14} /> الحالة
                         </span>
                         <span className="text-green-500 font-semibold">
-                          {player1Id.trim() ? 'جاهز للمعركة' : 'غير مسجل'}
+                          {player1Id.trim() ? 'جاهز للمزاد' : 'غير مسجل'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-sm">
@@ -247,7 +247,7 @@ export default function Home() {
                         onClick={handleResetProfile}
                         className="w-full mt-2 flex items-center justify-center gap-2 text-sm text-status-error border border-status-error/30 hover:bg-status-error/10 rounded-lg py-2 transition-colors cursor-pointer"
                       >
-                        <LogOut size={14} /> تسجيل خروج / مسح البيانات
+                        <LogOut size={14} /> امسح بياناتي
                       </button>
                     </div>
                   </div>
@@ -265,16 +265,23 @@ export default function Home() {
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 bg-accent-terracotta/10 border border-accent-terracotta/30 text-accent-terracotta text-xs font-semibold px-3 py-1.5 rounded-full">
               <Sparkles size={14} />
-              أكثر من 52,000 مدير يلعبون الآن
+              يلا يا محنك، المزاد ناطرك 🔥
             </div>
 
             <div>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 text-text-primary leading-tight">
-                معركة المزاد الرياضية <span className="text-accent-terracotta">الأقوى</span>
+                زايد، اخطف النجوم، <span className="text-accent-terracotta">وخلّ المحاكاة تحسمها!</span>
               </h2>
               <p className="text-text-secondary text-base sm:text-lg leading-relaxed">
-                نافس في مزادات تكتيكية لحظية 1 ضد 1. ابنِ فريق أحلامك عبر مزايدة استراتيجية، أدر قوة تشكيلتك، وعِش محاكاة مباريات مشوّقة بتعليق ديناميكي حي.
+                لعبة مزاد 1 ضد 1: كل جولة يطلع لاعب، تزايد عليه بميزانيتك، والقوة مخفية عنك وعن خصمك. وبعد ما تخلص التشكيلتين، تنلعب مباراة محاكاة كاملة وتنكشف كل شي!
               </p>
+            </div>
+
+            {/* بطاقات مائلة ملونة بروح اللعبة */}
+            <div className="flex flex-wrap gap-3 py-1">
+              <span className="inline-block -rotate-3 rounded-2xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2 shadow-[0_5px_0_#06122E]">🔨 زايد بذكاء</span>
+              <span className="inline-block rotate-2 rounded-2xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white font-black px-4 py-2 shadow-[0_5px_0_#06122E]">🙈 القوة مخفية</span>
+              <span className="inline-block -rotate-2 rounded-2xl border-[3px] border-[#06122E] bg-[#22C55E] text-white font-black px-4 py-2 shadow-[0_5px_0_#06122E]">⚽ المحاكاة تحسمها</span>
             </div>
 
             {/* Features */}
@@ -282,22 +289,22 @@ export default function Home() {
               <div className="flex gap-3 items-start">
                 <Zap className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
                 <div>
-                  <h3 className="font-semibold text-text-primary">مزادات لحظية</h3>
-                  <p className="text-sm text-text-secondary">مزايدة بنظام الأدوار خلال 30 ثانية مع بطاقات غامضة</p>
+                  <h3 className="font-semibold text-text-primary">مزاد سريع وحماسي</h3>
+                  <p className="text-sm text-text-secondary">أزرار +1 و+5 و+10 وانسحاب، وخلاص. ما فيه تعقيد</p>
                 </div>
               </div>
               <div className="flex gap-3 items-start">
                 <Users className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
                 <div>
-                  <h3 className="font-semibold text-text-primary">مواجهات وجهاً لوجه</h3>
-                  <p className="text-sm text-text-secondary">محاكاة مباريات بعمق تكتيكي وتعليق حي مباشر</p>
+                  <h3 className="font-semibold text-text-primary">ضد خويك أو البوت</h3>
+                  <p className="text-sm text-text-secondary">تحدَّ صديقك بنفس الغرفة، أو جرّب حظك ضد بوت يفكر ويحسبها</p>
                 </div>
               </div>
               <div className="flex gap-3 items-start">
                 <Trophy className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
                 <div>
-                  <h3 className="font-semibold text-text-primary">لعب استراتيجي</h3>
-                  <p className="text-sm text-text-secondary">أتقن تكتيكات المزاد وإدارة الفريق</p>
+                  <h3 className="font-semibold text-text-primary">المدرب يفرق</h3>
+                  <p className="text-sm text-text-secondary">لا تنسَ المدرب آخر المزاد، تكتيكه 30٪ من النتيجة</p>
                 </div>
               </div>
             </div>
@@ -325,7 +332,7 @@ export default function Home() {
 
             <div className="flex items-center gap-2 mb-6 relative">
               <Gamepad2 className="text-accent-terracotta" size={24} />
-              <h3 className="text-2xl font-bold text-text-primary">ابدأ مباراة جديدة</h3>
+              <h3 className="text-2xl font-bold text-text-primary">يلا نبدأ اللعب 🎮</h3>
             </div>
 
             <div className="space-y-4 relative">
@@ -338,7 +345,7 @@ export default function Home() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-semibold text-text-primary">
-                    معرف اللاعب الأول
+                    اسمك يا بطل
                   </label>
                   {player1Tag && (
                     <span className="text-xs font-mono font-bold text-accent-terracotta bg-accent-terracotta/10 px-2 py-0.5 rounded-full">
@@ -348,7 +355,7 @@ export default function Home() {
                 </div>
                 <input
                   type="text"
-                  placeholder="أدخل معرفك"
+                  placeholder="وش اسمك؟"
                   value={player1Id}
                   onChange={(e) => setPlayer1Id(e.target.value)}
                   className="w-full"
@@ -359,7 +366,7 @@ export default function Home() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-semibold text-text-primary">
-                    معرف اللاعب الثاني
+                    اسم خصمك
                   </label>
                   {player2Tag && (
                     <span className="text-xs font-mono font-bold text-accent-terracotta bg-accent-terracotta/10 px-2 py-0.5 rounded-full">
@@ -369,7 +376,7 @@ export default function Home() {
                 </div>
                 <input
                   type="text"
-                  placeholder="أدخل معرف الخصم"
+                  placeholder="اسم اللي بيتحداك"
                   value={player2Id}
                   onChange={(e) => setPlayer2Id(e.target.value)}
                   className="w-full"
@@ -378,20 +385,20 @@ export default function Home() {
               </div>
 
               <Button onClick={handleStartGame} className="w-full mt-2" size="lg">
-                ابدأ المزاد
+                ادخل المزاد 🔨
               </Button>
 
               <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 text-sm leading-relaxed">
-                <p className="font-black mb-1">📋 القواعد باختصار</p>
-                <p>٩ جولات مزاد بترتيب المراكز، ميزانيتك 150M. الاسم والصورة يظهران، والقوة مخفية حتى مباراة المحاكاة النهائية. بعد المزاد: محاكاة بأوزان 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب.</p>
+                <p className="font-black mb-1">📋 وش السالفة باختصار؟</p>
+                <p>٩ جولات مزاد بترتيب المراكز وميزانيتك 150M. الاسم والصورة يبينون، والقوة مخفية لين نهاية المحاكاة. وبعد المزاد مباراة كاملة: 40٪ حظ + 30٪ قوة + 30٪ تكتيك.</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">مستوى صعوبة البوت</label>
+                <label className="block text-sm font-semibold text-text-primary mb-2">قوة البوت</label>
                 <select value={botDifficulty} onChange={(e) => setBotDifficulty(e.target.value)} className="w-full">
-                  <option value="easy">سهل</option>
-                  <option value="normal">متوسط</option>
-                  <option value="hard">صعب</option>
+                  <option value="easy">على قدك 😌</option>
+                  <option value="normal">محنك 🧠</option>
+                  <option value="hard">وحش المزاد 🔥</option>
                 </select>
               </div>
 
@@ -406,7 +413,7 @@ export default function Home() {
                 onClick={handlePlayVsGoat}
                 className="w-full bg-dark-bg-alt hover:bg-dark-card text-text-primary border border-accent-terracotta/50 py-3.5 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
-                <span>🤖 العب ضد الذكاء الاصطناعي (Goat 🐐)</span>
+                <span>🤖 العب ضد البوت وورّيه شطارتك</span>
               </button>
             </div>
           </Card>
@@ -416,7 +423,7 @@ export default function Home() {
       {/* Game Rules Section */}
       <section className="bg-dark-bg-alt border-y border-dark-card py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-2xl sm:text-3xl font-bold mb-8 text-text-primary">كيف تعمل اللعبة</h2>
+          <h2 className="text-2xl sm:text-3xl font-bold mb-8 text-text-primary">وش السالفة؟ كذا تلعبها 👇</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {RULES.map((rule) => (
@@ -438,7 +445,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-text-primary flex items-center gap-2">
             <Crown className="text-accent-terracotta" size={26} />
-            أفضل المدراء هذا الموسم
+            المحنكين الكبار هالموسم 👑
           </h2>
           <span className="text-xs text-text-secondary hidden sm:block">يتم التحديث كل ساعة</span>
         </div>
@@ -516,7 +523,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between items-center text-center sm:text-left gap-2">
             <p className="text-text-secondary text-sm">
-              © 2026 OSM FUT Dual Battle. All rights reserved.
+              © 2026 مزاد المحنكين. كل الحقوق محفوظة.
             </p>
             <p className="text-text-secondary text-sm">
               Developer: <span className="text-accent-terracotta font-semibold">Saud Yahya Al-Faifi</span> |{' '}

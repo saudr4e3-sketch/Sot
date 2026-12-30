@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "OSM FUT Dual Battle | مزاد المزايدة التكتيكي",
-  description: "تحدّ 1v1 حقيقي في مزاد تكتيكي لبناء تشكيلة الأحلام",
+  title: "مزاد المحنكين | زايد واخطف النجوم",
+  description: "مزاد لاعبين 1 ضد 1: زايد بذكاء، القوة مخفية، والمحاكاة النهائية تحسمها",
 };
 
 export default function RootLayout({

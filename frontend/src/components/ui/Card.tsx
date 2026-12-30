@@ -12,7 +12,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ children, className, clickable = false, ...props }, ref) => (
     <div
       className={clsx(
-        'bg-[#FFF8E8] border-2 border-[#D9C49A] rounded-[22px] shadow-card transition-all duration-200 hover:border-[#B9822E] hover:shadow-card-hover',
+        'bg-[#12275A] border-[3px] border-[#06122E] rounded-[24px] shadow-card transition-all duration-200 hover:border-[#FFC800] hover:shadow-card-hover hover:-rotate-[0.6deg]',
         clickable && 'cursor-pointer hover:-translate-y-1',
         className
       )}
