@@ -7,7 +7,7 @@
 | Variable | Value | Required | Visible | Notes |
 |----------|-------|----------|---------|-------|
 | `NEXT_PUBLIC_WS_URL` | `https://osm-fut-backend.onrender.com` | ✅ | Browser | WebSocket URL |
-| `NEXT_PUBLIC_API_URL` | `https://osm-fut-backend.onrender.com/api` | ✅ | Browser | REST API URL |
+| `NEXT_PUBLIC_API_URL` | `https://osm-fut-backend.onrender.com` | ✅ | Browser | REST API URL |
 | `NEXT_PUBLIC_APP_NAME` | `OSM FUT Dual Battle` | ❌ | Browser | Display name |
 | `NEXT_PUBLIC_APP_VERSION` | `1.0.0` | ❌ | Browser | Version number |
 
@@ -60,13 +60,13 @@ const wsUrl = `wss://${WS_URL.replace(/^https?:\/\//,'')}/api/ws/...`
 
 #### 2. NEXT_PUBLIC_API_URL
 
-**Purpose**: REST API calls
+**Purpose**: REST API calls. Use the backend origin only, **without** a trailing `/api`; the frontend appends `/api/...` paths itself.
 
 **Type**: URL (Public - accessible in browser)
 
 **Format**:
 ```
-https://osm-fut-backend.onrender.com/api
+https://osm-fut-backend.onrender.com
 ```
 
 **How It's Used**:
@@ -254,7 +254,7 @@ cd frontend
 # Create .env.local file
 cat > .env.local << EOF
 NEXT_PUBLIC_WS_URL=http://localhost:8000
-NEXT_PUBLIC_API_URL=http://localhost:8000/api
+NEXT_PUBLIC_API_URL=http://localhost:8000
 EOF
 
 # Run frontend
