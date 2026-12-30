@@ -136,6 +136,7 @@ def _start_round(room):
     room["deadline"] = None
     room["bot_guess_at"] = None
     room["bot_wrong"] = 0
+    room["paid_hints"] = 0
     _options(room)
     if room["drawer"] == BOT:
         _bot_choose(room)
@@ -233,6 +234,25 @@ def _tick(room):
         _end_round(room, None)
 
 
+def _revealed(room, word):
+    """حروف تنكشف تدريجيًا مع الوقت، وتلميح مدفوع يكشف حرفًا زيادة."""
+    if not word or room["phase"] != "draw":
+        return None
+    elapsed = ROUND_SECONDS - max(0, (room["deadline"] or time.time()) - time.time())
+    n = int(elapsed // 30) + room.get("paid_hints", 0)
+    chars = list(word["word"])
+    shown = 0
+    out = []
+    for ch in chars:
+        if ch == " ":
+            out.append(" ")
+        elif shown < n:
+            out.append(ch); shown += 1
+        else:
+            out.append("_")
+    return "".join(out)
+
+
 def state_for(room, name):
     is_drawer = name == room["drawer"]
     word = room.get("word")
@@ -254,7 +274,8 @@ def state_for(room, name):
                      for w in room["options"]] if is_drawer and room["phase"] == "choose" else []),
         "swap_used": room["swap_used"],
         "my_word": word["word"] if (is_drawer and word) else None,
-        "hint": ({"cat": word["cat"], "letters": len(word["word"].replace(" ", ""))}
+        "hint": ({"cat": word["cat"], "letters": len(word["word"].replace(" ", "")),
+                   "revealed": _revealed(room, word)}
                  if word and room["phase"] == "draw" else None),
         "strokes": room["strokes"] + bot_strokes,
         "seconds_left": max(0, int((room["deadline"] or time.time()) - time.time())) if room["phase"] == "draw" else None,
@@ -372,5 +393,21 @@ async def guess(code: str, req: GuessReq):
     if guess_matches(text, room["word"]):
         _end_round(room, name)
     else:
-        _msg(room, "referee", "الحكم ⚖️", f"لا يا {name}، مو {text}. ركّز بالرسمة!")
+        near = _edit(_norm(text), _norm(room["word"]["word"])) <= 2 or _norm(text)[:2] == _norm(room["word"]["word"])[:2]
+        _msg(room, "referee", "الحكم ⚖️",
+             f"🔥 قريب يا {name}! كمّل، أنت حولها." if near else f"لا يا {name}، مو {text}. ركّز بالرسمة!")
+    return {"success": True, "data": state_for(room, name)}
+
+
+@router.post("/fannia/{code}/hint")
+@router.post("/api/fannia/{code}/hint")
+async def paid_hint(code: str, req: NameReq):
+    room = _room(code)
+    name = req.name.strip()
+    if room["phase"] != "draw" or name == room["drawer"] or name not in room["players"]:
+        raise HTTPException(status_code=400, detail="التلميح للمخمّن وقت الرسم بس")
+    cost = 15
+    room["scores"][name] = room["scores"].get(name, 0) - cost
+    room["paid_hints"] = room.get("paid_hints", 0) + 1
+    _msg(room, "referee", "الحكم ⚖️", f"💡 {name} اشترى تلميح حرف بـ{cost} نقطة")
     return {"success": True, "data": state_for(room, name)}

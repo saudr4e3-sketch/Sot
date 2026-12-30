@@ -230,7 +230,7 @@ export default function HessaFannia() {
             {state.phase === 'draw' && (
               <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
                 <p className="font-black">
-                  {isDrawer ? `ارسم: ${state.my_word} 🎨` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters}`}
+                  {isDrawer ? `ارسم: ${state.my_word} 🎨` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters} · ${state.hint?.revealed || ''}`}
                 </p>
                 <canvas ref={canvasRef} width={800} height={600}
                   className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
@@ -264,6 +264,8 @@ export default function HessaFannia() {
                       onKeyDown={async (e) => { if (e.key === 'Enter' && guess.trim()) { await call(`/fannia/${code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }} />
                     <button type="button" className={`${btn} bg-[#22C55E] text-white`}
                       onClick={async () => { if (guess.trim()) { await call(`/fannia/${code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }}>خمّن</button>
+                    <button type="button" className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}
+                      onClick={() => call(`/fannia/${code}/hint`, { name: me })}>💡 حرف بـ15</button>
                   </div>
                 )}
               </div>

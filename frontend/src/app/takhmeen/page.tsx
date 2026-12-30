@@ -320,12 +320,12 @@ export default function Takhmeen() {
                 ) : null}
                 {mode === 'group' && (
                   <div className="grid grid-cols-2 gap-3">
-                    <button type="button" disabled={trapUsed.red || blue <= 0}
+                    <button type="button" disabled={trapUsed.red || blue <= 0 || red <= 0}
                       onClick={() => { setTrapUsed({ ...trapUsed, red: true }); setBlue(Math.max(0, blue - 2)); setMsg('🪤 الأحمر نصب فخًا! نقص الأزرق نقطتين') }}
-                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأحمر (مرة)</button>
-                    <button type="button" disabled={trapUsed.blue || red <= 0}
+                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأحمر (بعد صواب)</button>
+                    <button type="button" disabled={trapUsed.blue || red <= 0 || blue <= 0}
                       onClick={() => { setTrapUsed({ ...trapUsed, blue: true }); setRed(Math.max(0, red - 2)); setMsg('🪤 الأزرق نصب فخًا! نقص الأحمر نقطتين') }}
-                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأزرق (مرة)</button>
+                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأزرق (بعد صواب)</button>
                   </div>
                 )}
                 {mode !== 'group' ? (
