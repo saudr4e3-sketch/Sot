@@ -883,6 +883,11 @@ try:
     app.include_router(fannia_router)
 except Exception as _fan_err:
     logging.getLogger("main").error("drawing_game router failed: %s", _fan_err)
+try:
+    from app.imposter_game import router as imposter_router
+    app.include_router(imposter_router)
+except Exception as _imp_err:
+    logging.getLogger("main").error("imposter_game router failed: %s", _imp_err)
 
 
 # ==================== مسارات المراقبة والتشخيص ====================

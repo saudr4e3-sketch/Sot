@@ -345,6 +345,7 @@ export default function Home() {
       { e: '🖼️', t: 'تحدي الصور', d: 'شوف صورة خصمك وخمّن صورتك', path: '/picture', c: 'bg-[#38BDF8]' },
       { e: '🧩', t: 'تخمين الصور', d: 'ادمج الأصوات وطلّع الكلمة', path: '/takhmeen', c: 'bg-[#22C55E]' },
       { e: '🎨', t: 'حصة الفنية', d: 'ارسم وخمّن بالتناوب', path: '/fannia', c: 'bg-[#FF4D8D]' },
+      { e: '🕵️', t: 'مين المحتال؟', d: 'الكل يعرف الكلمة إلا واحد', path: '/imposter', c: 'bg-[#7C3AED] text-white' },
     ]
     return (
       <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
@@ -675,6 +676,14 @@ export default function Home() {
               <button type="button" onClick={() => router.push('/fannia')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب حصة الفنية</button>
             </div>
+            <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#111827] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
+              <p className="text-4xl mb-2">🕵️🤫</p>
+              <h3 className="text-2xl font-black">مين المحتال؟</h3>
+              <p className="font-bold mt-1">الكل يعرف الكلمة السرية إلا محتال توصله كلمة قريبة. لمّحوا وصوّتوا واكشفوه!</p>
+              <p className="text-xs font-black opacity-80 mt-1">٣-٨ لاعبين · شاشة وحدة أو أونلاين أو بوتات · جولة انتقام</p>
+              <button type="button" onClick={() => router.push('/imposter')}
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب مين المحتال؟</button>
+            </div>
           </div>
 
           {/* وش نلعب؟ + غرفة جلسة موحدة + يومي وصدارة */}
@@ -695,14 +704,14 @@ export default function Home() {
                 const rec = picker.players === 'solo' ? ['تخمين الصور', '/takhmeen']
                   : picker.mood === 'fun' ? ['حصة الفنية', '/fannia']
                   : picker.mood === 'think' ? ['تحدي الصور', '/picture'] : ['مزاد المحنكين', '/mazad']
-                const all: [string, string][] = [['مزاد المحنكين', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia']]
+                const all: [string, string][] = [['مزاد المحنكين', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['مين المحتال؟', '/imposter']]
                 const recs = [rec as [string, string], ...all.filter((a) => a[1] !== rec[1])].slice(0, 3)
                 return <div className="flex flex-wrap gap-2">{recs.map(([l, href], i) => (
                   <button key={href} type="button" onClick={() => router.push(href)}
                     className={`px-4 py-2 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] ${i === 0 ? 'bg-[#FF4D8D] text-white' : 'bg-white'}`}>{i === 0 ? 'نرشح لك: ' : ''}{l} ▶️</button>
                 ))}</div>
               })()}
-              <button type="button" onClick={() => router.push(['/mazad', '/picture', '/takhmeen', '/fannia'][Math.floor(Math.random() * 4)])}
+              <button type="button" onClick={() => router.push(['/mazad', '/picture', '/takhmeen', '/fannia', '/imposter'][Math.floor(Math.random() * 5)])}
                 className="px-4 py-2 rounded-full font-black bg-[#7C3AED] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">🎲 عشوائي، فاجئني</button>
               <p className="text-xs font-bold">حسابك يحفظ نقاطك وأصدقاءك وبروفايلك.</p>
             </div>
@@ -714,7 +723,7 @@ export default function Home() {
                     <img alt="QR الجلسة" className="w-28 h-28 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(typeof window !== 'undefined' ? window.location.origin + '/?session=' + sessionCode : sessionCode)}`} />
                     <div className="flex flex-wrap gap-2">
-                      {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia']].map(([l, href]) => (
+                      {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['المحتال', '/imposter']].map(([l, href]) => (
                         <button key={href} type="button" onClick={() => router.push(href)}
                           className="px-3 py-1.5 rounded-full font-black bg-white border-[3px] border-[#06122E]">{l}</button>
                       ))}
