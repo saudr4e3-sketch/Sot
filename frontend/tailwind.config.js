@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Graphics step 1: warm cream / brown / gold / emerald identity.
+// مزاد المحنكين: navy / yellow / green / pink playful identity (own code).
 // Existing token names are kept (dark-bg, accent-terracotta, ...) and only
 // their values change, so every screen re-themes without touching logic,
 // data, or component structure.
@@ -13,23 +13,23 @@ module.exports = {
     extend: {
       colors: {
         // Warm cream surfaces (token names unchanged for compatibility)
-        'dark-bg': '#F2E3BE',
-        'dark-bg-alt': '#FFF8E8',
-        'dark-card': '#FBF3DE',
+        'dark-bg': '#0B1E4B',
+        'dark-bg-alt': '#12275A',
+        'dark-card': '#1B3570',
         // Gold primary action
-        'accent-terracotta': '#D99A2B',
-        'accent-terracotta-hover': '#F7C65C',
-        'accent-terracotta-dark': '#B9822E',
+        'accent-terracotta': '#FFC800',
+        'accent-terracotta-hover': '#FFD94D',
+        'accent-terracotta-dark': '#E0A800',
         // Champagne gold - secondary
-        'accent-gold': '#F7C65C',
+        'accent-gold': '#FFC800',
         'accent-gold-hover': '#FFD98A',
         // Brown text on cream
-        'text-primary': '#2B1A0E',
-        'text-secondary': '#6B4A2A',
-        'text-muted': '#96754E',
+        'text-primary': '#FFFFFF',
+        'text-secondary': '#C7D2FE',
+        'text-muted': '#93A5D9',
         // Status colors
-        'status-success': '#0E6B57',
-        'status-error': '#C63B2A',
+        'status-success': '#22C55E',
+        'status-error': '#FF4D8D',
         'status-warning': '#E86A1C',
         'status-info': '#0E6B57',
         // New semantic tokens for upcoming components
@@ -45,8 +45,8 @@ module.exports = {
         beige: '#D9C49A',
       },
       fontFamily: {
-        arabic: ['Cairo', 'Segoe UI', 'sans-serif'],
-        sans: ['Cairo', 'Segoe UI', 'Inter', 'sans-serif'],
+        arabic: ['"Baloo Bhaijaan 2"', 'Cairo', 'Segoe UI', 'sans-serif'],
+        sans: ['"Baloo Bhaijaan 2"', 'Cairo', 'Segoe UI', 'sans-serif'],
       },
       borderRadius: {
         card: '22px',
@@ -54,8 +54,8 @@ module.exports = {
         input: '16px',
       },
       boxShadow: {
-        card: '0 6px 18px rgba(43, 26, 14, 0.14)',
-        'card-hover': '0 12px 28px rgba(185, 130, 46, 0.28)',
+        card: '0 6px 0 rgba(3, 10, 35, 0.55)',
+        'card-hover': '0 10px 0 rgba(3, 10, 35, 0.55)',
         btn: '0 4px 0 #8A5A14',
         'btn-active': '0 1px 0 #8A5A14',
       },

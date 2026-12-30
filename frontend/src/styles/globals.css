@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Cairo:wght@600;700;800;900&display=swap');
 @import 'tailwindcss/base';
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
@@ -31,10 +31,13 @@
 
 body {
   @apply bg-dark-bg text-text-primary font-sans antialiased;
-  background-color: var(--color-cream);
-  /* Subtle original dot pattern so the cream never looks empty */
-  background-image: radial-gradient(rgba(185, 130, 46, 0.14) 1.2px, transparent 1.3px);
-  background-size: 26px 26px;
+  background-color: #0b1e4b;
+  /* Original diamond pattern in navy shades */
+  background-image:
+    linear-gradient(45deg, rgba(255,255,255,0.045) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.045) 75%),
+    linear-gradient(-45deg, rgba(255,255,255,0.045) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.045) 75%);
+  background-size: 44px 44px;
+  font-weight: 600;
 }
 
 html {
@@ -43,7 +46,8 @@ html {
 
 h1, h2, h3 {
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
+  text-shadow: 0 3px 0 rgba(3, 10, 35, 0.35);
 }
 
 /* Scrollbar */
@@ -67,16 +71,16 @@ h1, h2, h3 {
 
 /* Cards: rounded game pieces with a gold-beige frame */
 .card {
-  background-color: var(--color-cream-light);
-  border: 2px solid var(--color-beige);
-  border-radius: 22px;
-  box-shadow: 0 6px 18px rgba(43, 26, 14, 0.14);
+  background-color: #12275a;
+  border: 3px solid #06122e;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(3, 10, 35, 0.55);
   @apply transition-all duration-200;
 }
 
 .card:hover {
-  border-color: var(--color-gold-deep);
-  transform: translateY(-3px);
+  border-color: #ffc800;
+  transform: translateY(-3px) rotate(-0.6deg);
   box-shadow: 0 12px 28px rgba(185, 130, 46, 0.28);
 }
 
@@ -132,10 +136,11 @@ h1, h2, h3 {
 }
 
 /* Inputs: light, rounded, gold focus ring */
-input, textarea {
-  background-color: var(--color-cream-light);
-  border: 2px solid var(--color-beige);
-  color: var(--color-text-primary);
+input, textarea, select {
+  background-color: #ffffff;
+  border: 3px solid #06122e;
+  color: #0b1e4b;
+  font-weight: 700;
   border-radius: 16px;
   padding: 0.6rem 0.9rem;
   box-shadow: inset 0 2px 4px rgba(43, 26, 14, 0.08);
