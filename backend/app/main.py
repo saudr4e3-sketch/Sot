@@ -459,7 +459,18 @@ class RedisStorageProvider(StorageProvider):
 
 
 def get_storage_provider() -> StorageProvider:
-    """اختيار مزود التخزين المناسب بناءً على الإعدادات"""
+    """اختيار مزود التخزين المناسب بناءً على الإعدادات.
+
+    الأولوية: PostgreSQL دائم (DATABASE_URL) حتى لا تضيع الحسابات
+    والأصدقاء عند إعادة النشر، ثم Redis، ثم الملفات.
+    """
+    db_url = os.environ.get("DATABASE_URL", "")
+    if db_url.startswith(("postgres://", "postgresql://")):
+        try:
+            from app.persistent_storage import PostgresKVStorage
+            return PostgresKVStorage(db_url)
+        except Exception as e:
+            logger.warning(f"Falling back from Postgres storage because it failed: {e}")
     if REDIS_AVAILABLE and os.environ.get("REDIS_URL"):
         try:
             return RedisStorageProvider()
@@ -885,6 +896,7 @@ async def health():
         "uptime_seconds": round(uptime, 2),
         "websocket_connections": SERVER_INFO["websocket_connections"],
         "active_sessions": PERFORMANCE_METRICS["active_sessions"],
+        "storage": type(storage).__name__,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
