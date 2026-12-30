@@ -1,0 +1,260 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+
+// لعبة رقم 3 «تخمين الصور»: لغز تركيبي صوتي، جماعي أحمر/أزرق على شاشة واحدة وفردي.
+// بنك ألغاز أصلي بعناصر إيموجي آمنة، لا صور أو نصوص من أي موقع.
+
+type Puzzle = { parts: string[]; answer: string; aliases?: string[]; cat: string; hint2: string }
+
+const PUZZLES: Puzzle[] = [
+  { parts: ['🌻', '☀️'], answer: 'دوار الشمس', cat: 'نبات', hint2: 'زهرة صفراء كبيرة تتبع النور' },
+  { parts: ['🐴', '🌊'], answer: 'حصان البحر', cat: 'حيوان بحري', hint2: 'صغير ويسبح واقفًا' },
+  { parts: ['⭐', '🌊'], answer: 'نجم البحر', cat: 'حيوان بحري', hint2: 'له خمسة أذرع غالبًا' },
+  { parts: ['⚽', '🦶'], answer: 'كرة قدم', aliases: ['كرة القدم', 'فوتبول'], cat: 'رياضة', hint2: 'اللعبة الأشهر عندنا' },
+  { parts: ['🟠', '🧺'], answer: 'كرة سلة', aliases: ['كرة السلة'], cat: 'رياضة', hint2: 'تُرمى في حلقة عالية' },
+  { parts: ['🍯', '🐝'], answer: 'عسل النحل', aliases: ['عسل'], cat: 'أكل', hint2: 'حلو وذهبي ويُجمع من الخلية' },
+  { parts: ['🚢', '🏜️'], answer: 'سفينة الصحراء', aliases: ['جمل', 'الجمل'], cat: 'حيوان', hint2: 'يتحمل العطش ويمشي في الرمل' },
+  { parts: ['👑', '🌳'], answer: 'ملك الغابة', aliases: ['أسد', 'الأسد'], cat: 'حيوان', hint2: 'له لبدة وزئيره يخوّف' },
+  { parts: ['🍞', '🔥'], answer: 'خبز محمص', aliases: ['توست'], cat: 'أكل', hint2: 'يُقدَّم مع الفطور ومقرمش' },
+  { parts: ['☕', '🥛'], answer: 'قهوة بالحليب', aliases: ['لاتيه'], cat: 'مشروب', hint2: 'مشروب صباحي خفيف اللون' },
+  { parts: ['🍵', '🟢'], answer: 'شاي أخضر', cat: 'مشروب', hint2: 'يُشرب بدون سكر غالبًا عند أهل الصحة' },
+  { parts: ['🥚', '🐔'], answer: 'بيض الدجاج', aliases: ['بيض'], cat: 'أكل', hint2: 'يُقلى أو يُسلق للفطور' },
+  { parts: ['🧶', '🐑'], answer: 'صوف الخروف', aliases: ['صوف'], cat: 'ملابس', hint2: 'يُصنع منه الشتوي الدافئ' },
+  { parts: ['🐟', '🔥'], answer: 'سمك مشوي', cat: 'أكل بحري', hint2: 'يُقدَّم مع الليمون والأرز' },
+  { parts: ['🍗', '🔥'], answer: 'دجاج مشوي', aliases: ['دجاج شواية'], cat: 'أكل', hint2: 'على الفحم ألذ' },
+  { parts: ['🔑', '🏠'], answer: 'مفتاح البيت', cat: 'أغراض', hint2: 'بدونه تقف عند الباب' },
+  { parts: ['🔑', '🚗'], answer: 'مفتاح السيارة', aliases: ['ريموت السيارة'], cat: 'أغراض', hint2: 'يفتح ويشغّل' },
+  { parts: ['🎒', '🏫'], answer: 'حقيبة مدرسة', aliases: ['شنطة مدرسة', 'حقيبة المدرسة'], cat: 'مدرسة', hint2: 'على ظهر الطالب كل صباح' },
+  { parts: ['🖊️', '💧'], answer: 'قلم حبر', cat: 'مدرسة', hint2: 'يكتب بالأزرق غالبًا' },
+  { parts: ['👓', '☀️'], answer: 'نظارة شمسية', aliases: ['نظارة شمس'], cat: 'لبس', hint2: 'تحمي عينك من الوهج' },
+  { parts: ['⌚', '✋'], answer: 'ساعة يد', cat: 'لبس', hint2: 'تلبسها في معصمك' },
+  { parts: ['📷', '📱'], answer: 'كاميرا جوال', aliases: ['كاميرا الجوال'], cat: 'تقنية', hint2: 'تصوّر بها كل يوم' },
+  { parts: ['🎧', '👂'], answer: 'سماعات أذن', aliases: ['سماعة'], cat: 'تقنية', hint2: 'تسمع بها بدون إزعاج' },
+  { parts: ['👟', '🏅'], answer: 'حذاء رياضي', aliases: ['جزمة رياضية'], cat: 'لبس', hint2: 'للجري والتمرين' },
+  { parts: ['🍦', '🍫'], answer: 'آيسكريم شوكولاتة', aliases: ['ايسكريم شوكولاته'], cat: 'حلا', hint2: 'بارد وبني وحلو' },
+  { parts: ['🎂', '🎉'], answer: 'كيكة عيد ميلاد', aliases: ['كيكة ميلاد'], cat: 'حلا', hint2: 'عليها شموع وتُقطع بالاحتفال' },
+  { parts: ['☂️', '🌧️'], answer: 'مظلة مطر', aliases: ['مظلة'], cat: 'أغراض', hint2: 'تحميك إذا نزل المطر' },
+  { parts: ['🧍', '❄️'], answer: 'رجل ثلج', aliases: ['رجل الثلج'], cat: 'شتاء', hint2: 'يُبنى في الثلج وأنفه جزرة' },
+  { parts: ['🚗', '🔥'], answer: 'سيارة إطفاء', aliases: ['مطافي', 'سيارة المطافي'], cat: 'مركبة', hint2: 'حمراء وتأتي مع الصافرة' },
+  { parts: ['🚗', '➕'], answer: 'سيارة إسعاف', aliases: ['إسعاف'], cat: 'مركبة', hint2: 'تنقل المصابين للمستشفى' },
+  { parts: ['🎫', '✈️'], answer: 'تذكرة طيران', aliases: ['تذكرة طيارة'], cat: 'سفر', hint2: 'بدونها ما تركب الطيارة' },
+  { parts: ['🏮', '🌙'], answer: 'فانوس رمضان', aliases: ['فانوس'], cat: 'رمضان', hint2: 'يضيء ليالي الشهر الفضيل' },
+  { parts: ['☕', '🐪'], answer: 'قهوة عربية', aliases: ['قهوة سعودية', 'دلة قهوة'], cat: 'ضيافة', hint2: 'تُقدَّم بالدلة مع التمر' },
+  { parts: ['🌴', '🍬'], answer: 'تمر النخلة', aliases: ['تمر', 'رطب'], cat: 'أكل سعودي', hint2: 'حلو ويُقدَّم مع القهوة' },
+  { parts: ['🐄', '🥛'], answer: 'حليب البقر', aliases: ['حليب'], cat: 'مشروب', hint2: 'أبيض ويُشرب مع الفطور' },
+  { parts: ['🍎', '🟢'], answer: 'تفاح أخضر', cat: 'فاكهة', hint2: 'حامض شوي ومقرمش' },
+]
+
+const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
+const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
+
+function norm(s: string) {
+  return s.trim().toLowerCase()
+    .replace(/[ً-ٰٟ]/g, '').replace(/ـ/g, '')
+    .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ')
+}
+function edit1(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0, j = 0, edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++ }
+    else { edits++; if (edits > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ } }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}
+function isCorrect(guess: string, p: Puzzle) {
+  const g = norm(guess)
+  if (!g) return false
+  return [p.answer, ...(p.aliases || [])].some((a) => {
+    const t = norm(a)
+    return g === t || (t.length >= 4 && edit1(g, t))
+  })
+}
+function shuffled<T>(arr: T[]) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+
+export default function Takhmeen() {
+  const [mode, setMode] = useState<'group' | 'solo' | null>(null)
+  const [order, setOrder] = useState<Puzzle[]>([])
+  const [round, setRound] = useState(0) // 0..9
+  const [red, setRed] = useState(0)
+  const [blue, setBlue] = useState(0)
+  const [solo, setSolo] = useState(0)
+  const [hints, setHints] = useState(0)
+  const [guess, setGuess] = useState('')
+  const [msg, setMsg] = useState('')
+  const [solved, setSolved] = useState<null | { who: string; pts: number }>(null)
+  const [revealed, setRevealed] = useState(false)
+  const [confirmReveal, setConfirmReveal] = useState(false)
+  const [finished, setFinished] = useState(false)
+
+  const puzzle = order[round]
+  const value = Math.max(10 - hints * 2, 4)
+  const hintTexts = useMemo(() => puzzle ? [
+    `لغز من ${puzzle.parts.length} أجزاء، اقرأه من اليمين لليسار وادمج الأصوات`,
+    puzzle.hint2,
+    `فئة الجواب: ${puzzle.cat}، ويبدأ بحرف «${puzzle.answer[0]}»`,
+  ] : [], [puzzle])
+
+  const start = (m: 'group' | 'solo') => {
+    setMode(m); setOrder(shuffled(PUZZLES).slice(0, 10)); setRound(0)
+    setRed(0); setBlue(0); setSolo(0); setHints(0); setGuess(''); setMsg('')
+    setSolved(null); setRevealed(false); setConfirmReveal(false); setFinished(false)
+  }
+  const next = () => {
+    if (round >= 9) { setFinished(true); return }
+    setRound(round + 1); setHints(0); setGuess(''); setMsg(''); setSolved(null); setRevealed(false); setConfirmReveal(false)
+  }
+  const submit = (who: 'red' | 'blue' | 'solo') => {
+    if (!puzzle || solved || revealed) return
+    if (!guess.trim()) { setMsg('اكتب الإجابة أول ✍️'); return }
+    if (isCorrect(guess, puzzle)) {
+      if (who === 'red') setRed(red + value)
+      else if (who === 'blue') setBlue(blue + value)
+      else setSolo(solo + value)
+      setSolved({ who: who === 'red' ? 'الأحمر 🔴' : who === 'blue' ? 'الأزرق 🔵' : 'أنت 🏆', pts: value })
+      setMsg('')
+    } else {
+      if (who === 'red') setRed(Math.max(0, red - 2))
+      else if (who === 'blue') setBlue(Math.max(0, blue - 2))
+      else setSolo(Math.max(0, solo - 2))
+      setGuess('')
+      setMsg('❌ غلط! نقصت نقطتين، جرّب مرة ثانية')
+    }
+  }
+  const awardReveal = (who: 'red' | 'blue' | 'none') => {
+    if (who === 'red') setRed(red + value)
+    else if (who === 'blue') setBlue(blue + value)
+    setSolved({ who: who === 'red' ? 'الأحمر 🔴' : who === 'blue' ? 'الأزرق 🔵' : 'لا أحد', pts: who === 'none' ? 0 : value })
+    setRevealed(false)
+  }
+
+  return (
+    <main className="min-h-screen bg-dark-bg text-white px-4 py-6">
+      <div className="max-w-3xl mx-auto space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-black">🧩 تخمين الصور</h1>
+            <p className="text-sm text-white/80 font-bold">عناصر بينها +، اقرأها من اليمين وادمج الأصوات تطلع الكلمة!</p>
+          </div>
+          <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
+        </header>
+
+        {!mode && (
+          <section className={`${card} bg-[#12275A] space-y-3 text-center`}>
+            <p className="font-black text-lg">اختر طريقة اللعب 🎮</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" onClick={() => start('group')} className={`${btn} bg-[#FF4D8D] text-white text-lg`}>👥 جماعي: أحمر ضد أزرق</button>
+              <button type="button" onClick={() => start('solo')} className={`${btn} bg-[#22C55E] text-white text-lg`}>🧑 فردي: مراحل لحالك</button>
+            </div>
+            <p className="text-sm font-bold text-white/85 leading-relaxed">
+              📋 10 جولات، الصح 10 نقاط، كل تلميح ينقص قيمة الجولة نقطتين، والغلط ينقص نقطتين من مجموعك.
+              بدون مؤقت، اللي يعرف أول يجاوب. الحكم متسامح إملائيًا ⚖️
+            </p>
+          </section>
+        )}
+
+        {mode && !finished && puzzle && (
+          <>
+            <section className="grid grid-cols-3 gap-2 text-center font-black">
+              <div className={`${card} !p-3 bg-[#FF4D8D] text-white`}>{mode === 'group' ? `🔴 الأحمر: ${red}` : `🏆 نقاطك: ${solo}`}</div>
+              <div className={`${card} !p-3 bg-[#FFC800] text-[#0B1E4B]`}>جولة {round + 1}/10 · قيمتها {value}</div>
+              <div className={`${card} !p-3 bg-[#38BDF8] text-[#0B1E4B]`}>{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
+            </section>
+
+            <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-8`}>
+              <div dir="rtl" className="flex items-center justify-center gap-3 sm:gap-5 flex-wrap">
+                {puzzle.parts.map((p, i) => (
+                  <span key={i} className="flex items-center gap-3 sm:gap-5">
+                    {i > 0 && <span className="text-4xl sm:text-5xl font-black">+</span>}
+                    <span className="text-7xl sm:text-8xl leading-none">{p}</span>
+                  </span>
+                ))}
+              </div>
+              <p className="font-black mt-4 text-[#475569]">اقرأ من اليمين لليسار 👉 ادمج الأصوات</p>
+              {hintTexts.slice(0, hints).map((h, i) => (
+                <p key={i} className="rounded-2xl bg-[#FFC800] font-black px-4 py-2 mt-2">💡 {h}</p>
+              ))}
+            </section>
+
+            {msg && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{msg}</p>}
+
+            {solved ? (
+              <section className={`${card} bg-[#22C55E] text-center space-y-2`}>
+                <p className="text-4xl">🎉</p>
+                <p className="font-black text-2xl">الجواب: {puzzle.answer}</p>
+                <p className="font-black">{solved.who} {solved.pts > 0 ? `أخذ +${solved.pts} نقطة` : 'ما أخذ نقاط هالجولة'}</p>
+                <button type="button" onClick={next} className={`${btn} bg-white text-[#0B1E4B] text-lg`}>{round >= 9 ? '🏁 النتيجة النهائية' : 'الجولة اللي بعدها ⏭️'}</button>
+              </section>
+            ) : revealed ? (
+              <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center space-y-3`}>
+                <p className="font-black text-2xl">الجواب: {puzzle.answer}</p>
+                {mode === 'group' ? (
+                  <>
+                    <p className="font-black">مين جاوب أول؟</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button type="button" onClick={() => awardReveal('red')} className={`${btn} bg-[#FF4D8D] text-white`}>🔴 الأحمر</button>
+                      <button type="button" onClick={() => awardReveal('blue')} className={`${btn} bg-[#38BDF8] text-[#0B1E4B]`}>🔵 الأزرق</button>
+                      <button type="button" onClick={() => awardReveal('none')} className={`${btn} bg-white text-[#0B1E4B]`}>لا أحد</button>
+                    </div>
+                  </>
+                ) : (
+                  <button type="button" onClick={() => awardReveal('none')} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>الجولة اللي بعدها ⏭️</button>
+                )}
+              </section>
+            ) : (
+              <section className={`${card} bg-[#12275A] space-y-3`}>
+                <input type="text" value={guess} maxLength={60} placeholder="وش الكلمة؟ اكتب إجابتك…"
+                  onChange={(e) => setGuess(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && mode === 'solo') submit('solo') }}
+                  className="w-full text-[#0B1E4B] text-lg font-black text-center" />
+                {mode === 'group' ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button type="button" onClick={() => submit('red')} className={`${btn} bg-[#FF4D8D] text-white text-lg`}>🔴 الأحمر جاوب</button>
+                    <button type="button" onClick={() => submit('blue')} className={`${btn} bg-[#38BDF8] text-[#0B1E4B] text-lg`}>🔵 الأزرق جاوب</button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => submit('solo')} className={`${btn} bg-[#22C55E] text-white text-lg w-full`}>✅ جاوب</button>
+                )}
+                <div className="flex flex-wrap gap-2 justify-center">
+                  <button type="button" disabled={hints >= 3} onClick={() => setHints(hints + 1)} className={`${btn} bg-[#FFC800] text-[#0B1E4B] !py-2`}>
+                    💡 تلميح ({3 - hints} باقي، ينقص نقطتين)
+                  </button>
+                  {confirmReveal ? (
+                    <button type="button" onClick={() => { setRevealed(true); setConfirmReveal(false) }} className={`${btn} bg-[#FF4D8D] text-white !py-2`}>متأكد؟ اكشف الجواب 👀</button>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmReveal(true)} className={`${btn} bg-white text-[#0B1E4B] !py-2`}>إظهار الجواب</button>
+                  )}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+
+        {mode && finished && (
+          <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center space-y-3 py-8`}>
+            <p className="text-6xl">🏆</p>
+            {mode === 'group' ? (
+              <>
+                <p className="font-black text-3xl">{red === blue ? 'تعادل! 🤝' : red > blue ? 'الفائز الأحمر 🔴' : 'الفائز الأزرق 🔵'}</p>
+                <p className="font-black text-xl">🔴 {red} — {blue} 🔵</p>
+              </>
+            ) : (
+              <p className="font-black text-3xl">نتيجتك: {solo} نقطة 🏆</p>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => start(mode)} className={`${btn} bg-[#22C55E] text-white text-lg`}>🔁 العب من جديد</button>
+              <button type="button" onClick={() => setMode(null)} className={`${btn} bg-white text-[#0B1E4B] text-lg`}>غيّر الطريقة</button>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  )
+}

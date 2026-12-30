@@ -374,7 +374,7 @@ export default function Home() {
               <div className="text-4xl animate-bounce">⚽</div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
-                  مزاد المحنكين
+                  جلسة قهوة ☕
                 </h1>
                 <p className="text-xs sm:text-sm text-text-secondary">مزاد لاعبين ومحاكاة مباراة… مين المحنك؟</p>
               </div>
@@ -426,7 +426,7 @@ export default function Home() {
                             <span className="text-[11px] font-black text-[#475569] flex-shrink-0">{online[name] ? 'أونلاين 🟢' : 'أوفلاين ⚪'}</span>
                           </button>
                           <button type="button" title={`تحدَّ ${name}`}
-                            onClick={() => { setPlayer2Id(name); setShowFriends(false); setInviteMsg(`جاهز تتحدى ${name}؟ اضغط ادخل المزاد 🔨`) }}
+                            onClick={() => { setShowFriends(false); router.push(`/mazad?friend=${encodeURIComponent(name)}`) }}
                             className="px-2.5 py-1 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95 flex-shrink-0">⚔️</button>
                           <button type="button" onClick={() => removeFriend(name)} className="font-black text-[#BE185D] px-0.5 flex-shrink-0" aria-label={`حذف ${name}`}>✕</button>
                         </div>
@@ -539,13 +539,13 @@ export default function Home() {
       {/* الواجهة الرئيسية: لعبتان بنفس الحساب والأصدقاء، ظاهرة دائمًا */}
       {(
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <h2 className="text-2xl sm:text-3xl font-black mb-4">🎮 اختر لعبتك يا {player1Id || 'بطل'}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <h2 className="text-2xl sm:text-3xl font-black mb-4">☕ جلسة قهوة — اختر لعبتك يا {player1Id || 'بطل'}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🔨⚽</p>
               <h3 className="text-2xl font-black">مزاد المحنكين</h3>
               <p className="font-bold mt-1">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
-              <a href="#mazad-start" className="inline-block mt-3 px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
+              <a href="/mazad" className="inline-block mt-3 px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
             </div>
             <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🖼️❓</p>
@@ -553,6 +553,13 @@ export default function Home() {
               <p className="font-bold mt-1">شوف صورة خصمك واسأله لين تخمن صورتك، والحكم يراقب الكذب.</p>
               <button type="button" onClick={() => router.push('/picture')}
                 className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
+            </div>
+            <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#22C55E] text-white shadow-[0_6px_0_#06122E] p-5">
+              <p className="text-4xl mb-2">🧩➕</p>
+              <h3 className="text-2xl font-black">تخمين الصور</h3>
+              <p className="font-bold mt-1">عناصر بينها +، ادمج أصواتها تطلع الكلمة. جماعي وفردي.</p>
+              <button type="button" onClick={() => router.push('/takhmeen')}
+                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
             </div>
           </div>
         </section>
@@ -632,7 +639,7 @@ export default function Home() {
 
             <div className="flex items-center gap-2 mb-6 relative">
               <Gamepad2 className="text-accent-terracotta" size={24} />
-              <h3 className="text-2xl font-bold text-text-primary">يلا نبدأ اللعب 🎮</h3>
+              <h3 className="text-2xl font-bold text-text-primary">حسابك في جلسة قهوة ☕</h3>
             </div>
 
             <div className="space-y-4 relative">
@@ -641,48 +648,6 @@ export default function Home() {
                   <p className="text-sm text-status-error">{error}</p>
                 </div>
               )}
-
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-semibold text-text-primary">
-                    اسمك يا بطل
-                  </label>
-                  {player1Tag && (
-                    <span className="text-xs font-mono font-bold text-accent-terracotta bg-accent-terracotta/10 px-2 py-0.5 rounded-full">
-                      {player1Tag}
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="وش اسمك؟"
-                  value={player1Id}
-                  onChange={(e) => { setPlayer1Id(e.target.value); try { localStorage.setItem('mazad-player-name', e.target.value) } catch { /* */ } }}
-                  className="w-full"
-                  maxLength={50}
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-semibold text-text-primary">
-                    اسم خصمك
-                  </label>
-                  {player2Tag && (
-                    <span className="text-xs font-mono font-bold text-accent-terracotta bg-accent-terracotta/10 px-2 py-0.5 rounded-full">
-                      {player2Tag}
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="اسم اللي بيتحداك"
-                  value={player2Id}
-                  onChange={(e) => setPlayer2Id(e.target.value)}
-                  className="w-full"
-                  maxLength={50}
-                />
-              </div>
 
               {/* تسجيل دخول بسيط + شعار فريقك أفاتار */}
               <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
@@ -696,6 +661,10 @@ export default function Home() {
                     <p className="text-xs text-text-secondary">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'} · حسابك ثابت وبياناتك ترجع لك من أي جهاز</p>
                   </div>
                 </div>
+                {!loggedIn && (
+                  <input type="text" placeholder="اسم المستخدم 👤" value={player1Id} autoComplete="username"
+                    onChange={(e) => setPlayer1Id(e.target.value)} className="w-full" maxLength={50} />
+                )}
                 {!loggedIn && (
                   <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password"
                     onChange={(e) => setPassword(e.target.value)} className="w-full" maxLength={64} />
@@ -727,37 +696,7 @@ export default function Home() {
                 )}
               </div>
 
-              <Button onClick={handleStartGame} className="w-full mt-2" size="lg">
-                ادخل المزاد 🔨
-              </Button>
-
-              <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 text-sm leading-relaxed">
-                <p className="font-black mb-1">📋 وش السالفة باختصار؟</p>
-                <p>٩ جولات مزاد وميزانيتك 150M، ومدرب واحد آخر جولة. الخاسر يجيه بديل بالحظ، وبعدها مباراة ٤٥ ثانية تحسمها، والتعادل أشواط إضافية وبلنتيات 🎯</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">قوة البوت</label>
-                <select value={botDifficulty} onChange={(e) => setBotDifficulty(e.target.value)} className="w-full">
-                  <option value="easy">على قدك 😌</option>
-                  <option value="normal">محنك 🧠</option>
-                  <option value="hard">وحش المزاد 🔥</option>
-                </select>
-              </div>
-
-              <div className="relative flex py-2 items-center">
-                <div className="flex-grow border-t border-dark-card"></div>
-                <span className="flex-shrink mx-4 text-text-secondary text-xs uppercase">أو</span>
-                <div className="flex-grow border-t border-dark-card"></div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handlePlayVsGoat}
-                className="w-full bg-dark-bg-alt hover:bg-dark-card text-text-primary border border-accent-terracotta/50 py-3.5 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer"
-              >
-                <span>🤖 العب ضد البوت وورّيه شطارتك</span>
-              </button>
+              <p className="font-black text-center">بدء اللعب داخل كل لعبة فوق ☕ اختر لعبتك وادعُ خويك من أصدقائك</p>
             </div>
           </Card>
         </div>
@@ -866,7 +805,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between items-center text-center sm:text-left gap-2">
             <p className="text-text-secondary text-sm">
-              © 2026 مزاد المحنكين. كل الحقوق محفوظة.
+              © 2026 جلسة قهوة. كل الحقوق محفوظة.
             </p>
             <p className="text-text-secondary text-sm">
               Developer: <span className="text-accent-terracotta font-semibold">Saud Yahya Al-Faifi</span> |{' '}
