@@ -667,6 +667,7 @@ class CreateSessionRequest(BaseModel):
     session_id: Optional[str] = Field(None, description="كود غرفة اختياري ثابت للاعبين")
     vs_bot: Optional[bool] = Field(False, description="اللعب ضد البوت أم انتظار لاعب حقيقي")
     bot_name: Optional[str] = Field("Goat_Bot", description="اسم البوت")
+    bot_difficulty: Optional[str] = Field("normal", description="مستوى صعوبة البوت: easy/normal/hard")
 
 
 class JoinSessionRequest(BaseModel):
@@ -1137,7 +1138,7 @@ async def create_session(request: CreateSessionRequest):
                 return {"success": True, "session_id": requested, "room_code": requested,
                         "data": public_state(existing)}
         try:
-            data = game.create_session(request.player_id, vs_bot=bool(request.vs_bot))
+            data = game.create_session(request.player_id, vs_bot=bool(request.vs_bot), bot_difficulty=request.bot_difficulty or "normal")
         except TypeError:
             data = game.create_session(request.player_id)
 
