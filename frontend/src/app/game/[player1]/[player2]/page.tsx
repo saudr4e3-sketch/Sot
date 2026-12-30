@@ -294,10 +294,12 @@ export default function GamePage() {
     );
   }
 
-  const highest = Number(gameState?.highest_bid || 0);
+  const highest = Number(gameState?.highest_bid ?? gameState?.current_bid ?? 0);
+  const highestBidder = gameState?.highest_bidder ?? null;
   const currentTurn = gameState?.current_turn || player1;
   const isMyTurn = currentTurn === player1;
   const card = gameState?.current_card;
+  const auctionCardState = gameState?.status === 'finished' || card?.sold ? 'sold' : highestBidder ? (highestBidder === player1 ? 'leading' : 'outbid') : null;
   const timerPercent = (secondsLeft / 30) * 100;
 
   const quickBid = (inc: number) => {
@@ -410,7 +412,9 @@ export default function GamePage() {
 
             <div className="relative z-10 py-8 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               <div className="flex justify-center">
-                <div className="relative w-64 h-96 rounded-3xl bg-gradient-to-tr from-amber-600 via-yellow-200 to-amber-700 p-1 shadow-[0_20px_40px_rgba(0,0,0,0.8)] transform hover:scale-105 transition-transform duration-300">
+                <div className={`relative w-64 h-96 rounded-3xl bg-gradient-to-tr from-amber-600 via-yellow-200 to-amber-700 p-1 shadow-[0_20px_40px_rgba(0,0,0,0.8)] transform hover:scale-105 transition-transform duration-300 ${auctionCardState === 'leading' ? 'bid-leading' : auctionCardState === 'outbid' ? 'bid-outbid' : ''}`}>
+                  {auctionCardState === 'sold' && <div className="sold-stamp">بيع!</div>}
+                  <div className="absolute -bottom-4 -left-4 z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-amber-950 shadow-xl" aria-label={`السعر الحالي ${highest}`}><span className="text-[9px] font-black leading-none">السعر</span><span className="text-base font-black leading-tight">{formatMoney(highest)}</span></div>
                   <div className="w-full h-full rounded-[1.3rem] bg-zinc-950/50 border border-amber-200/30 flex items-center justify-center text-2xl font-black text-white/90">
                     {card?.name || 'CARD'}
                   </div>

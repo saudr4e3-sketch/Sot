@@ -21,6 +21,10 @@ interface PlayerCardProps {
   dribbling?: number
   defending?: number
   physical?: number
+  /** حالة المزاد الحالية: أنت الأعلى / تم تجاوزك / بيعت البطاقة */
+  auction_state?: 'leading' | 'outbid' | 'sold' | null
+  /** السعر الحالي للمزايدة لشارة السعر الدائرية الذهبية */
+  current_bid?: number | null
 }
 
 const rarityColors = {
@@ -152,6 +156,8 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
   dribbling = 86,
   defending = 80,
   physical = 83,
+  auction_state = null,
+  current_bid = null,
 }) => {
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'error' | 'cached'>('loading')
   const [retryCount, setRetryCount] = useState(0)
@@ -217,7 +223,14 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
   }, [currentImageUrl, imageState, retryCount])
 
   return (
-    <div className={`rounded-3xl overflow-hidden border-2 transition-all duration-300 transform hover:scale-[1.02] ${rarityColors[rarity]}`}>
+    <div className={`relative rounded-3xl overflow-hidden border-2 transition-all duration-300 transform hover:scale-[1.02] ${rarityColors[rarity]} ${auction_state === 'leading' ? 'bid-leading' : auction_state === 'outbid' ? 'bid-outbid' : ''}`}>
+      {auction_state === 'sold' && <div className="sold-stamp">بيع!</div>}
+      {current_bid !== null && current_bid !== undefined && (
+        <div className="absolute bottom-4 left-4 z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-amber-950 shadow-xl" aria-label={`السعر الحالي ${current_bid}`}>
+          <span className="text-[9px] font-black leading-none">السعر</span>
+          <span className="text-base font-black leading-tight">{current_bid}M</span>
+        </div>
+      )}
       <div className="relative h-64 bg-gradient-to-tr from-dark-bg via-dark-bg-alt to-dark-card overflow-hidden flex items-center justify-center border-b border-dark-card/60">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]"></div>
         
