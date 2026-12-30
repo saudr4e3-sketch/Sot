@@ -489,19 +489,33 @@ class OSMDualBattle:
                 return None
             return random.choices(pool, weights=[weights[c["position"]]*(0.7+(c.get("ovr",80)-75)/50) for c in pool])[0]
 
+        def pick_assist(squad, scorer_name):
+            pool=[c for c in squad if c.get("position") in ("MID","ATT","DEF") and c.get("name")!=scorer_name]
+            if not pool:
+                return None
+            weights={"MID":5,"ATT":3,"DEF":1}
+            return random.choices(pool, weights=[weights[c["position"]] for c in pool])[0]
+
         events=[]
         running={p1:0,p2:0}
         goal_events=[]
         for pid in (p1,p2):
             for _ in range(goals[pid]):
                 scorer=pick_scorer(squads[pid])
+                scorer_name=scorer.get("name") if scorer else pid
+                assist=pick_assist(squads[pid], scorer_name)
                 goal_events.append({"minute": random.randint(3,90), "type":"goal", "team":pid,
-                                    "player": scorer.get("name") if scorer else pid})
+                                    "player": scorer_name,
+                                    "assist": assist.get("name") if assist else None})
         goal_events.sort(key=lambda e:e["minute"])
         for e in goal_events:
             running[e["team"]]+=1
             e["score"]={p1:running[p1],p2:running[p2]}
             events.append(e)
+            # تقنية الفيديو أحيانًا بعد الهدف: تأكيد دون تغيير النتيجة
+            if random.random() < 0.35 and e["minute"] < 90:
+                events.append({"minute": e["minute"]+1, "type":"var", "team": e["team"],
+                               "player": e["player"]})
         # أحداث متنوعة: فرص، تصديات، بطاقات
         for pid,opp in ((p1,p2),(p2,p1)):
             for _ in range(random.randint(1,3)):
@@ -515,20 +529,32 @@ class OSMDualBattle:
                     events.append({"minute":random.randint(10,89),"type":"yellow","team":pid,"player":shooter.get("name")})
                 elif shooter:
                     events.append({"minute":random.randint(5,89),"type":"chance","team":pid,"player":shooter.get("name")})
+            # تبديل في الشوط الثاني إن وجد لاعبان ميدانيان على الأقل
+            outfield=[c for c in squads[pid] if c.get("position") in ("DEF","MID","ATT")]
+            if len(outfield) >= 2 and random.random() < 0.8:
+                out_c, in_c = random.sample(outfield, 2)
+                events.append({"minute":random.randint(55,82),"type":"sub","team":pid,
+                               "player":out_c.get("name"),"player_in":in_c.get("name")})
         events.sort(key=lambda e:e["minute"])
 
+        label={p1:p1, p2:("البوت" if p2=="Bot_AI" else p2)}
         commentary=["🏟️ انطلقت مباراة المحاكاة النهائية، والتشكيلتان على الملعب!"]
         for e in events:
             m=e["minute"]
             if e["type"]=="goal":
-                commentary.append(f"⚽ الدقيقة {m}: هدف! سجّله {e['player']} — النتيجة الآن {e['score'][p1]}-{e['score'][p2]}")
+                assist_txt=f" بصناعة {e['assist']}" if e.get("assist") else ""
+                commentary.append(f"⚽ الدقيقة {m}: هدف! سجّله {e['player']}{assist_txt} — النتيجة الآن {e['score'][p1]}-{e['score'][p2]}")
             elif e["type"]=="save":
                 commentary.append(f"🧤 الدقيقة {m}: تصدٍّ رائع من الحارس {e['player']}!")
             elif e["type"]=="yellow":
                 commentary.append(f"🟨 الدقيقة {m}: بطاقة صفراء على {e['player']}")
+            elif e["type"]=="sub":
+                commentary.append(f"🔁 الدقيقة {m}: تبديل في {label[e['team']]}: يخرج {e['player']} ويدخل {e.get('player_in')}")
+            elif e["type"]=="var":
+                commentary.append(f"📺 الدقيقة {m}: تقنية الفيديو VAR تراجع الهدف… الهدف مؤكد!")
             else:
-                commentary.append(f"🎯 الدقيقة {m}: فرصة خطيرة من {e['player']} تمر بجوار المرمى!")
-        commentary.append(f"🏁 صافرة النهاية: {p1} {goals[p1]} - {goals[p2]} {p2}")
+                commentary.append(f"❌ الدقيقة {m}: فرصة ضائعة من {e['player']} تمر بجوار المرمى!")
+        commentary.append(f"🏁 صافرة النهاية: {label[p1]} {goals[p1]} - {goals[p2]} {label[p2]}")
 
         winner = p1 if goals[p1] > goals[p2] else (p2 if goals[p2] > goals[p1] else "تعادل")
         result = {
