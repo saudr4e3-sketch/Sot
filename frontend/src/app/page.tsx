@@ -2,42 +2,13 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
-import Button from '@/components/ui/Button'
-import Card from '@/components/ui/Card'
 import {
-  Trophy,
-  Users,
-  Zap,
-  Gamepad2,
   ChevronDown,
-  Sparkles,
-  Crown,
-  Dices,
   TrendingUp,
   LogOut,
-  Star,
   Shield,
-  Swords,
-  Flame,
 } from 'lucide-react'
 
-interface LeaderboardEntry {
-  rank: number
-  name: string
-  tag: string
-  wins: number
-  losses: number
-  rating: number
-  streak: number
-  favoriteFormation: string
-}
-
-interface RuleCard {
-  emoji: string
-  title: string
-  description: string
-  icon: React.ReactNode
-}
 
 function generatePlayerTag(id: string): string {
   if (!id.trim()) return ''
@@ -58,45 +29,6 @@ function getInitials(id: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-const LEADERBOARD_DATA: LeaderboardEntry[] = [
-  { rank: 1, name: 'Al_Ghaith', tag: '#40217', wins: 312, losses: 58, rating: 2984, streak: 14, favoriteFormation: '4-3-3' },
-  { rank: 2, name: 'Nasser_King', tag: '#77812', wins: 298, losses: 71, rating: 2911, streak: 6, favoriteFormation: '4-2-3-1' },
-  { rank: 3, name: 'BidMaster_SA', tag: '#19934', wins: 275, losses: 64, rating: 2879, streak: 9, favoriteFormation: '3-5-2' },
-  { rank: 4, name: 'FalconTactics', tag: '#58261', wins: 260, losses: 80, rating: 2802, streak: 3, favoriteFormation: '4-4-2' },
-  { rank: 5, name: 'Riyadh_Manager', tag: '#63390', wins: 244, losses: 77, rating: 2755, streak: 5, favoriteFormation: '4-3-3' },
-  { rank: 6, name: 'GoldenBoot_7', tag: '#12045', wins: 231, losses: 90, rating: 2688, streak: -2, favoriteFormation: '4-2-3-1' },
-  { rank: 7, name: 'Sultan_Auctions', tag: '#88102', wins: 219, losses: 85, rating: 2643, streak: 4, favoriteFormation: '3-4-3' },
-  { rank: 8, name: 'DesertHawk', tag: '#30456', wins: 205, losses: 93, rating: 2590, streak: -1, favoriteFormation: '5-3-2' },
-  { rank: 9, name: 'MidfieldGeneral', tag: '#91723', wins: 198, losses: 101, rating: 2544, streak: 2, favoriteFormation: '4-3-3' },
-  { rank: 10, name: 'Zaeem_FC', tag: '#25587', wins: 187, losses: 96, rating: 2501, streak: 7, favoriteFormation: '4-4-2' },
-]
-
-const RULES: RuleCard[] = [
-  {
-    emoji: '🏆',
-    title: 'زايد واخطفهم',
-    description: '٩ جولات بترتيب المراكز: حارس، مدافعين، وسط، مهاجمين، ومدرب واحد آخر جولة. ميزانيتك 150M، والخاسر يجيه بديل من نفس المركز بالحظ 🎲',
-    icon: <Trophy size={28} className="text-accent-terracotta" />,
-  },
-  {
-    emoji: '🎲',
-    title: 'القوة مخفية 🙈',
-    description: 'تشوف الاسم والصورة بس، وقوة اللاعب ما تنكشف إلا بصافرة نهاية المحاكاة. تعرف الكورة؟ ذي لعبتك.',
-    icon: <Dices size={28} className="text-accent-terracotta" />,
-  },
-  {
-    emoji: '⚽',
-    title: 'المحاكاة تحسمها',
-    description: 'بعد المزاد تنلعب مباراة كاملة ٤٥ ثانية بخط زمني وتعليق، والتعادل يروح لأشواط إضافية ثم بلنتيات 🎯',
-    icon: <Swords size={28} className="text-accent-terracotta" />,
-  },
-  {
-    emoji: '👑',
-    title: 'مين المحنك؟',
-    description: 'اللي يوازن بين السعر والقوة ويخطف المدرب الصح، هو اللي يضحك آخر المباراة.',
-    icon: <Crown size={28} className="text-accent-terracotta" />,
-  },
-]
 
 // أقوى 30 فريقًا جماهيريًا وإرثًا: اختر شعار فريقك أفاتارًا لك
 const CLUBS = [
@@ -132,12 +64,6 @@ const CLUBS = [
   { name: 'غلطة سراي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/io7jk21767941298.png' },
 ]
 
-const LIVE_STATS = [
-  { label: 'مزادات مكتملة', value: 184392, icon: <Trophy size={18} className="text-accent-terracotta" /> },
-  { label: 'مدير مسجل', value: 52810, icon: <Users size={18} className="text-accent-terracotta" /> },
-  { label: 'بطاقة أسطورية سُحبت', value: 27456, icon: <Star size={18} className="text-accent-terracotta" /> },
-  { label: 'مباراة الآن', value: 341, icon: <Flame size={18} className="text-accent-terracotta" /> },
-]
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 
@@ -195,7 +121,12 @@ export default function Home() {
             body: JSON.stringify({ username: uname, token: savedToken }) })
             .then((r) => r.json()).then((j) => {
               const d = j?.data
-              if (!d) return
+              if (!d) {
+                try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
+                setLoggedIn(false)
+                setError(j?.error?.message || 'انتهت جلستك، سجّل دخولك من جديد بنفس الاسم وكلمة المرور')
+                return
+              }
               setLoggedIn(true); setPlayer1Id(d.username); setProfile(d); setDisplayName(d.display_name || d.username)
               if (d.club) { setClub(d.club); try { localStorage.setItem('mzad-club', JSON.stringify(d.club)) } catch { /* */ } }
               if (Array.isArray(d.friends)) { setFriends(d.friends); try { localStorage.setItem('mzad-friends', JSON.stringify(d.friends)) } catch { /* */ } }
@@ -293,7 +224,7 @@ export default function Home() {
         body: JSON.stringify({ username: player1Id.trim(), password, club, friends }),
       })
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'فشل تسجيل الدخول')
+      if (!r.ok) throw new Error(j?.error?.message || j?.detail || 'فشل تسجيل الدخول: تأكد من الاسم وكلمة المرور')
       const d = j.data
       setAuthToken(d.token); setLoggedIn(true); setPassword(''); setProfile(d); setDisplayName(d.display_name || d.username)
       if (d.club) setClub(d.club)
@@ -435,23 +366,16 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="text-4xl animate-bounce">⚽</div>
+              <div className="text-3xl">☕</div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
-                  جلسة حنكة ☕
+                  جلسة حنكة
                 </h1>
-                <p className="text-xs sm:text-sm text-text-secondary">مزاد لاعبين ومحاكاة مباراة… مين المحنك؟</p>
+                <p className="text-xs sm:text-sm text-text-secondary">أربع ألعاب، حساب واحد، وجلستك مع خوياك</p>
               </div>
             </div>
 
             <div className="flex items-center gap-4">
-              <div className="hidden sm:flex items-center gap-1.5 text-xs text-text-secondary bg-dark-card px-3 py-1.5 rounded-full border border-dark-card">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-terracotta opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-terracotta"></span>
-                </span>
-                v1.2.0 · Live
-              </div>
 
               {/* الأصدقاء: فوق يسار بجانب الشعار، سهم يفتح البحث والمضافين */}
               <div className="relative" ref={friendsRef}>
@@ -578,10 +502,10 @@ export default function Home() {
                       </div>
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-text-secondary flex items-center gap-2">
-                          <TrendingUp size={14} /> التصنيف
+                          <TrendingUp size={14} /> نقاطك
                         </span>
                         <span className="text-text-primary font-semibold">
-                          {player1Id.trim() ? '1000 (مبدئي)' : '—'}
+                          {profile?.stats ? Object.values(profile.stats).reduce((a: number, st: any) => a + (st?.points || 0), 0) + ' نقطة' : '—'}
                         </span>
                       </div>
                       <button
@@ -609,28 +533,32 @@ export default function Home() {
               <p className="text-4xl mb-2">🔨⚽</p>
               <h3 className="text-2xl font-black">مزاد المحنكين</h3>
               <p className="font-bold mt-1">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
-              <a href="/mazad" className="inline-block mt-3 px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
+              <p className="text-xs font-black opacity-80 mt-1">لاعبان · ضد خويك أو البوت · ٩ جولات</p>
+              <a href="/mazad" className="inline-block mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
             </div>
             <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🖼️❓</p>
               <h3 className="text-2xl font-black">تحدي الصور</h3>
               <p className="font-bold mt-1">شوف صورة خصمك واسأله لين تخمن صورتك، والحكم يراقب الكذب.</p>
+              <p className="text-xs font-black opacity-80 mt-1">لاعبان · أسئلة وتخمين · حكم يراقب الصدق</p>
               <button type="button" onClick={() => router.push('/picture')}
-                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
             </div>
             <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#22C55E] text-white shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🧩➕</p>
               <h3 className="text-2xl font-black">تخمين الصور</h3>
               <p className="font-bold mt-1">عناصر بينها +، ادمج أصواتها تطلع الكلمة. جماعي وفردي.</p>
+              <p className="text-xs font-black opacity-80 mt-1">فردي أو فريقين · تلميحات تنقص النقاط</p>
               <button type="button" onClick={() => router.push('/takhmeen')}
-                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
             </div>
             <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#7C3AED] text-white shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🎨🖌️</p>
               <h3 className="text-2xl font-black">حصة الفنية</h3>
               <p className="font-bold mt-1">اختر كلمة من أربع وارسمها، وخويك يكتب التقريبي.</p>
+              <p className="text-xs font-black opacity-80 mt-1">لاعبان · رسم مباشر · ٦ جولات</p>
               <button type="button" onClick={() => router.push('/fannia')}
-                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب حصة الفنية</button>
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب حصة الفنية</button>
             </div>
           </div>
 
@@ -694,91 +622,12 @@ export default function Home() {
         </section>
       )}
 
-      {/* Hero Section */}
-      <section id="mazad-start" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-          {/* Left - Game Info */}
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 bg-accent-terracotta/10 border border-accent-terracotta/30 text-accent-terracotta text-xs font-semibold px-3 py-1.5 rounded-full">
-              <Sparkles size={14} />
-              يلا يا محنك، المزاد ناطرك 🔥
-            </div>
-
-            <div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 text-text-primary leading-tight">
-                زايد، اخطف النجوم، <span className="text-accent-terracotta">وخلّ المحاكاة تحسمها!</span>
-              </h2>
-              <p className="text-text-secondary text-base sm:text-lg leading-relaxed">
-                لعبة مزاد 1 ضد 1: كل جولة يطلع لاعب، تزايد عليه بميزانيتك، والقوة مخفية عنك وعن خصمك. وبعد ما تخلص التشكيلتين، تنلعب مباراة محاكاة كاملة وتنكشف كل شي!
-              </p>
-            </div>
-
-            {/* بطاقات مائلة ملونة بروح اللعبة */}
-            <div className="flex flex-wrap gap-3 py-1">
-              <span className="inline-block -rotate-3 rounded-2xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2 shadow-[0_5px_0_#06122E]">🔨 زايد بذكاء</span>
-              <span className="inline-block rotate-2 rounded-2xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white font-black px-4 py-2 shadow-[0_5px_0_#06122E]">🙈 القوة مخفية</span>
-              <span className="inline-block -rotate-2 rounded-2xl border-[3px] border-[#06122E] bg-[#22C55E] text-white font-black px-4 py-2 shadow-[0_5px_0_#06122E]">⚽ المحاكاة تحسمها</span>
-            </div>
-
-            {/* Features */}
-            <div className="space-y-3">
-              <div className="flex gap-3 items-start">
-                <Zap className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
-                <div>
-                  <h3 className="font-semibold text-text-primary">مزاد سريع وحماسي</h3>
-                  <p className="text-sm text-text-secondary">أزرار +1 و+5 و+10 وانسحاب، وخلاص. ما فيه تعقيد</p>
-                </div>
-              </div>
-              <div className="flex gap-3 items-start">
-                <Users className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
-                <div>
-                  <h3 className="font-semibold text-text-primary">ضد خويك أو البوت</h3>
-                  <p className="text-sm text-text-secondary">تحدَّ صديقك بنفس الغرفة، أو جرّب حظك ضد بوت يفكر ويحسبها</p>
-                </div>
-              </div>
-              <div className="flex gap-3 items-start">
-                <Trophy className="text-accent-terracotta mt-1 flex-shrink-0" size={20} />
-                <div>
-                  <h3 className="font-semibold text-text-primary">المدرب يفرق</h3>
-                  <p className="text-sm text-text-secondary">لا تنسَ المدرب، جولته وحدة آخر المزاد وتكتيكه يفرق بالمباراة</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Stats Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-              {LIVE_STATS.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="bg-dark-bg-alt border border-dark-card rounded-xl p-3 text-center hover:border-accent-terracotta/40 transition-colors"
-                >
-                  <div className="flex justify-center mb-1">{stat.icon}</div>
-                  <p className="font-bold text-text-primary text-sm sm:text-base">
-                    {stat.value.toLocaleString('en-US')}
-                  </p>
-                  <p className="text-[10px] sm:text-xs text-text-secondary">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right - Game Start Card */}
-          <Card className="p-6 sm:p-8 border border-dark-card relative overflow-hidden">
-            <div className="absolute -top-16 -right-16 w-40 h-40 bg-accent-terracotta/10 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div className="flex items-center gap-2 mb-6 relative">
-              <Gamepad2 className="text-accent-terracotta" size={24} />
-              <h3 className="text-2xl font-bold text-text-primary">حسابك في جلسة حنكة ☕</h3>
-            </div>
-
-            <div className="space-y-4 relative">
-              {error && (
-                <div className="p-3 rounded-btn bg-status-error/10 border border-status-error">
-                  <p className="text-sm text-status-error">{error}</p>
-                </div>
-              )}
-
-              {/* تسجيل دخول بسيط + شعار فريقك أفاتار */}
+      {/* حسابك وبروفايلك باختصار: شعار، اسم عرض، إحصائيات حقيقية */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 sm:p-5 space-y-3">
+          <h2 className="font-black text-xl">👤 حسابك في جلسة حنكة</h2>
+          {error && <p className="font-black bg-[#FF4D8D] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
+          {/* تسجيل دخول بسيط + شعار فريقك أفاتار */}
               <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
                 <div className="flex items-center gap-3">
                   {club?.logo
@@ -805,10 +654,10 @@ export default function Home() {
                     {showClubs ? 'سكّر الشعارات' : '🛡️ اختر شعار فريقك'}
                   </button>
                   {loggedIn
-                    ? <button type="button" onClick={handleLogout} className="px-5 py-2.5 rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
+                    ? <button type="button" onClick={handleLogout} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
                     : <>
-                        <button type="button" onClick={handleLogin} className="px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
-                        <button type="button" onClick={handleRegister} className="px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
+                        <button type="button" onClick={handleLogin} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
+                        <button type="button" onClick={handleRegister} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
                       </>}
                 </div>
                 {showClubs && (
@@ -851,34 +700,11 @@ export default function Home() {
                       )
                     })}
                   </div>
-                  <p className="text-[11px] text-text-secondary font-bold">بياناتك تنحفظ بحسابك وترجع من أي جهاز، والحفظ حاليًا على تخزين الخادم المؤقت لين يرتبط التخزين الدائم.</p>
+                  <p className="text-[11px] text-text-secondary font-bold">بياناتك تنحفظ بحسابك على التخزين الدائم وترجع لك من أي جهاز.</p>
                 </div>
               )}
 
-              <p className="font-black text-center">بدء اللعب داخل كل لعبة فوق ☕ اختر لعبتك وادعُ خويك من أصدقائك</p>
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      {/* Game Rules Section */}
-      <section className="bg-dark-bg-alt border-y border-dark-card py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-2xl sm:text-3xl font-bold mb-8 text-text-primary">وش السالفة؟ كذا تلعبها 👇</h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {RULES.map((rule) => (
-              <Card
-                key={rule.title}
-                className="p-6 hover:border-accent-terracotta/40 hover:-translate-y-1 transition-all duration-200"
-              >
-                <div className="text-4xl mb-3">{rule.emoji}</div>
-                <h3 className="font-bold text-text-primary mb-2">{rule.title}</h3>
-                <p className="text-sm text-text-secondary leading-relaxed">{rule.description}</p>
-              </Card>
-            ))}
-          </div>
-        </div>
+                      </div>
       </section>
 
       {/* Footer with Developer Signature */}

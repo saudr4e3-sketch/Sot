@@ -229,6 +229,77 @@ _RAW3 = [
     ("برج خليفة", ["برج دبي"], "🏗️", "emoji:🏗️", "place big", "أطول برج بالعالم في دبي"),
 ]
 
+# توسعة منظمة: (الاسم، بدائل، إيموجي، صفات، تلميح، تصنيف، صعوبة 1-3، لون غالب أو None)
+# إيموجي آمن بأسلوبنا، لا صور محمية. اللون يخلي الحكم يجاوب أسئلة اللون بثقة،
+# وغيابه يعني «ما أعرف» لا جواب غلط.
+_RAW4 = [
+    ("أرنب", ["ارنب"], "🐰", "alive nature home", "يقفز وأذانه طويلة", "حيوانات", 1, "أبيض"),
+    ("زرافة", ["زرافه"], "🦒", "alive big nature", "رقبتها أطول رقبة", "حيوانات", 1, "أصفر"),
+    ("بطريق", [], "🐧", "alive nature", "طائر ما يطير ويحب الثلج", "حيوانات", 1, "أسود"),
+    ("دولفين", [], "🐬", "alive nature big", "يقفز من البحر وذكي", "حيوانات", 2, "رمادي"),
+    ("أخطبوط", ["اخطبوط"], "🐙", "alive nature", "ثمانية أذرع بالبحر", "حيوانات", 2, "وردي"),
+    ("نحلة", ["نحله"], "🐝", "alive nature edible", "تصنع العسل وتلسع", "حيوانات", 1, "أصفر"),
+    ("عنكبوت", [], "🕷️", "alive nature home", "ينسج شبكة", "حيوانات", 1, "أسود"),
+    ("برتقال", ["برتقالة"], "🍊", "edible nature home", "فاكهة الشتاء وفيتامين سي", "أكل", 1, "برتقالي"),
+    ("خوخ", [], "🍑", "edible nature home", "فاكهة ناعمة وحلوة", "أكل", 2, "وردي"),
+    ("أناناس", ["اناناس"], "🍍", "edible nature home big", "فاكهة استوائية بتاج أخضر", "أكل", 1, "أصفر"),
+    ("ذرة", ["ذره"], "🌽", "edible nature home", "صفراء وتشوى على الفحم", "أكل", 1, "أصفر"),
+    ("بيض", ["بيضة"], "🥚", "edible home nature", "يُقلى للفطور", "أكل", 1, "أبيض"),
+    ("جبن", ["جبنة"], "🧀", "edible home", "أصفر وفيه ثقوب بالرسوم", "أكل", 1, "أصفر"),
+    ("عسل", [], "🍯", "edible home nature", "حلو ذهبي من النحل", "أكل", 1, "ذهبي"),
+    ("آيسكريم", ["ايسكريم", "بوظة"], "🍦", "edible home", "بارد وحلو بمخروط", "أكل", 1, None),
+    ("كيكة", ["كيكه", "كيك"], "🎂", "edible home", "شموع عيد الميلاد عليها", "أكل", 1, None),
+    ("مكرونة", ["مكرونه", "باستا"], "🍝", "edible home", "إيطالية طويلة بالصلصة", "أكل", 1, "أصفر"),
+    ("سوشي", [], "🍣", "edible home nature", "رز وسمك ني ياباني", "أكل", 2, None),
+    ("سيارة", ["سياره", "موتر"], "🚗", "vehicle", "أربع كفرات وتمشي بالشارع", "نقل", 1, None),
+    ("شاحنة", ["شاحنه", "تريلا"], "🚚", "vehicle big", "تنقل البضائع بين المدن", "نقل", 1, None),
+    ("إسعاف", ["اسعاف", "سيارة اسعاف"], "🚑", "vehicle big", "تجي مع الصافرة للمصابين", "نقل", 1, "أبيض"),
+    ("مدرسة", ["مدرسه"], "🏫", "place big home", "يدرس فيها الطلاب", "أماكن", 1, None),
+    ("مستشفى", ["مستشفي"], "🏥", "place big home", "يُعالج فيه المرضى", "أماكن", 1, "أبيض"),
+    ("مطار", [], "🛫", "place big vehicle", "تقلع منه الطائرات", "أماكن", 1, None),
+    ("ملعب", ["استاد"], "🏟️", "place big nature", "تُلعب فيه المباريات الكبيرة", "أماكن", 1, "أخضر"),
+    ("سوق", [], "🛍️", "place big home", "تشتري منه أغراضك", "أماكن", 1, None),
+    ("مكتبة", ["مكتبه"], "📚", "place home big", "كتب كثيرة وهدوء", "أماكن", 2, None),
+    ("ثلج", [], "❄️", "nature", "أبيض وبارد وينزل بالشتاء", "طبيعة", 1, "أبيض"),
+    ("مطر", ["غيمة", "سحابة"], "🌧️", "nature big", "ينزل من الغيوم", "طبيعة", 1, "رمادي"),
+    ("نار", ["لهب"], "🔥", "nature home", "تحرق وتدفي", "طبيعة", 1, "برتقالي"),
+    ("جزيرة", ["جزيره"], "🏝️", "nature place big", "يابسة حولها بحر", "طبيعة", 1, "أخضر"),
+    ("كهف", ["غار"], "🕳️", "nature place big", "فتحة مظلمة بالجبل", "طبيعة", 2, "أسود"),
+    ("مقص", [], "✂️", "home", "يقص الورق والقماش", "أشياء", 1, None),
+    ("مطرقة", ["مطرقه", "شاكوش"], "🔨", "home", "تدق المسامير", "أشياء", 1, None),
+    ("فرشاة أسنان", ["فرشاة", "فرشة"], "🪥", "home", "تنظف أسنانك بها", "أشياء", 1, None),
+    ("صابون", [], "🧼", "home", "رغوة ونظافة", "أشياء", 1, None),
+    ("منشفة", ["منشفه"], "🏖️", "home", "تنشف جسمك بعد الشاور", "أشياء", 2, None),
+    ("وسادة", ["وساده", "مخدة"], "🛏️", "home", "تحط راسك عليها بالنوم", "أشياء", 1, "أبيض"),
+    ("مرآة", ["مراية", "مرايه"], "🪞", "home", "تشوف وجهك فيها", "أشياء", 1, None),
+    ("شمعة", ["شمعه"], "🕯️", "home", "تذوب وتنور بدون كهرباء", "أشياء", 1, "أبيض"),
+    ("بالون", ["بالونة"], "🎈", "home nature", "ينفخ ويطير بالحفلات", "أشياء", 1, None),
+    ("طائرة ورقية", ["طيارة ورق"], "🪁", "nature home", "تطير بخيط بالهوا", "أشياء", 2, None),
+    ("دمية", ["دميه", "عروسة"], "🧸", "home", "لعبة أطفال محشوة", "أشياء", 1, "بني"),
+    ("طبل", ["طبلة"], "🥁", "home", "يُدق بالإيقاع بالحفلات", "موسيقى", 1, None),
+]
+
+# ألوان غالبة لعناصر قديمة معروفة اللون، عشان الحكم ما يخمن
+_COLORS = {
+    "قطة": None, "أسد": "ذهبي", "نمر": "برتقالي", "بقرة": "أبيض", "جمل": "بني",
+    "تفاح": "أحمر", "موز": "أصفر", "عنب": "بنفسجي", "بطيخ": "أخضر", "فراولة": "أحمر",
+    "ليمون": "أصفر", "طماطم": "أحمر", "جزر": "برتقالي", "قهوة": "بني", "شاي": "بني",
+    "حليب": "أبيض", "شجرة": "أخضر", "وردة": "أحمر", "شمس": "أصفر", "قمر": "أبيض",
+    "نخلة": "أخضر", "عباية": "أسود", "تمر": "بني", "فيمتو": "بنفسجي", "الكعبة": "أسود",
+    "سبونج بوب": "أصفر", "بيكاتشو": "أصفر", "شريك": "أخضر", "دراجة": None,
+}
+_CATS = [("person", "شخصيات"), ("place", "معالم وأماكن"), ("vehicle", "نقل"),
+         ("edible", "أكل ومشروبات"), ("alive", "حيوانات"), ("nature", "طبيعة")]
+_KNOWN_ATTRS = {"alive", "edible", "home", "big", "nature", "vehicle", "person", "place"}
+
+
+def _key(text):
+    t = unicodedata.normalize("NFKC", (text or "").strip().lower())
+    for a, b in [("إ", "ا"), ("أ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي")]:
+        t = t.replace(a, b)
+    t = re.sub(r"^(ال|و)", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
 
 def _image_url(file, emoji):
     if file.startswith("emoji:"):
@@ -244,13 +315,34 @@ def _image_url(file, emoji):
     return IMG.format(_up.quote(file))
 
 
-BANK = [
-    {
-        "id": i, "name": name, "aliases": aliases, "emoji": emoji,
-        "image": _image_url(file, emoji), "attrs": set(attrs.split()), "hint": hint,
-    }
-    for i, (name, aliases, emoji, file, attrs, hint) in enumerate(_RAW + _RAW2 + _RAW3)
-]
+def _build_bank():
+    """فحص وعزل قبل اللعب: مكرر أو ناقص أو صفة مجهولة ما يدخل البنك أبدًا."""
+    bank, quarantine, seen = [], [], set()
+    rows = [(n, a, e, f, at, h, None, None, _COLORS.get(n)) for n, a, e, f, at, h in (_RAW + _RAW2 + _RAW3)]
+    rows += [(n, a, e, "emoji:" + e, at, h, c, d, col) for n, a, e, at, h, c, d, col in _RAW4]
+    for name, aliases, emoji, file, attrs, hint, cat, diff, color in rows:
+        attr_set = set((attrs or "").split())
+        reason = None
+        if not (name and emoji and hint and file):
+            reason = "بيانات ناقصة"
+        elif not attr_set or not attr_set <= _KNOWN_ATTRS:
+            reason = "صفات ناقصة أو مجهولة"
+        elif _key(name) in seen:
+            reason = "اسم مكرر"
+        if reason:
+            quarantine.append({"name": name, "reason": reason})
+            continue
+        seen.add(_key(name))
+        bank.append({
+            "id": len(bank), "name": name, "aliases": list(aliases or []), "emoji": emoji,
+            "image": _image_url(file, emoji), "attrs": attr_set, "hint": hint,
+            "cat": cat or next((label for k, label in _CATS if k in attr_set), "أشياء"),
+            "diff": diff or (1 if aliases else 2), "color": color,
+        })
+    return bank, quarantine
+
+
+BANK, BANK_QUARANTINE = _build_bank()
 
 QUICK_QUESTIONS = [
     {"key": "alive", "text": "هل اللي بصورتي حي؟"},
@@ -321,6 +413,14 @@ def parse_free_question(text: str):
     t = _norm(re.sub(r"[؟?!.،,]", " ", text or ""))
     if not t:
         return None
+    for color in ("أحمر", "احمر", "أزرق", "ازرق", "أخضر", "اخضر", "أصفر", "اصفر",
+                  "أسود", "اسود", "أبيض", "ابيض", "وردي", "بنفسجي", "برتقالي",
+                  "بني", "رمادي", "ذهبي"):
+        if _norm(color) in t.split() or f"لونه {_norm(color)}" in t or f"لونها {_norm(color)}" in t:
+            canon = {"احمر": "أحمر", "ازرق": "أزرق", "اخضر": "أخضر", "اصفر": "أصفر",
+                     "اسود": "أسود", "ابيض": "أبيض"}.get(color, color)
+            negated = any(_norm(n) in t for n in _NEG_WORDS)
+            return (f"color:{canon}", negated)
     # صغير = عكس كبير (الكلمات تُطبّع مثل النص: يؤكل ← يوكل)
     if any(_norm(w) in t for w in _SMALL_WORDS):
         return ("big", True)
@@ -393,11 +493,38 @@ def _msg(room, kind, sender, text):
     del room["messages"][:-200]
 
 
+def _truth(item, key, negated=False):
+    """True/False، أو None إذا الحكم ما يعرف (لون غير مسجل) فلا يجاوب غلط."""
+    if key.startswith("color:"):
+        if not item.get("color"):
+            return None
+        val = item["color"] == key.split(":", 1)[1]
+    else:
+        val = key in item["attrs"]
+    return (not val) if negated else val
+
+
+_RECENT = {}
+
+
+def _pick_for(name, used_ids):
+    """يختار صورة ما تكررت على اللاعب مؤخرًا قدر الإمكان."""
+    recent = _RECENT.setdefault(name, [])
+    pool = [it for it in BANK if it["id"] not in used_ids and it["id"] not in recent]
+    if not pool:
+        pool = [it for it in BANK if it["id"] not in used_ids] or BANK
+    pick = random.choice(pool)
+    recent.append(pick["id"])
+    del recent[:-30]
+    return pick
+
+
 def _new_room(host: str, vs_bot: bool):
     code = "".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789", k=5))
     while code in ROOMS:
         code = "".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789", k=5))
-    picks = random.sample(BANK, 2)
+    first = _pick_for(host, set())
+    picks = [first, _pick_for(BOT if vs_bot else host + "#2", {first["id"]})]
     room = {
         "code": code, "players": [host], "spectators": [], "vs_bot": vs_bot,
         "pictures": {host: picks[0]}, "turn": host, "pending": None,
@@ -540,7 +667,12 @@ async def bank_info():
     traits = Counter()
     for item in BANK:
         traits.update(item["attrs"])
+    from collections import Counter as _C
     return {"data": {"total": len(BANK), "traits": dict(traits),
+                      "categories": dict(_C(it["cat"] for it in BANK)),
+                      "difficulties": dict(_C(str(it["diff"]) for it in BANK)),
+                      "with_color": sum(1 for it in BANK if it.get("color")),
+                      "quarantined": len(BANK_QUARANTINE),
                       "quick_questions": [q["text"] for q in QUICK_QUESTIONS]}}
 
 
@@ -570,7 +702,7 @@ async def join(req: JoinReq):
             raise HTTPException(status_code=400, detail="الغرفة مليانة، ادخل كمشاهد")
         room["players"].append(name)
         used = {it["id"] for it in room["pictures"].values()}
-        room["pictures"][name] = random.choice([it for it in BANK if it["id"] not in used])
+        room["pictures"][name] = _pick_for(name, used)
         _msg(room, "referee", "الحكم ⚖️", f"دخل {name} اللعبة، يلا نبدأ!")
     return {"success": True, "data": state_for(room, name)}
 
@@ -674,15 +806,15 @@ async def chat(code: str, req: ChatReq):
     # جواب نعم/لا بالشات على سؤال منتظر: الحكم يفحص الصدق
     if pending and pending["target"] == name and _norm(text) in (_YES_WORDS | _NO_WORDS):
         said_yes = _norm(text) in _YES_WORDS
-        truth = pending["key"] in room["pictures"][name]["attrs"]
-        if pending.get("negated"):
-            truth = not truth
+        truth = _truth(room["pictures"][name], pending["key"], pending.get("negated", False))
+        if truth is None:
+            truth = said_yes  # لون غير مسجل: لا نتهم اللاعب بالكذب
         _msg(room, "answer", name, "إي ✅" if said_yes else "لا ❌")
         if said_yes != truth:
             _msg(room, "referee", "الحكم ⚖️",
                  f"⚠️ يا {name}، راجع إجابتك: جوابك ما يطابق الصورة اللي عند خصمك. "
                  "الصح بينحسب، ولا نكشف الصورة.")
-        if pending["asker"] == BOT:
+        if pending["asker"] == BOT and not pending["key"].startswith("color:"):
             room["bot_known"][pending["key"]] = (pending["key"] in room["pictures"][name]["attrs"])
         room["pending"] = None
         room["questions_done"] += 1
@@ -699,9 +831,11 @@ async def chat(code: str, req: ChatReq):
             target = _other(room, name)
             _msg(room, "question", name, text)
             if target == BOT:
-                truth = key in room["pictures"][BOT]["attrs"]
-                if negated:
-                    truth = not truth
+                truth = _truth(room["pictures"][BOT], key, negated)
+                if truth is None:
+                    _msg(room, "referee", "الحكم ⚖️",
+                         "لونها مو مسجل عندي فما أجاوب غلط 🤔 اسأل عن صفة ثانية، ودورك ما راح.")
+                    return {"success": True, "data": state_for(room, name)}
                 _msg(room, "answer", BOT, "إي ✅" if truth else "لا ❌")
                 room["questions_done"] += 1
                 room["turn"] = BOT
@@ -714,7 +848,7 @@ async def chat(code: str, req: ChatReq):
         _msg(room, "chat", name, text[:300])
         _msg(room, "referee", "الحكم ⚖️",
              "ما قدرت أربط سؤالك بصفة أفحصها 🤔 جرّب: هل هو حي؟ يؤكل؟ في البيت؟ "
-             "كبير؟ من الطبيعة؟ وسيلة نقل؟ شخص مشهور؟ مكان معروف؟ أو استخدم الأسئلة السريعة.")
+             "كبير؟ من الطبيعة؟ وسيلة نقل؟ شخص مشهور؟ مكان معروف؟ أو لونه؟ أو استخدم الأسئلة السريعة.")
         return {"success": True, "data": state_for(room, name)}
     _msg(room, "chat", name, text[:300])
     return {"success": True, "data": state_for(room, name)}

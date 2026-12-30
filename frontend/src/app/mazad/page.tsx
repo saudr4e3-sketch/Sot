@@ -21,7 +21,7 @@ export default function MazadStart() {
   useEffect(() => {
     try {
       const user = localStorage.getItem('mzad-user')
-      const name = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('mazad-player-name') || '')
+      const name = user ? (JSON.parse(user)?.name || '') : '' // دخول موحد: اسم الحساب فقط
       setMe(name)
       const f = localStorage.getItem('mzad-friends')
       if (f) setFriends(JSON.parse(f))
