@@ -134,19 +134,16 @@ def public_state(state):
     if not isinstance(state, dict):
         return state
     s = _copy.deepcopy(state)
-    def _strip(card):
-        if isinstance(card, dict):
+    def _strip(obj):
+        if isinstance(obj, dict):
             for k in ("ovr", "rating", "boost", "tier"):
-                card.pop(k, None)
-        return card
-    _strip(s.get("current_card"))
-    for c in s.get("auction_pool", []) or []:
-        _strip(c)
-    for pl in (s.get("players") or {}).values():
-        if isinstance(pl, dict):
-            pl.pop("ovr", None)
-            for c in pl.get("squad", []) or []:
-                _strip(c)
+                obj.pop(k, None)
+            for v in obj.values():
+                _strip(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _strip(v)
+    _strip(s)
     return s
 
 # ==================== إعداد التسجيل المتقدم ====================
@@ -1302,7 +1299,7 @@ async def skip_turn(session_id: str, skip: SkipRequest):
     state = game.get_auction_state(clean_id)
     await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
     await storage.save(clean_id, state)
-    return result
+    return public_state(result)
 
 
 @app.get("/session/{session_id}/state", tags=["Auction"])
