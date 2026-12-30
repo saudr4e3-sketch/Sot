@@ -11,13 +11,17 @@ from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 
 # ==================== ثوابت وتصنيفات اللعبة ====================
-AUCTION_POSITIONS = ["GK", "DEF", "MID", "ATT", "COACH"]
+# تسلسل الجولات التسع المعلن (نفس constants.py): حارس، مدافعان، وسط×2، مهاجمان، مدرب، Shadow Coach
+AUCTION_POSITIONS = ["GK", "DEF", "DEF", "MID", "MID", "ATT", "ATT", "MGR", "MGR"]
+# مراكز قاعدة البيانات الفريدة (COACH في البيانات يقابل MGR في التسلسل)
+DATABASE_POSITIONS = ["GK", "DEF", "MID", "ATT", "COACH"]
 POSITION_DISPLAY = {
     "GK": "حارس مرمى",
     "DEF": "مدافع",
     "MID": "خط وسط",
     "ATT": "مهاجم",
-    "COACH": "مدرب تكتيكي"
+    "COACH": "مدرب تكتيكي",
+    "MGR": "مدرب / Shadow Coach"
 }
 
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
@@ -99,9 +103,15 @@ class OSMDualBattle:
         session_id = self._generate_unique_code(6)
         
         auction_pool = []
+        used_ids = set()
         for pos in AUCTION_POSITIONS:
-            if GLOBAL_PLAYERS_DB[pos]:
-                auction_pool.append(random.choice(GLOBAL_PLAYERS_DB[pos]))
+            db_pos = "COACH" if pos == "MGR" else pos
+            candidates = [c for c in GLOBAL_PLAYERS_DB[db_pos] if c["id"] not in used_ids]
+            if candidates:
+                card = dict(random.choice(candidates))
+                card["position"] = pos
+                used_ids.add(card["id"])
+                auction_pool.append(card)
 
         players = {
             player_id: {"budget": 150, "squad": [], "ovr": 85}

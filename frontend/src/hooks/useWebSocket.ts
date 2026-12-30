@@ -79,7 +79,7 @@ const MESSAGE_BUFFER_MAX_SIZE = 50
 const HEALTH_CHECK_WINDOW_MS = 60000
 const MAX_MISSED_HEARTBEATS = 3
 
-const DEFAULT_AUCTION_SEQUENCE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'MGR']
+const DEFAULT_AUCTION_SEQUENCE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'ATT', 'ATT', 'MGR', 'MGR']
 const DEFAULT_MATCH_WEIGHTS = {
   rating_weight: 0.40,
   tactic_weight: 0.30,
