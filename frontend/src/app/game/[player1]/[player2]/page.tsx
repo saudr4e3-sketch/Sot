@@ -13,6 +13,13 @@ const POS_AR: Record<string, string> = {
   GK: 'حارس مرمى', DEF: 'مدافع', MID: 'خط وسط', ATT: 'مهاجم', MGR: 'مدرب', COACH: 'مدرب',
 };
 const money = (v: any) => `${Math.round(Number(v) || 0)}M`;
+// بديل أفاتار الأحرف عند فشل صورة اللاعب الحقيقية
+const avatarFallback = (name: string) =>
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(name || '?')}&background=0B2A5B&color=FFF8E8&size=512&bold=true&format=png`;
+const imgFallback = (name: string) => (e: any) => {
+  const el = e.currentTarget as HTMLImageElement;
+  if (!el.src.includes('ui-avatars.com')) el.src = avatarFallback(name);
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function GamePageInner() {
@@ -444,7 +451,7 @@ function GamePageInner() {
                       <p className="text-center text-white font-black">{pid === player1 ? player1 : opponentLabel}</p>
                       {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
                         <div key={i} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow text-[#0B1E4B]">
-                          {c.image ? <img key={`${c.id || ''}-${c.name}`} src={c.image} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
+                          <img key={`${c.id || ''}-${c.name}`} src={c.image || avatarFallback(c.name)} alt={c.name} className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#D99A2B]" onError={imgFallback(c.name)} />
                           <div className="flex-1 min-w-0">
                             <p className="font-black text-sm truncate">{c.name}</p>
                             <p className="text-[11px] font-bold text-[#334155]">{POS_AR[c.position] || c.position}</p>
@@ -530,8 +537,8 @@ function GamePageInner() {
         <div className="relative rounded-[28px] p-1.5 shadow-2xl" style={{ background: 'linear-gradient(160deg,#F7C65C,#D99A2B)' }}>
           <div className="rounded-[24px] bg-[#FFF8E8] text-[#2B1A0E] p-6 flex flex-col items-center gap-3 text-center">
             {card?.image
-              ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} className="w-36 h-36 rounded-full object-cover border-4 shadow" style={{ borderColor: '#D99A2B' }}
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} className="w-44 h-44 rounded-[28px] object-cover object-top border-4 shadow-xl" style={{ borderColor: '#D99A2B' }}
+                  onError={imgFallback(card?.name || '')} />
               : <div className="w-36 h-36 rounded-full flex items-center justify-center text-5xl bg-[#F2E3BE]">⚽</div>}
             <h1 className="text-3xl font-black leading-tight">{card?.name || 'ننتظر اللاعب الجاي…'}</h1>
             <p className="font-black" style={{ color: '#065F46' }}>
