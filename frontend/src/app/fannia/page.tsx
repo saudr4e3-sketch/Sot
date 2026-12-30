@@ -6,6 +6,7 @@ import Link from 'next/link'
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
+const MEM_WORDS = ['بيت','قطة','سيارة','شمس','جمل','مدرسة','قهوة','سمكة','نخلة','طائرة','كتاب','مفتاح','وردة','حصان','مسجد','دراجة']
 const COLORS = ['#111827', '#EF4444', '#2563EB', '#22C55E', '#FFC800', '#FF4D8D', '#7C3AED', '#92400E']
 
 export default function HessaFannia() {
@@ -20,6 +21,9 @@ export default function HessaFannia() {
   const [width, setWidth] = useState(4)
   const [erase, setErase] = useState(false)
   const [inviteMsg, setInviteMsg] = useState('')
+  const [mem, setMem] = useState<any>(null)
+  const memCanvasRef = useRef<HTMLCanvasElement>(null)
+  const memDrawing = useRef(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawingRef = useRef(false)
   const pointsRef = useRef<{ x: number; y: number }[]>([])
@@ -167,6 +171,39 @@ export default function HessaFannia() {
     if (pts.length && code) await call(`/fannia/${code}/stroke`, { name: me, points: pts, color, width, erase })
   }
 
+  const startMem = () => {
+    const words = [...MEM_WORDS].sort(() => Math.random() - 0.5).slice(0, 8)
+    setMem({ words, idx: 0, shots: [] as string[], phase: 'draw', secs: 12, answers: {} as Record<number, string>, score: null as number | null })
+  }
+  useEffect(() => {
+    if (!mem || mem.phase !== 'draw') return
+    const cv = memCanvasRef.current, ctx = cv?.getContext('2d')
+    if (cv && ctx) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cv.width, cv.height) }
+    setMem((m: any) => m ? { ...m, secs: 12 } : m)
+    const t = setInterval(() => setMem((m: any) => {
+      if (!m || m.phase !== 'draw') return m
+      if (m.secs <= 1) {
+        const shot = memCanvasRef.current?.toDataURL() || ''
+        const shots = [...m.shots, shot]
+        return m.idx >= 7 ? { ...m, shots, phase: 'guess', order: [...Array(8).keys()].sort(() => Math.random() - 0.5) }
+          : { ...m, shots, idx: m.idx + 1, secs: 12 }
+      }
+      return { ...m, secs: m.secs - 1 }
+    }), 1000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mem?.idx, mem?.phase])
+  const memDraw = (e: any) => {
+    const cv = memCanvasRef.current, ctx = cv?.getContext('2d')
+    if (!cv || !ctx) return
+    const rect = cv.getBoundingClientRect(); const t = e.touches?.[0] || e
+    const x = ((t.clientX - rect.left) / rect.width) * cv.width, y = ((t.clientY - rect.top) / rect.height) * cv.height
+    if (e.type.includes('down') || e.type === 'touchstart') { memDrawing.current = true; ctx.beginPath(); ctx.moveTo(x, y) }
+    else if (memDrawing.current) { ctx.strokeStyle = '#111827'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineTo(x, y); ctx.stroke() }
+    if (e.type.includes('up') || e.type === 'touchend') memDrawing.current = false
+  }
+  const normMem = (x: string) => x.trim().replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+
   return (
     <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
       <div className="max-w-3xl mx-auto space-y-4">
@@ -185,11 +222,40 @@ export default function HessaFannia() {
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => create(true)} className={`${btn} bg-[#22C55E] text-white`}>🤖 العب ضد البوت</button>
               <button type="button" onClick={() => create(false)} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>👥 غرفة مع خويي</button>
+              <button type="button" onClick={startMem} className={`${btn} bg-[#7C3AED] text-white`}>🧠 ارسم وتذكّر (فردي)</button>
             </div>
             <div className="flex gap-2">
               <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="كود الغرفة" maxLength={8} className="flex-1 min-w-0" />
               <button type="button" onClick={join} className={`${btn} bg-[#FF4D8D] text-white`}>ادخل</button>
             </div>
+          </div>
+        )}
+
+        {mem && !state && (
+          <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
+            {mem.phase === 'draw' ? (<>
+              <p className="font-black text-lg">🧠 ارسم: {mem.words[mem.idx]} · {mem.idx + 1}/8 · ⏱️ {mem.secs}</p>
+              <canvas ref={memCanvasRef} width={800} height={500} className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
+                onMouseDown={memDraw} onMouseMove={memDraw} onMouseUp={memDraw} onTouchStart={memDraw} onTouchMove={memDraw} onTouchEnd={memDraw} />
+              <p className="font-bold text-sm">١٢ ثانية لكل كلمة، وبعدها تنخلط رسومك وتسميها من ذاكرتك.</p>
+            </>) : (<>
+              <p className="font-black text-lg">🧠 وش رسمت؟ سمِّ كل رسمة</p>
+              <div className="grid grid-cols-2 gap-3">
+                {(mem.order || []).map((wi: number) => (
+                  <div key={wi} className="space-y-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={mem.shots[wi]} alt="رسمة" className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white" />
+                    <input value={mem.answers[wi] || ''} placeholder="وش هذي؟" maxLength={40}
+                      onChange={(e) => setMem({ ...mem, answers: { ...mem.answers, [wi]: e.target.value } })} className="w-full" />
+                    {mem.score != null && <p className="font-black text-sm">{normMem(mem.answers[wi] || '') === normMem(mem.words[wi]) ? '✅ صح' : `❌ كانت: ${mem.words[wi]}`}</p>}
+                  </div>
+                ))}
+              </div>
+              {mem.score == null
+                ? <button type="button" className={`${btn} bg-[#22C55E] text-white`} onClick={() => setMem({ ...mem, score: mem.words.filter((w: string, i: number) => normMem(mem.answers[i] || '') === normMem(w)).length })}>اكشف نتيجتي</button>
+                : <p className="font-black text-xl">نتيجتك: {mem.score}/8 🏆 <button type="button" className={`${btn} bg-[#7C3AED] text-white !py-2`} onClick={startMem}>العب من جديد</button></p>}
+            </>)}
+            <button type="button" onClick={() => setMem(null)} className={`${btn} bg-white text-[#0B1E4B] !py-2`}>رجوع</button>
           </div>
         )}
 
@@ -221,7 +287,7 @@ export default function HessaFannia() {
 
             {state.phase === 'choose' && isDrawer && (
               <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
-                <p className="font-black text-lg">اختر كلمة ترسمها 🎨</p>
+                <p className="font-black text-lg">اختر كلمة ترسمها 🎨{state.constraint ? ` · قيد الجولة: ${state.constraint}` : ''}</p>
                 <div className="grid grid-cols-2 gap-2">
                   {(state.options || []).map((o: any) => (
                     <button key={o.id} type="button" onClick={() => call(`/fannia/${code}/choose`, { name: me, word_id: o.id })}
@@ -241,7 +307,7 @@ export default function HessaFannia() {
             {state.phase === 'draw' && (
               <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
                 <p className="font-black">
-                  {isDrawer ? `ارسم: ${state.my_word} 🎨` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters} · ${state.hint?.revealed || ''}`}
+                  {isDrawer ? `ارسم: ${state.my_word} 🎨${state.constraint ? ` · القيد: ${state.constraint}` : ''}` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters} · ${state.hint?.revealed || ''}`}
                 </p>
                 {!isDrawer && state.hint && (
                   <p className="text-sm font-bold text-[#475569]">
