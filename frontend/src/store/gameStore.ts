@@ -226,7 +226,7 @@ const DEFAULT_MATCH_WEIGHTS = {
 
 // ==================== AUCTION SEQUENCE ====================
 
-const DEFAULT_AUCTION_SEQUENCE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'MGR']
+const DEFAULT_AUCTION_SEQUENCE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'ATT', 'ATT', 'MGR', 'MGR']
 
 // ==================== STORE INTERFACE ====================
 
