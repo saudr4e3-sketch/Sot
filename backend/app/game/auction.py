@@ -191,6 +191,15 @@ class OSMDualBattle:
         if player_id not in session["players"]:
             return {"success": False, "result": {"error": "اللاعب غير مسجل في هذه الغرفة"}}
 
+        if session.get("highest_bidder") == player_id:
+            return {"success": False, "result": {"error": "أنت صاحب أعلى مزايدة بالفعل"}}
+
+        # حجز حد أدنى لكل مركز متبقٍ بعد هذه الجولة حتى لا تُستنزف الميزانية
+        remaining_rounds = max(0, len(session["auction_pool"]) - session["current_round"])
+        min_reserve_per_round = 1
+        if session["players"][player_id]["budget"] - amount < remaining_rounds * min_reserve_per_round:
+            return {"success": False, "result": {"error": "يجب حجز ميزانية للمراكز المتبقية"}}
+
         if amount <= session["current_bid"]:
             return {"success": False, "result": {"error": "مبلغ العرض يجب أن يكون أكبر من السعر الحالي"}}
 
@@ -212,6 +221,12 @@ class OSMDualBattle:
         session = self.get_session(session_id)
         if not session:
             return {"success": False, "result": {"error": "الجلسة غير موجودة"}}
+
+        if player_id not in session["players"]:
+            return {"success": False, "result": {"error": "اللاعب غير مسجل في هذه الغرفة"}}
+
+        if session["status"] != "active" or not session.get("current_card"):
+            return {"success": False, "result": {"error": "لا توجد جولة مزاد فعالة"}}
 
         other_players = [p for p in session["players"].keys() if p != player_id]
         winner = other_players[0] if other_players else session["host"]
