@@ -91,7 +91,7 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
                 "rating": rating,
                 "club": item.get("club", ""),
                 "nationality": item.get("nationality", ""),
-                "base_price": max(5, round((rating - 70) * 2)),
+                "base_price": max(3, rating - 78),
                 "image": item.get("image") or _player_image(item["name"], pos),
             }
             if pos == "COACH":
@@ -230,7 +230,7 @@ class OSMDualBattle:
         if not card or winner not in session["players"]:
             return
         session["players"][winner]["squad"].append(card)
-        session["players"][winner]["budget"] -= price
+        session["players"][winner]["budget"] -= min(price, session["players"][winner]["budget"])
         session["players"][winner]["ovr"] = compute_squad_ovr(session["players"][winner]["squad"])
 
     def _bot_cap(self, session):
