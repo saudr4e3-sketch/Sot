@@ -81,9 +81,9 @@ const MAX_MISSED_HEARTBEATS = 3
 
 const DEFAULT_AUCTION_SEQUENCE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'ATT', 'ATT', 'MGR', 'MGR']
 const DEFAULT_MATCH_WEIGHTS = {
-  rating_weight: 0.40,
-  tactic_weight: 0.30,
-  momentum_weight: 0.30
+  rating_weight: 0.30, // قوة الفريق 30٪
+  tactic_weight: 0.30, // تكتيك المدرب 30٪
+  momentum_weight: 0.40 // الحظ 40٪
 }
 
 const normalizeWsBase = (base?: string): string => {

@@ -24,6 +24,21 @@ POSITION_DISPLAY = {
     "MGR": "مدرب / Shadow Coach"
 }
 
+# أوزان المباراة المعلنة: 40٪ حظ + 30٪ قوة الفريق + 30٪ تكتيك المدرب
+MATCH_WEIGHTS = {"luck": 0.40, "squad_strength": 0.30, "manager_tactic": 0.30}
+
+def compute_squad_ovr(squad):
+    """قوة الفريق من التشكيلة المشتراة: متوسط OVR اللاعبين + دفعة المدرب."""
+    ratings=[c.get("ovr") for c in squad if isinstance(c.get("ovr"),(int,float))]
+    boosts=[c.get("boost",0) for c in squad if c.get("position") in ("COACH","MGR")]
+    if not ratings:
+        return 0
+    return round(sum(ratings)/len(ratings) + sum(boosts), 1)
+
+def compute_tactic_score(squad):
+    boosts=[c.get("boost",0) for c in squad if c.get("position") in ("COACH","MGR")]
+    return min(100, 50 + sum(boosts)*5) if boosts else 50
+
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
 def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
     db = {"GK": [], "DEF": [], "MID": [], "ATT": [], "COACH": []}
@@ -114,10 +129,10 @@ class OSMDualBattle:
                 auction_pool.append(card)
 
         players = {
-            player_id: {"budget": 150, "squad": [], "ovr": 85}
+            player_id: {"budget": 150, "squad": [], "ovr": 0}
         }
         if vs_bot:
-            players["Bot_AI"] = {"budget": 150, "squad": [], "ovr": 85}
+            players["Bot_AI"] = {"budget": 150, "squad": [], "ovr": 0}
 
         self.sessions[session_id] = {
             "session_id": session_id,
@@ -162,7 +177,7 @@ class OSMDualBattle:
         if "Bot_AI" in session["players"]:
             del session["players"]["Bot_AI"]
 
-        session["players"][player_id] = {"budget": 150, "squad": [], "ovr": 85}
+        session["players"][player_id] = {"budget": 150, "squad": [], "ovr": 0}
         session["guest"] = player_id
         session["vs_bot"] = False
 
@@ -232,6 +247,7 @@ class OSMDualBattle:
             winning_price = session["current_bid"]
             session["players"][winner]["squad"].append(card)
             session["players"][winner]["budget"] -= winning_price
+            session["players"][winner]["ovr"] = compute_squad_ovr(session["players"][winner]["squad"])
 
         next_result = self.load_next_card(session["session_id"])
         return {
@@ -261,11 +277,20 @@ class OSMDualBattle:
         p1 = player_ids[0]
         p2 = player_ids[1] if len(player_ids) > 1 else "Bot_AI"
 
+        for pid in (p1, p2):
+            if pid in session["players"]:
+                session["players"][pid]["ovr"] = compute_squad_ovr(session["players"][pid]["squad"])
         p1_ovr = session["players"][p1]["ovr"]
-        p2_ovr = session["players"].get(p2, {"ovr": 85})["ovr"]
-
-        p1_goals = random.randint(0, 4) if p1_ovr >= p2_ovr else random.randint(0, 2)
-        p2_goals = random.randint(0, 3)
+        p2_ovr = session["players"].get(p2, {"ovr": 0})["ovr"]
+        p1_tactic = compute_tactic_score(session["players"][p1]["squad"])
+        p2_tactic = compute_tactic_score(session["players"].get(p2, {"squad": []})["squad"])
+        def _score(ovr, tactic):
+            return (MATCH_WEIGHTS["luck"] * random.uniform(0, 100)
+                    + MATCH_WEIGHTS["squad_strength"] * ovr
+                    + MATCH_WEIGHTS["manager_tactic"] * tactic)
+        p1_score, p2_score = _score(p1_ovr, p1_tactic), _score(p2_ovr, p2_tactic)
+        p1_goals = max(0, round(p1_score / 25) + random.randint(-1, 1))
+        p2_goals = max(0, round(p2_score / 25) + random.randint(-1, 1))
 
         winner = p1 if p1_goals > p2_goals else (p2 if p2_goals > p1_goals else "تعادل")
 
@@ -273,6 +298,8 @@ class OSMDualBattle:
             "match_result": {
                 p1: p1_goals,
                 p2: p2_goals,
-                "winner": winner
+                "winner": winner,
+                "weights": MATCH_WEIGHTS,
+                "ovr": {p1: p1_ovr, p2: p2_ovr},
             }
         }
