@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '');
 const WS_BASE = (process.env.NEXT_PUBLIC_WS_URL || 'https://osm-fut-backend.onrender.com')
@@ -15,11 +15,13 @@ const POS_AR: Record<string, string> = {
 const money = (v: any) => `${Math.round(Number(v) || 0)}M`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function GamePage() {
+function GamePageInner() {
   const params = useParams();
   const player1 = decodeURIComponent((params?.player1 as string) || 'لاعب1');
   const player2 = decodeURIComponent((params?.player2 as string) || 'Goat_Bot');
   const vsBot = ['Goat_Bot', 'Bot_AI'].includes(player2);
+  const searchParams = useSearchParams();
+  const botDifficulty = searchParams?.get('difficulty') || 'normal';
   const opponentLabel = vsBot ? 'البوت 🤖' : player2;
 
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export default function GamePage() {
       const r = await fetch(`${API_BASE}/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, vs_bot: vsBot, session_id: sid }),
+        body: JSON.stringify({ player_id: player1, vs_bot: vsBot, session_id: sid, bot_difficulty: botDifficulty }),
       });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.detail || 'فشل إنشاء الجلسة');
@@ -88,7 +90,7 @@ export default function GamePage() {
     await fetchState(sid);
     setPhase('playing');
     setSeconds(30);
-  }, [player1, player2, vsBot, fetchState]);
+  }, [player1, player2, vsBot, botDifficulty, fetchState]);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -124,7 +126,13 @@ export default function GamePage() {
   const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && !busy;
 
   // مؤقّت الجولة: عند الانتهاء يُحسم لصاحب أعلى عرض بالانسحاب من الخاسر
-  useEffect(() => { setSeconds(30); }, [card?.id, card?.name, price, highestBidder]);
+  const cardKeyRef = useRef<string>('');
+  useEffect(() => {
+    const k = `${card?.id || ''}-${card?.name || ''}-${round}`;
+    if (k !== cardKeyRef.current) { cardKeyRef.current = k; setSeconds(30); }
+    else setSeconds((sec) => Math.min(30, Math.max(sec, 10)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.id, card?.name, price, highestBidder]);
   useEffect(() => {
     if (phase !== 'playing' || finished) return;
     const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
@@ -147,7 +155,6 @@ export default function GamePage() {
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.detail || 'فشلت العملية');
       await fetchState(sessionId);
-      setSeconds(30);
     } catch (e: any) { setError(e?.message || 'فشلت العملية'); }
     finally { setBusy(false); }
   };
@@ -167,7 +174,8 @@ export default function GamePage() {
     })();
   }, [finished, sessionId]);
 
-  const commentary: string[] = match ? buildCommentary(match, player1, vsBot ? 'Bot_AI' : player2, opponentLabel) : [];
+  const commentary: string[] = match ? (Array.isArray(match.commentary) && match.commentary.length ? match.commentary : buildCommentary(match, player1, vsBot ? 'Bot_AI' : player2, opponentLabel)) : [];
+  const commentaryDone = !!match && commentaryShown >= commentary.length;
   useEffect(() => {
     if (!match) return;
     setCommentaryShown(0);
@@ -201,8 +209,8 @@ export default function GamePage() {
 
   if (finished) {
     const oppId = vsBot ? 'Bot_AI' : player2;
-    const myGoals = match?.[player1] ?? '–';
-    const oppGoals = match?.[oppId] ?? '–';
+    const myGoals = commentaryDone ? (match?.[player1] ?? '–') : '?';
+    const oppGoals = commentaryDone ? (match?.[oppId] ?? '–') : '?';
     const winner = match?.winner;
     return (
       <main dir="rtl" className="min-h-screen p-4 pb-10" style={{ background: '#F2E3BE', color: '#2B1A0E' }}>
@@ -216,12 +224,13 @@ export default function GamePage() {
               <span className="text-5xl bg-white/20 rounded-2xl px-5 py-2">{myGoals} - {oppGoals}</span>
               <span>{opponentLabel}</span>
             </div>
-            {match && commentaryShown >= commentary.length && (
+            {match && !commentaryDone && <p className="mt-3 text-xl font-black">⏳ المباراة جارية… النتيجة تظهر بعد صافرة النهاية</p>}
+            {match && commentaryDone && (
               <p className="mt-3 text-xl font-black">
                 {winner === player1 ? '🏆 فزت! مبروك يا بطل' : winner === 'تعادل' ? '🤝 تعادل' : 'خسرت هذه المرة، العب من جديد'}
               </p>
             )}
-            {match?.ovr && (
+            {commentaryDone && match?.ovr && (
               <p className="mt-2 font-bold">قوة فريقك: {match.ovr[player1] ?? '–'} · قوة الخصم: {match.ovr[oppId] ?? '–'}</p>
             )}
           </div>
@@ -234,13 +243,13 @@ export default function GamePage() {
                   <p className="text-center text-white font-black">{pid === player1 ? player1 : opponentLabel}</p>
                   {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
                     <div key={i} className="flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 shadow">
-                      {c.image ? <img src={c.image} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
+                      {c.image ? <img key={`${c.id || ''}-${c.name}`} src={c.image} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
                       <div className="flex-1 min-w-0">
                         <p className="font-black text-sm truncate">{c.name}</p>
                         <p className="text-[11px] opacity-60">{POS_AR[c.position] || c.position}</p>
                       </div>
                       <span className="font-black rounded-full px-2 py-1 text-sm text-white" style={{ background: '#D99A2B' }}>
-                        {c.ovr ?? c.rating ?? '–'}
+                        {commentaryDone ? (c.ovr ?? c.rating ?? '–') : '؟'}
                       </span>
                     </div>
                   ))}
@@ -248,6 +257,26 @@ export default function GamePage() {
               ))}
             </div>
           </div>
+
+          {commentaryDone && match?.breakdown && (
+            <div className="rounded-3xl bg-white/85 p-5 shadow space-y-2 text-sm font-bold">
+              <h2 className="font-black text-lg">🧮 كيف حُسبت قوة الفريق؟</h2>
+              {[player1, oppId].map((pid) => {
+                const b = match.breakdown[pid] || {};
+                return (
+                  <p key={pid}>
+                    {pid === player1 ? player1 : opponentLabel}: متوسط البطاقات {b.base_average ?? '–'}
+                    {' '}+ دفعة المدرب {b.coach_boost ?? 0}
+                    {' '}− عقوبة اختلال المراكز {b.balance_penalty ?? 0}
+                    {b.missing_positions?.length ? ` (ناقص: ${b.missing_positions.map((x: string) => POS_AR[x] || x).join('، ')})` : ''}
+                    {' '}= <span className="font-black">{b.effective_ovr ?? '–'}</span>
+                    {' '}· التكتيك {match.tactic?.[pid] ?? '–'} · الحظ {match.luck?.[pid] ?? '–'}
+                  </p>
+                );
+              })}
+              <p className="opacity-70">النتيجة بالأوزان: 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب، وتوزيع الأهداف حسب الهجوم والدفاع والمراكز.</p>
+            </div>
+          )}
 
           <div className="rounded-3xl bg-white/80 p-5 shadow space-y-2">
             <h2 className="font-black text-lg">🎙️ التعليق المباشر</h2>
@@ -298,7 +327,7 @@ export default function GamePage() {
         <div className="relative rounded-[28px] p-1.5 shadow-2xl" style={{ background: 'linear-gradient(160deg,#F7C65C,#D99A2B)' }}>
           <div className="rounded-[24px] bg-[#FFF8E8] p-6 flex flex-col items-center gap-3 text-center">
             {card?.image
-              ? <img src={card.image} alt={card?.name || ''} className="w-36 h-36 rounded-full object-cover border-4 shadow" style={{ borderColor: '#D99A2B' }}
+              ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} className="w-36 h-36 rounded-full object-cover border-4 shadow" style={{ borderColor: '#D99A2B' }}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
               : <div className="w-36 h-36 rounded-full flex items-center justify-center text-5xl bg-[#F2E3BE]">⚽</div>}
             <h1 className="text-3xl font-black leading-tight">{card?.name || 'بانتظار اللاعب…'}</h1>
@@ -328,6 +357,25 @@ export default function GamePage() {
           انسحاب من هذا اللاعب
         </button>
         {error && <p className="text-center font-bold rounded-2xl bg-red-100 text-red-700 py-2.5 px-3">{error}</p>}
+
+        {state?.last_result && (
+          <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
+            🏆 الجولة {state.last_result.round}: فاز {state.last_result.winner === player1 ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
+          </div>
+        )}
+        {Array.isArray(state?.bid_log) && state.bid_log.length > 0 && (
+          <div className="rounded-2xl bg-white/70 p-3 shadow text-sm">
+            <p className="font-black mb-1.5">📜 سجل المزايدات</p>
+            {state.bid_log.slice(-6).reverse().map((e: any, i: number) => (
+              <p key={i} className="font-bold">
+                جولة {e.round}: {e.player === player1 ? 'أنت' : opponentLabel}
+                {e.action === 'bid' ? ` زايد ${money(e.amount)} على ${e.card_name || ''}`
+                  : e.action === 'won' ? ` فاز بـ${e.card_name || ''} مقابل ${money(e.amount)}`
+                  : ` انسحب من ${e.card_name || ''}`}
+              </p>
+            ))}
+          </div>
+        )}
 
         {/* تشكيلتك حتى الآن */}
         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -360,4 +408,9 @@ function buildCommentary(match: any, p1: string, p2: string, oppLabel: string): 
   scorers(p2, Number(match?.[p2]) || 0).forEach((n) => lines.push(`⚽ هدف للخصم، سجّله ${n}`));
   lines.push(`انتهت المباراة: ${p1} ${match?.[p1] ?? 0} - ${match?.[p2] ?? 0} ${oppLabel}`);
   return lines;
+}
+
+
+export default function GamePage() {
+  return (<Suspense fallback={null}><GamePageInner /></Suspense>);
 }

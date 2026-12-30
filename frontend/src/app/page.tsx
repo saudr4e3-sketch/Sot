@@ -111,6 +111,7 @@ export default function Home() {
   const [player2Id, setPlayer2Id] = useState('')
   const [error, setError] = useState('')
   const [showProfile, setShowProfile] = useState(false)
+  const [botDifficulty, setBotDifficulty] = useState('normal')
 
   const profileRef = useRef<HTMLDivElement>(null)
 
@@ -150,7 +151,7 @@ export default function Home() {
       return
     }
     setError('')
-    router.push(`/game/${encodeURIComponent(player1Id.trim())}/Goat_Bot`)
+    router.push(`/game/${encodeURIComponent(player1Id.trim())}/Goat_Bot?difficulty=${botDifficulty}`)
   }
 
   const handleResetProfile = () => {
@@ -379,6 +380,20 @@ export default function Home() {
               <Button onClick={handleStartGame} className="w-full mt-2" size="lg">
                 ابدأ المزاد
               </Button>
+
+              <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 text-sm leading-relaxed">
+                <p className="font-black mb-1">📋 القواعد باختصار</p>
+                <p>٩ جولات مزاد بترتيب المراكز، ميزانيتك 150M. الاسم والصورة يظهران، والقوة مخفية حتى مباراة المحاكاة النهائية. بعد المزاد: محاكاة بأوزان 40٪ حظ + 30٪ قوة فريق + 30٪ تكتيك مدرب.</p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-text-primary mb-2">مستوى صعوبة البوت</label>
+                <select value={botDifficulty} onChange={(e) => setBotDifficulty(e.target.value)} className="w-full">
+                  <option value="easy">سهل</option>
+                  <option value="normal">متوسط</option>
+                  <option value="hard">صعب</option>
+                </select>
+              </div>
 
               <div className="relative flex py-2 items-center">
                 <div className="flex-grow border-t border-dark-card"></div>
