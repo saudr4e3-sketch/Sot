@@ -127,6 +127,28 @@ try:
 except Exception as _patch_error:
     logging.getLogger("main").warning("auction monkeypatch not applied: %s", _patch_error)
 
+
+def public_state(state):
+    """نسخة آمنة للواجهة: الاسم والصورة والمركز يظهرون، والقوة مخفية حتى المحاكاة."""
+    import copy as _copy
+    if not isinstance(state, dict):
+        return state
+    s = _copy.deepcopy(state)
+    def _strip(card):
+        if isinstance(card, dict):
+            for k in ("ovr", "rating", "boost", "tier"):
+                card.pop(k, None)
+        return card
+    _strip(s.get("current_card"))
+    for c in s.get("auction_pool", []) or []:
+        _strip(c)
+    for pl in (s.get("players") or {}).values():
+        if isinstance(pl, dict):
+            pl.pop("ovr", None)
+            for c in pl.get("squad", []) or []:
+                _strip(c)
+    return s
+
 # ==================== إعداد التسجيل المتقدم ====================
 LOG_FORMAT = (
     "%(asctime)s | %(levelname)-8s | %(name)-30s | "
@@ -645,6 +667,7 @@ class SkipRequest(BaseModel):
 
 class CreateSessionRequest(BaseModel):
     player_id: str = Field(..., description="معرف اللاعب المضيف")
+    session_id: Optional[str] = Field(None, description="كود غرفة اختياري ثابت للاعبين")
     vs_bot: Optional[bool] = Field(False, description="اللعب ضد البوت أم انتظار لاعب حقيقي")
     bot_name: Optional[str] = Field("Goat_Bot", description="اسم البوت")
 
@@ -943,7 +966,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
             "type": "state_update",
             "session_id": clean_id,
             "room_code": clean_id,
-            "data": session,
+            "data": public_state(session),
         })
 
     try:
@@ -968,6 +991,9 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                 continue
 
             action = raw_data.get("action") or raw_data.get("type")
+            action = {"place_bid": "bid", "start_auction": "start", "skip_bid": "skip",
+                      "join_room": "join", "init_bot_match": "start",
+                      "create_room": "join", "start_match": "match"}.get(action, action)
             msg_player_id = raw_data.get("player_id") or player_id
 
             if msg_player_id:
@@ -1000,7 +1026,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                             "player_id": msg_player_id,
                             "session_id": clean_id,
                             "room_code": clean_id,
-                            "data": updated,
+                            "data": public_state(updated),
                         },
                     )
                 else:
@@ -1016,7 +1042,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                         "type": "state_update",
                         "session_id": clean_id,
                         "room_code": clean_id,
-                        "data": state,
+                        "data": public_state(state),
                     })
                 else:
                     await websocket_conn.send_json({
@@ -1032,7 +1058,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                 else:
                     state = game.get_auction_state(clean_id)
                     await storage.save(clean_id, state)
-                    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": state})
+                    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": public_state(state)})
 
             elif action == "bid":
                 if not msg_player_id:
@@ -1049,7 +1075,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                 if result.get("success"):
                     state = game.get_auction_state(clean_id)
                     await storage.save(clean_id, state)
-                    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": state})
+                    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": public_state(state)})
                 else:
                     await websocket_conn.send_json({
                         "type": "error",
@@ -1065,12 +1091,17 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                 if result.get("success"):
                     state = game.get_auction_state(clean_id)
                     await storage.save(clean_id, state)
-                    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": state})
+                    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
                 else:
                     await websocket_conn.send_json({
                         "type": "error",
                         "message": result.get("result", {}).get("error", "فشل تخطي الدور"),
                     })
+
+            elif action == "match":
+                await ensure_session_loaded(clean_id)
+                result = game.play_match(clean_id)
+                await ws_manager.broadcast(clean_id, {"type": "match_result", "data": result})
 
             elif action == "ping":
                 await websocket_conn.send_json({"type": "pong", "timestamp": time.time()})
@@ -1096,12 +1127,24 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
 @app.post("/api/session", tags=["Sessions"])
 async def create_session(request: CreateSessionRequest):
     try:
+        requested = normalize_room_code(request.session_id) if request.session_id else ""
+        if requested:
+            existing = await ensure_session_loaded(requested)
+            if existing:
+                if request.player_id not in existing.get("players", {}):
+                    join_res = game.join_session(requested, request.player_id)
+                    if not join_res.get("success"):
+                        raise HTTPException(status_code=400, detail=join_res.get("error", "تعذر الانضمام"))
+                    existing = join_res["session"]
+                await storage.save(requested, existing)
+                return {"success": True, "session_id": requested, "room_code": requested,
+                        "data": public_state(existing)}
         try:
             data = game.create_session(request.player_id, vs_bot=bool(request.vs_bot))
         except TypeError:
             data = game.create_session(request.player_id)
 
-        sid = normalize_room_code(data.get("session_id"))
+        sid = requested or normalize_room_code(data.get("session_id"))
         data["session_id"] = sid
         data["room_code"] = sid
         data["created_at"] = time.time()
@@ -1114,7 +1157,7 @@ async def create_session(request: CreateSessionRequest):
             "success": True,
             "session_id": sid,
             "room_code": sid,
-            "data": data,
+            "data": public_state(data),
         }
     except Exception as e:
         error_logger.error(f"Create session error: {e}")
@@ -1155,7 +1198,7 @@ async def join_session(request: JoinSessionRequest):
             "player_id": request.player_id,
             "session_id": clean_code,
             "room_code": clean_code,
-            "data": session_data,
+            "data": public_state(session_data),
         },
     )
 
@@ -1163,7 +1206,7 @@ async def join_session(request: JoinSessionRequest):
         "success": True,
         "session_id": clean_code,
         "room_code": clean_code,
-        "data": session_data,
+        "data": public_state(session_data),
     }
 
 
@@ -1230,8 +1273,8 @@ async def start_auction(session_id: str):
         raise HTTPException(status_code=404, detail=result["error"])
     state = game.get_auction_state(clean_id)
     await storage.save(clean_id, state)
-    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": state})
-    return {"success": True, "data": state}
+    await ws_manager.broadcast(clean_id, {"type": "auction_started", "data": public_state(state)})
+    return {"success": True, "data": public_state(state)}
 
 
 @app.post("/session/{session_id}/bid", tags=["Auction"])
@@ -1243,7 +1286,7 @@ async def place_bid(session_id: str, bid: BidRequest):
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("result", {}).get("error", "فشل العرض"))
     state = game.get_auction_state(clean_id)
-    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": state})
+    await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": public_state(state)})
     await storage.save(clean_id, state)
     return result
 
@@ -1257,7 +1300,7 @@ async def skip_turn(session_id: str, skip: SkipRequest):
     if not result.get("success"):
         raise HTTPException(status_code=400, detail="فشل التخطي")
     state = game.get_auction_state(clean_id)
-    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": state})
+    await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
     await storage.save(clean_id, state)
     return result
 
@@ -1269,7 +1312,7 @@ async def get_state(session_id: str):
     state = await ensure_session_loaded(clean_id)
     if not state:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
-    return {"success": True, "data": state}
+    return {"success": True, "data": public_state(state)}
 
 
 @app.get("/session/{session_id}/team/{player_id}", tags=["Teams"])

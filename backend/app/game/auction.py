@@ -4,8 +4,11 @@ OSM FUT Dual Battle - Advanced Auction & Game Logic Engine
 نظام إدارة المزادات، الجلسات، قاعدة البيانات الضخمة (لاعبين ومدربين)، والذكاء الاصطناعي للبوت.
 """
 
+import json
+import os
 import random
 import string
+import urllib.parse
 import uuid
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
@@ -40,57 +43,67 @@ def compute_tactic_score(squad):
     return min(100, 50 + sum(boosts)*5) if boosts else 50
 
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
-def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
+def _player_image(name: str, position: str) -> str:
+    """صورة بطاقة مولّدة بالاسم (أفاتار أحرف) تعمل دائمًا ولا تنكسر."""
+    colors = {"GK": "0E6B57", "DEF": "2B1A0E", "MID": "B9822E", "ATT": "C63B2A", "COACH": "3B2413", "MGR": "3B2413"}
+    q = urllib.parse.urlencode({"name": name, "background": colors.get(position, "2B1A0E"),
+                                "color": "FFF8E8", "size": 512, "bold": "true", "format": "png"})
+    return f"https://ui-avatars.com/api/?{q}"
+
+
+def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
+    """يقرأ بيانات سعود الأصلية players.json (120 لاعبًا ومدربًا بقوى واقعية).
+
+    القوة (rating/ovr) داخلية: تُستخدم في قوة الفريق والمحاكاة،
+    ولا تُرسل للواجهة أثناء المزاد (مزاد أعمى: الاسم والصورة فقط).
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(here, "..", "data", "players.json"),          # backend/app/data/
+        os.path.join(here, "..", "..", "..", "app", "data", "players.json"),  # repo root app/data/
+        os.path.join(os.getcwd(), "app", "data", "players.json"),
+        os.path.join(os.getcwd(), "backend", "app", "data", "players.json"),
+    ]
+    raw = None
+    for path in candidates:
+        try:
+            with open(os.path.normpath(path), encoding="utf-8") as fh:
+                raw = json.load(fh)
+            break
+        except Exception:
+            continue
     db = {"GK": [], "DEF": [], "MID": [], "ATT": [], "COACH": []}
-    
-    first_names = [
-        "محمد", "أحمد", "عمر", "خالد", "يوسف", "إبراهيم", "كريستيانو",
-        "ليونيل", "كيفين", "كيليان", "جود", "فينيسيوس", "رودري", "إيرلينغ", "لامين"
-    ]
-    last_names = [
-        "الدوسري", "العمري", "البلوي", "المالكي", "الشهري", "سيلفا",
-        "موسيالا", "رودريغو", "بيلينغهام", "مبابي", "هالاند", "يامال", "ميسي", "رونالدو"
-    ]
-
-    for pos in ["GK", "DEF", "MID", "ATT"]:
-        for i in range(1, 51):
-            name = f"{random.choice(first_names)} {random.choice(last_names)} {i}"
-            if i <= 15:
-                tier = "weak"
-                ovr = random.randint(70, 76)
-                base_price = random.randint(5, 15)
-            elif i <= 35:
-                tier = "mid"
-                ovr = random.randint(77, 85)
-                base_price = random.randint(16, 35)
-            else:
-                tier = "strong"
-                ovr = random.randint(86, 95)
-                base_price = random.randint(36, 75)
-
-            db[pos].append({
+    if not isinstance(raw, dict):
+        return db
+    for key, items in raw.items():
+        pos = "COACH" if key in ("MGR", "COACH") else key
+        if pos not in db or not isinstance(items, list):
+            continue
+        for i, item in enumerate(items, 1):
+            if not isinstance(item, dict) or not item.get("name"):
+                continue
+            rating = item.get("rating", item.get("ovr", 80))
+            card = {
                 "id": f"{pos.lower()}_{i}",
-                "name": name,
+                "name": item["name"],
                 "position": pos,
-                "ovr": ovr,
-                "tier": tier,
-                "base_price": base_price,
-                "image": f"https://cdn.sofifa.net/players/0{random.randint(100,999)}/24_120.png"
-            })
-
-    coach_styles = ["هجومي شامل", "دفاع حديدي", "استحواذ وسط", "مرتدات سريعة"]
-    for i in range(1, 51):
-        db["COACH"].append({
-            "id": f"coach_{i}",
-            "name": f"المدرب {random.choice(first_names)} {i}",
-            "position": "COACH",
-            "tactics": random.choice(coach_styles),
-            "boost": random.randint(2, 6),
-            "base_price": random.randint(10, 30),
-            "image": f"https://cdn.sofifa.net/teams/0{random.randint(10,99)}/60.png"
-        })
-
+                "ovr": rating,
+                "rating": rating,
+                "club": item.get("club", ""),
+                "nationality": item.get("nationality", ""),
+                "base_price": max(5, round((rating - 70) * 2)),
+                "image": item.get("image") or _player_image(item["name"], pos),
+            }
+            if pos == "COACH":
+                card["boost"] = max(1, round((rating - 84) / 2))
+                card["tactics"] = item.get("tactics", "")
+            db[pos].append(card)
     return db
+
+
+def generate_massive_database() -> Dict[str, List[Dict[str, Any]]]:
+    return load_players_database()
+
 
 GLOBAL_PLAYERS_DB = generate_massive_database()
 
@@ -188,8 +201,12 @@ class OSMDualBattle:
         if not session:
             return {"error": "الجلسة غير موجودة"}
         
+        if session["status"] == "active" and session.get("current_card"):
+            return {"success": True, "card": session["current_card"], "status": "bidding"}
         session["status"] = "active"
-        return self.load_next_card(session["session_id"])
+        result = self.load_next_card(session["session_id"])
+        self._bot_opening_bid(session)
+        return result
 
     def load_next_card(self, session_id: str) -> Dict[str, Any]:
         session = self.get_session(session_id)
@@ -207,6 +224,47 @@ class OSMDualBattle:
         else:
             session["status"] = "finished"
             return {"success": True, "status": "auction_ended"}
+
+    def _award_current_card(self, session, winner, price):
+        card = session.get("current_card")
+        if not card or winner not in session["players"]:
+            return
+        session["players"][winner]["squad"].append(card)
+        session["players"][winner]["budget"] -= price
+        session["players"][winner]["ovr"] = compute_squad_ovr(session["players"][winner]["squad"])
+
+    def _bot_cap(self, session):
+        card = session.get("current_card") or {}
+        ovr = card.get("ovr", 80)
+        remaining = max(0, len(session["auction_pool"]) - session["current_round"])
+        budget = session["players"].get("Bot_AI", {}).get("budget", 0)
+        return min(budget - remaining, card.get("base_price", 10) + max(0, (ovr - 78)) * 3)
+
+    def _bot_opening_bid(self, session):
+        if not session.get("vs_bot") or session["status"] != "active":
+            return
+        if session.get("highest_bidder") is None and session.get("current_card"):
+            opening = session["current_card"].get("base_price", 5)
+            if opening <= self._bot_cap(session) and random.random() < 0.7:
+                session["current_bid"] = opening
+                session["highest_bidder"] = "Bot_AI"
+
+    def _bot_respond(self, session):
+        """البوت يزايد أو ينسحب فورًا بعد مزايدة اللاعب حتى تستمر اللعبة."""
+        if not session.get("vs_bot") or session["status"] != "active":
+            return
+        if session.get("highest_bidder") in (None, "Bot_AI"):
+            return
+        human = session["highest_bidder"]
+        nxt = session["current_bid"] + 5
+        if nxt <= self._bot_cap(session) and random.random() < 0.85:
+            session["current_bid"] = nxt
+            session["highest_bidder"] = "Bot_AI"
+            session["timer"] = 30
+        else:
+            self._award_current_card(session, human, session["current_bid"])
+            self.load_next_card(session["session_id"])
+            self._bot_opening_bid(session)
 
     def place_bid(self, session_id: str, player_id: str, amount: float) -> Dict[str, Any]:
         session = self.get_session(session_id)
@@ -234,11 +292,12 @@ class OSMDualBattle:
         session["current_bid"] = amount
         session["highest_bidder"] = player_id
         session["timer"] = 30
+        self._bot_respond(session)
 
         return {
             "success": True,
-            "current_bid": amount,
-            "highest_bidder": player_id,
+            "current_bid": session["current_bid"],
+            "highest_bidder": session["highest_bidder"],
             "timer": 30
         }
 
@@ -254,17 +313,18 @@ class OSMDualBattle:
             return {"success": False, "result": {"error": "لا توجد جولة مزاد فعالة"}}
 
         other_players = [p for p in session["players"].keys() if p != player_id]
-        winner = other_players[0] if other_players else session["host"]
         card = session["current_card"]
-        
         if session["highest_bidder"] and card:
             winner = session["highest_bidder"]
-            winning_price = session["current_bid"]
-            session["players"][winner]["squad"].append(card)
-            session["players"][winner]["budget"] -= winning_price
-            session["players"][winner]["ovr"] = compute_squad_ovr(session["players"][winner]["squad"])
+            self._award_current_card(session, winner, session["current_bid"])
+        elif other_players and card:
+            winner = other_players[0]
+            self._award_current_card(session, winner, card.get("base_price", 5))
+        else:
+            winner = session["host"]
 
         next_result = self.load_next_card(session["session_id"])
+        self._bot_opening_bid(session)
         return {
             "success": True,
             "message": f"انتهت الجولة لصالح {winner}",
@@ -316,5 +376,10 @@ class OSMDualBattle:
                 "winner": winner,
                 "weights": MATCH_WEIGHTS,
                 "ovr": {p1: p1_ovr, p2: p2_ovr},
+                "tactic": {p1: p1_tactic, p2: p2_tactic},
+                "squads": {
+                    p1: session["players"][p1].get("squad", []),
+                    p2: session["players"].get(p2, {}).get("squad", []),
+                },
             }
         }
