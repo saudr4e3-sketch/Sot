@@ -781,5 +781,5 @@ export const GAME_CONSTANTS = {
     luck: 0.40,
   },
   POSITIONS: ['GK', 'DEF', 'MID', 'ATT', 'MGR'] as Position[],
-  AUCTION_SEQUENCE: ['GK', 'DEF', 'DEF', 'MID', 'MID', 'ATT', 'ATT', 'MGR', 'MGR'],
+  AUCTION_SEQUENCE: ['GK', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'MGR'],
 } as const
