@@ -57,6 +57,9 @@ interface AuctionTimerProps {
     image_url?: string
     rarity?: 'Legendary' | 'Medium' | 'Weak'
   }
+  highestBidder?: string | null
+  currentPlayerId?: string
+  isSold?: boolean
   onBid: (amount: number) => void
   onSkip: () => void
   disabled?: boolean
@@ -308,6 +311,9 @@ const AuctionTimer: React.FC<AuctionTimerProps> = ({
   isYourTurn,
   currentPosition,
   currentPlayer,
+  highestBidder,
+  currentPlayerId,
+  isSold,
   onBid,
   onSkip,
   disabled,
@@ -557,6 +563,8 @@ const AuctionTimer: React.FC<AuctionTimerProps> = ({
       {/* ===== Player Card Section ===== */}
       <div className="my-2 transform transition-all duration-300 hover:scale-[1.01]">
         <PlayerCard
+          auction_state={isSold ? 'sold' : highestBidder && currentPlayerId ? (highestBidder === currentPlayerId ? 'leading' : 'outbid') : null}
+          current_bid={currentBid}
           name={playerName}
           position={currentPosition}
           rating={playerRating}
