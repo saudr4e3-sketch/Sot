@@ -50,7 +50,7 @@ This guide covers deploying your game to **Vercel (Frontend)** and **Render (Bac
 | Variable Name | Value | Notes |
 |---------------|-------|-------|
 | `NEXT_PUBLIC_WS_URL` | `https://osm-fut-backend.onrender.com` | Backend WebSocket URL (you'll get this after deploying backend) |
-| `NEXT_PUBLIC_API_URL` | `https://osm-fut-backend.onrender.com/api` | Backend API URL |
+| `NEXT_PUBLIC_API_URL` | `https://osm-fut-backend.onrender.com` | Backend API URL |
 
 3. Click **"Add Environment Variable"** for each
 4. **Important**: These must be prefixed with `NEXT_PUBLIC_` to be accessible in browser
@@ -138,7 +138,7 @@ Now that you have your backend URL, update the frontend:
 2. Click **"Settings"** → **"Environment Variables"**
 3. Update the variable:
    - `NEXT_PUBLIC_WS_URL`: Set to `https://osm-fut-backend.onrender.com`
-   - `NEXT_PUBLIC_API_URL`: Set to `https://osm-fut-backend.onrender.com/api`
+   - `NEXT_PUBLIC_API_URL`: Set to `https://osm-fut-backend.onrender.com`
 
 ### Step 3.2: Redeploy Frontend
 
@@ -158,7 +158,7 @@ Now that you have your backend URL, update the frontend:
 ```env
 # WebSocket & API Connections
 NEXT_PUBLIC_WS_URL=https://osm-fut-backend.onrender.com
-NEXT_PUBLIC_API_URL=https://osm-fut-backend.onrender.com/api
+NEXT_PUBLIC_API_URL=https://osm-fut-backend.onrender.com
 
 # Other frontend configs
 NEXT_PUBLIC_APP_NAME=OSM FUT Dual Battle
