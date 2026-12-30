@@ -328,7 +328,7 @@ export default function Takhmeen() {
                       className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأزرق (بعد صواب)</button>
                   </div>
                 )}
-                {mode !== 'group' ? (
+                {mode !== 'group' && (
                   <button type="button" onClick={() => submit('solo')} className={`${btn} bg-[#22C55E] text-white text-lg w-full`}>✅ جاوب</button>
                 )}
                 <div className="flex flex-wrap gap-2 justify-center">
