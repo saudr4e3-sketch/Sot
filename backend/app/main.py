@@ -878,6 +878,11 @@ try:
     app.include_router(picture_router)
 except Exception as _pic_err:  # لا توقف المزاد لو تعطلت اللعبة الجديدة
     logging.getLogger("main").error("picture_game router failed: %s", _pic_err)
+try:
+    from app.drawing_game import router as fannia_router
+    app.include_router(fannia_router)
+except Exception as _fan_err:
+    logging.getLogger("main").error("drawing_game router failed: %s", _fan_err)
 
 
 # ==================== مسارات المراقبة والتشخيص ====================
@@ -1420,7 +1425,7 @@ class StatsRequest(BaseModel):
     won: bool = False
     points: int = 0
 
-GAMES = ("mazad", "picture", "takhmeen")
+GAMES = ("mazad", "picture", "takhmeen", "fannia")
 
 def _empty_stats():
     return {g: {"played": 0, "wins": 0, "points": 0} for g in GAMES}
@@ -1526,6 +1531,30 @@ async def auth_stats(req: StatsRequest):
     acct["stats"] = stats
     await storage.save(_acct_key(req.username), acct)
     return {"success": True, "data": _public_profile(acct)}
+
+
+@app.get("/leaderboard", tags=["Auth"])
+@app.get("/api/leaderboard", tags=["Auth"])
+async def leaderboard():
+    """صدارة خفيفة من إحصائيات الحسابات: مجموع النقاط والفوز، الاسم فقط."""
+    rows = []
+    try:
+        keys = await storage.list_keys("ACCT-*")
+    except Exception:
+        keys = []
+    for k in (keys or [])[:500]:
+        acct = await storage.load(k)
+        if not acct:
+            continue
+        stats = acct.get("stats") or {}
+        pts = sum(int((v or {}).get("points", 0)) for v in stats.values() if isinstance(v, dict))
+        wins = sum(int((v or {}).get("wins", 0)) for v in stats.values() if isinstance(v, dict))
+        played = sum(int((v or {}).get("played", 0)) for v in stats.values() if isinstance(v, dict))
+        if played:
+            rows.append({"name": acct.get("display_name") or acct.get("username"),
+                         "points": pts, "wins": wins, "played": played})
+    rows.sort(key=lambda r: (-r["points"], -r["wins"]))
+    return {"success": True, "data": rows[:20]}
 
 
 @app.get("/session/{session_id}/state", tags=["Auction"])
