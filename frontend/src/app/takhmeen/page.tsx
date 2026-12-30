@@ -116,6 +116,24 @@ const PUZZLES: Puzzle[] = [
   { parts: ['🚢', '⚓'], answer: 'سفينة الميناء', aliases: ['مرسى السفينة'], cat: 'نقل', hint2: 'ترسو عند الرصيف' },
   { parts: ['✈️', '☁️'], answer: 'طائرة السحاب', aliases: ['رحلة جوية'], cat: 'نقل', hint2: 'تطير فوق الغيوم' },
   { parts: ['🎨', '🖌️'], answer: 'حصة رسم', aliases: ['رسم وتلوين'], cat: 'فن', hint2: 'ألوان وفرشاة ولوحة' },
+  { parts: ['🌙', '🥁'], answer: 'مسحراتي رمضان', aliases: ['مسحراتي'], cat: 'رمضان', hint2: 'يصحيك للسحور قبل الفجر' },
+  { parts: ['🌅', '🍽️'], answer: 'مائدة الإفطار', aliases: ['سفرة إفطار', 'إفطار رمضان'], cat: 'رمضان', hint2: 'عند أذان المغرب تجتمع العائلة' },
+  { parts: ['💥', '🌙'], answer: 'مدفع الإفطار', aliases: ['مدفع رمضان'], cat: 'رمضان', hint2: 'صوته يعني افطروا' },
+  { parts: ['🥟', '🍯'], answer: 'قطايف بالعسل', aliases: ['قطايف'], cat: 'رمضان', hint2: 'حلا الشهر المحشي' },
+  { parts: ['🇸🇦', '🎆'], answer: 'احتفال اليوم الوطني', aliases: ['اليوم الوطني'], cat: 'يوم وطني', hint2: 'أخضر وألعاب نارية بالسماء' },
+  { parts: ['⚔️', '🥁'], answer: 'عرضة سعودية', aliases: ['العرضة'], cat: 'يوم وطني', hint2: 'سيوف وطبول وشعر' },
+  { parts: ['🌴', '⚔️'], answer: 'سيفان ونخلة', aliases: ['شعار السعودية'], cat: 'يوم وطني', hint2: 'شعار المملكة' },
+  { parts: ['✈️', '🇸🇦'], answer: 'استعراض جوي', aliases: ['طائرات استعراضية'], cat: 'يوم وطني', hint2: 'يرسم العلم بالسماء' },
+  { parts: ['🥅', '⚽'], answer: 'ركلات الترجيح', aliases: ['ضربات جزاء', 'ركلات جزاء'], cat: 'كأس عالم', hint2: 'تحسم التعادل بالأعصاب' },
+  { parts: ['🟥', '🟨'], answer: 'بطاقات الحكم', aliases: ['بطاقة حمراء وصفراء'], cat: 'كأس عالم', hint2: 'وحدة تحذير ووحدة طرد' },
+  { parts: ['📣', '🏟️'], answer: 'جمهور المنتخب', aliases: ['مشجعين المنتخب', 'مشجع منتخب'], cat: 'كأس عالم', hint2: 'هتاف يهز المدرجات' },
+  { parts: ['🏆', '🌍'], answer: 'بطل العالم', aliases: ['بطل كأس العالم'], cat: 'كأس عالم', hint2: 'يرفع الكأس آخر ليلة' },
+  { parts: ['⛺', '🔥'], answer: 'كشتة برية', aliases: ['كشتة'], cat: 'كشتة', hint2: 'خيمة وشبة نار وسوالف' },
+  { parts: ['☕', '🔥'], answer: 'قهوة على النار', aliases: ['دلة على النار'], cat: 'كشتة', hint2: 'أطيب قهوة بالبر' },
+  { parts: ['🧺', '🏺'], answer: 'سوق شعبي', aliases: ['سوق تراثي'], cat: 'مدينة', hint2: 'دكاكين وبضائع قديمة' },
+  { parts: ['🚉', '🧳'], answer: 'محطة قطار', aliases: ['محطة سفر'], cat: 'مدينة', hint2: 'حقائب وانتظار على الرصيف' },
+  { parts: ['🎈', '☁️'], answer: 'منطاد هوائي', aliases: ['منطاد'], cat: 'مغامرة', hint2: 'سلة تطير ببطء فوق السحاب' },
+  { parts: ['🤿', '🐠'], answer: 'غوص مع الأسماك', aliases: ['غوص'], cat: 'مغامرة', hint2: 'تحت البحر عالم ملون' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -267,11 +285,16 @@ export default function Takhmeen() {
       else if (who === 'blue') setBlue(blue - deducted)
       else setSolo(solo - deducted)
       setGuess('')
-      setMsg(deducted === 2
-        ? '❌ غلط! نقصت نقطتين، جرّب مرة ثانية'
+      const g = norm(guess); const t = norm(puzzle.answer)
+      const near = g.slice(0, 2) === t.slice(0, 2) || t.includes(g) || g.includes(t)
+        || (puzzle.aliases || []).some((a) => norm(a).slice(0, 2) === g.slice(0, 2))
+      const why = near ? '🔥 قرّبت! جوابك حول الكلمة، عدّل حرف أو جرّب مرادف. '
+        : `بعيد شوي، الجواب من فئة «${puzzle.cat}». `
+      setMsg(why + (deducted === 2
+        ? '❌ نقصت نقطتين، جرّب مرة ثانية'
         : deducted === 1
-          ? '❌ غلط! نقصت نقطة وحدة، جرّب مرة ثانية'
-          : '❌ غلط! ما نقص شي لأن نقاطك صفر، جرّب مرة ثانية')
+          ? '❌ نقصت نقطة وحدة، جرّب مرة ثانية'
+          : '❌ ما نقص شي لأن نقاطك صفر، جرّب مرة ثانية'))
     }
   }
   const awardReveal = (who: 'red' | 'blue' | 'none') => {

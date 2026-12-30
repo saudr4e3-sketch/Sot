@@ -36,7 +36,7 @@ export default function HessaFannia() {
   useEffect(() => {
     try {
       const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : '' // دخول موحد: اسم الحساب فقط، لا اسم تجريبي قديم
+      const saved = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '') // حساب أو ضيف مؤقت
       if (saved) setName(saved)
       const f = localStorage.getItem('mzad-friends')
       if (f) setFriends(JSON.parse(f))

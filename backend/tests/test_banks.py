@@ -117,3 +117,30 @@ class FanniaVisualFixes(unittest.TestCase):
         for word in ("مفتاح", "بيت", "مدرسة", "مسجد", "سيارة", "قطة", "جمل", "قهوة"):
             self.assertIn(word, BOT_DRAWINGS)
             self.assertGreaterEqual(len(BOT_DRAWINGS[word]), 3)
+
+
+class GuestAndSeasonal(unittest.TestCase):
+    def test_guest_first_screen_and_404(self):
+        home = (FRONTEND / "page.tsx").read_text(encoding="utf-8")
+        self.assertIn("العب كضيف الآن", home)
+        self.assertIn("ديمو ضد البوت", home)
+        nf = (FRONTEND / "not-found.tsx").read_text(encoding="utf-8")
+        self.assertIn("ضيّعت الجلسة؟", nf)
+        self.assertIn('href="/"', nf)
+
+    def test_seasonal_banks(self):
+        cats = {b["cat"] for b in BANK}
+        self.assertTrue({"رمضان", "يوم وطني", "كأس عالم"} <= cats)
+        self.assertGreaterEqual(len(BANK), 300)
+        wcats = {w["cat"] for w in WORDS}
+        self.assertTrue({"رمضان", "يوم وطني", "كأس عالم"} <= wcats)
+        self.assertGreaterEqual(len(WORDS), 180)
+        src = (FRONTEND / "takhmeen" / "page.tsx").read_text(encoding="utf-8")
+        for cat in ("رمضان", "يوم وطني", "كأس عالم"):
+            self.assertIn(f"cat: '{cat}'", src)
+
+    def test_referee_explains(self):
+        from app.picture_game import guess_feedback
+        lamp = next(b for b in BANK if b["name"] == "مصباح")
+        self.assertIn("قرّبت", guess_feedback("مصباححح", lamp))
+        self.assertIn("تصنيف", guess_feedback("سيارة", lamp))
