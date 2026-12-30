@@ -45,6 +45,10 @@ const PUZZLES: Puzzle[] = [
   { parts: ['🌴', '🍬'], answer: 'تمر النخلة', aliases: ['تمر', 'رطب'], cat: 'أكل سعودي', hint2: 'حلو ويُقدَّم مع القهوة' },
   { parts: ['🐄', '🥛'], answer: 'حليب البقر', aliases: ['حليب'], cat: 'مشروب', hint2: 'أبيض ويُشرب مع الفطور' },
   { parts: ['🍎', '🟢'], answer: 'تفاح أخضر', cat: 'فاكهة', hint2: 'حامض شوي ومقرمش' },
+  { parts: ['☕', '🌴', '🍬'], answer: 'قهوة وتمر', aliases: ['قهوه وتمر', 'ضيافة سعودية'], cat: 'ضيافة', hint2: 'أول ما يُقدَّم للضيف عندنا' },
+  { parts: ['🐪', '🏜️', '☀️'], answer: 'جمل الصحراء', aliases: ['بعير', 'سفينة الصحراء'], cat: 'حيوان', hint2: 'يمشي بالرمل تحت الشمس' },
+  { parts: ['⚽', '🏟️', '🏆'], answer: 'كأس العالم', aliases: ['كاس العالم', 'مونديال'], cat: 'رياضة', hint2: 'أكبر بطولة كورة بالدنيا' },
+  { parts: ['🌙', '🕌', '🏮'], answer: 'ليالي رمضان', aliases: ['رمضان'], cat: 'رمضان', hint2: 'سهر وعبادة وفوانيس' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -168,7 +172,8 @@ export default function Takhmeen() {
               <div className={`${card} !p-3 bg-[#38BDF8] text-[#0B1E4B]`}>{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
             </section>
 
-            <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-8`}>
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
+            <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-8 lg:col-span-3`}>
               <div dir="rtl" className="flex items-center justify-center gap-3 sm:gap-5 flex-wrap">
                 {puzzle.parts.map((p, i) => (
                   <span key={i} className="flex items-center gap-3 sm:gap-5">
@@ -178,22 +183,19 @@ export default function Takhmeen() {
                 ))}
               </div>
               <p className="font-black mt-4 text-[#475569]">اقرأ من اليمين لليسار 👉 ادمج الأصوات</p>
-              {hintTexts.slice(0, hints).map((h, i) => (
-                <p key={i} className="rounded-2xl bg-[#FFC800] font-black px-4 py-2 mt-2">💡 {h}</p>
-              ))}
             </section>
 
             {msg && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{msg}</p>}
 
             {solved ? (
-              <section className={`${card} bg-[#22C55E] text-center space-y-2`}>
+              <section className={`${card} bg-[#22C55E] text-center space-y-2 lg:col-span-2`}>
                 <p className="text-4xl">🎉</p>
                 <p className="font-black text-2xl">الجواب: {puzzle.answer}</p>
                 <p className="font-black">{solved.who} {solved.pts > 0 ? `أخذ +${solved.pts} نقطة` : 'ما أخذ نقاط هالجولة'}</p>
                 <button type="button" onClick={next} className={`${btn} bg-white text-[#0B1E4B] text-lg`}>{round >= 9 ? '🏁 النتيجة النهائية' : 'الجولة اللي بعدها ⏭️'}</button>
               </section>
             ) : revealed ? (
-              <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center space-y-3`}>
+              <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center space-y-3 lg:col-span-2`}>
                 <p className="font-black text-2xl">الجواب: {puzzle.answer}</p>
                 {mode === 'group' ? (
                   <>
@@ -209,7 +211,10 @@ export default function Takhmeen() {
                 )}
               </section>
             ) : (
-              <section className={`${card} bg-[#12275A] space-y-3`}>
+              <section className={`${card} bg-[#12275A] space-y-3 lg:col-span-2`}>
+                {hintTexts.slice(0, hints).map((h, i) => (
+                  <p key={i} className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2">💡 {h}</p>
+                ))}
                 <input type="text" value={guess} maxLength={60} placeholder="وش الكلمة؟ اكتب إجابتك…"
                   onChange={(e) => setGuess(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && mode === 'solo') submit('solo') }}
@@ -234,6 +239,7 @@ export default function Takhmeen() {
                 </div>
               </section>
             )}
+            </div>
           </>
         )}
 
