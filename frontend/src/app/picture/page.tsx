@@ -1,0 +1,296 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+
+const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
+const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
+
+function PictureCard({ pic, title, hidden }: { pic: any; title: string; hidden?: boolean }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center`}>
+      <p className="font-black mb-2">{title}</p>
+      {hidden || !pic ? (
+        <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-[#0B1E4B] text-white">
+          <span className="text-6xl">❓</span>
+          <span className="font-black mt-2">صورتك مخفية عنك 🙈</span>
+        </div>
+      ) : failed ? (
+        <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-[#FFC800]">
+          <span className="text-7xl">{pic.emoji}</span>
+          <span className="font-black mt-2 text-xl">{pic.name}</span>
+        </div>
+      ) : (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={pic.image} alt={pic.name} onError={() => setFailed(true)}
+            className="h-44 w-full object-cover rounded-2xl border-[3px] border-[#06122E]" />
+          <p className="font-black text-xl mt-2">{pic.emoji} {pic.name}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function PictureChallenge() {
+  const [name, setName] = useState('')
+  const [joinCode, setJoinCode] = useState('')
+  const [state, setState] = useState<any>(null)
+  const [error, setError] = useState('')
+  const [chatText, setChatText] = useState('')
+  const [guessText, setGuessText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [micMsg, setMicMsg] = useState('')
+  const chatRef = useRef<HTMLDivElement>(null)
+  const code = state?.code
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('mazad-player-name')
+      if (saved) setName(saved)
+      const q = new URLSearchParams(window.location.search)
+      const c = q.get('code')
+      if (c) setJoinCode(c.toUpperCase())
+    } catch { /* */ }
+  }, [])
+
+  const call = async (path: string, body?: any) => {
+    setBusy(true); setError('')
+    try {
+      const r = await fetch(`${API_BASE}${path}`, body ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      } : undefined)
+      const j = await r.json().catch(() => null)
+      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (j?.data) setState(j.data)
+      return j?.data
+    } catch (e: any) {
+      setError(e?.message === 'Failed to fetch' ? 'الخادم يصحى… انتظر شوي وجرّب مرة ثانية ⏳' : (e?.message || 'صار خطأ'))
+      return null
+    } finally { setBusy(false) }
+  }
+
+  // تحديث دوري لحالة الغرفة
+  useEffect(() => {
+    if (!code) return
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch(`${API_BASE}/picture/${code}/state?name=${encodeURIComponent(name.trim())}`)
+        const j = await r.json().catch(() => null)
+        if (r.ok && j?.data) setState(j.data)
+      } catch { /* */ }
+    }, 2000)
+    return () => clearInterval(t)
+  }, [code, name])
+
+  useEffect(() => {
+    chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight })
+  }, [state?.messages?.length])
+
+  const needName = () => {
+    if (!name.trim()) { setError('اكتب اسمك أول يا بطل'); return true }
+    try { localStorage.setItem('mazad-player-name', name.trim()) } catch { /* */ }
+    return false
+  }
+  const create = (vsBot: boolean) => { if (!needName()) call('/picture/create', { name: name.trim(), vs_bot: vsBot }) }
+  const join = (spectator: boolean) => {
+    if (needName()) return
+    if (!joinCode.trim()) { setError('اكتب كود الغرفة'); return }
+    call('/picture/join', { code: joinCode.trim().toUpperCase(), name: name.trim(), spectator })
+  }
+  const copyLink = async (spectator: boolean) => {
+    const link = `${window.location.origin}/picture?code=${code}${spectator ? '&spectate=1' : ''}`
+    try { await navigator.clipboard.writeText(link); setMicMsg(spectator ? 'اننسخ رابط المشاهدة 👀 ارسله للمتفرجين' : 'اننسخ رابط الدعوة 📩 ارسله لخصمك') }
+    catch { setMicMsg(link) }
+  }
+
+  // مايك اختياري: كلامك يصير نص بالشات، والكتابة دائمًا متاحة
+  const startMic = (target: 'chat' | 'guess') => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) { setMicMsg('متصفحك ما يدعم المايك هنا، اكتب بالشات ✍️'); return }
+    const rec = new SR()
+    rec.lang = 'ar-SA'; rec.interimResults = false
+    rec.onstart = () => setListening(true)
+    rec.onend = () => setListening(false)
+    rec.onerror = () => { setListening(false); setMicMsg('ما سمعتك زين، قرّب المايك وجرّب مرة ثانية 🎤') }
+    rec.onresult = (e: any) => {
+      const text = e.results?.[0]?.[0]?.transcript || ''
+      if (target === 'chat') setChatText(text); else setGuessText(text)
+    }
+    rec.start()
+  }
+
+  const isPlayer = state?.players?.includes(name.trim())
+  const myTurn = isPlayer && state?.turn === name.trim() && !state?.pending && !state?.finished && !state?.waiting
+  const mustAnswer = state?.pending?.target === name.trim()
+
+  return (
+    <main className="min-h-screen bg-dark-bg text-white px-4 py-6">
+      <div className="max-w-3xl mx-auto space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-black">🖼️ تحدي الصور</h1>
+            <p className="text-sm text-white/80 font-bold">شوف صورة خصمك، واسأله لين تخمن صورتك أنت!</p>
+          </div>
+          <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
+        </header>
+
+        {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black">{error}</p>}
+        {micMsg && <p className="rounded-2xl bg-[#22C55E] border-[3px] border-[#06122E] px-4 py-2 font-black">{micMsg}</p>}
+
+        {!state && (
+          <section className={`${card} bg-[#12275A] space-y-3`}>
+            <label className="block font-black">اسمك يا بطل</label>
+            <input type="text" value={name} maxLength={50} placeholder="وش اسمك؟"
+              onChange={(e) => setName(e.target.value)} className="w-full text-[#0B1E4B]" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" disabled={busy} onClick={() => create(true)} className={`${btn} bg-[#22C55E] text-white text-lg`}>
+                🤖 العب ضد البوت الحين
+              </button>
+              <button type="button" disabled={busy} onClick={() => create(false)} className={`${btn} bg-[#FFC800] text-[#0B1E4B] text-lg`}>
+                ⚔️ أنشئ غرفة وادعُ خويك
+              </button>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <input type="text" value={joinCode} maxLength={8} placeholder="كود الغرفة"
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())} className="flex-1 min-w-0 text-[#0B1E4B] font-black text-center tracking-widest" />
+              <button type="button" disabled={busy} onClick={() => join(false)} className={`${btn} bg-[#FF4D8D] text-white`}>ادخل لاعب</button>
+              <button type="button" disabled={busy} onClick={() => join(true)} className={`${btn} bg-white text-[#0B1E4B]`}>👀 مشاهد</button>
+            </div>
+            <div className="rounded-2xl bg-[#0B1E4B] p-3 text-sm font-bold leading-relaxed">
+              📋 كل لاعب تجيه صورة عشوائية ما يشوفها، ويشوف صورة خصمه. تتناوبون أسئلة،
+              واللي يخمن صورته أول يفوز، والقريب يكفي مثل مصباح/كشاف. 10 جولات،
+              بعدها تلميح و5 جولات زيادة. الحكم يراقب الإجابات وينبّه من يكذب ⚖️
+            </div>
+          </section>
+        )}
+
+        {state && (
+          <>
+            <section className={`${card} bg-[#12275A]`}>
+              <div className="flex flex-wrap items-center gap-2 justify-between">
+                <p className="font-black text-lg">
+                  {state.players.join(' ⚔️ ')}{state.waiting ? ' … ننتظر خصمك يدخل بالكود' : ''}
+                </p>
+                <span className="rounded-full bg-[#FFC800] text-[#0B1E4B] font-black px-3 py-1 border-[3px] border-[#06122E]">
+                  جولة الأسئلة {Math.min(state.questions_done + 1, state.questions_total)}/{state.questions_total}
+                </span>
+              </div>
+              <p className="font-bold text-white/85 mt-1">
+                كود الغرفة: <span className="font-black text-[#FFC800] tracking-widest">{state.code}</span>
+                {state.spectators?.length ? ` · 👀 المشاهدون: ${state.spectators.join('، ')}` : ''}
+              </p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button type="button" onClick={() => copyLink(false)} className={`${btn} bg-[#FF4D8D] text-white !py-2`}>📩 دعوة لاعب</button>
+                <button type="button" onClick={() => copyLink(true)} className={`${btn} bg-white text-[#0B1E4B] !py-2`}>👀 دعوة مشاهدة</button>
+                <button type="button" onClick={() => setState(null)} className={`${btn} bg-[#0B1E4B] text-white !py-2`}>غرفة جديدة</button>
+              </div>
+              {!state.finished && !state.waiting && (
+                <p className="font-black mt-3 text-[#FFC800]">
+                  {mustAnswer ? '❓ خصمك سألك، جاوب بصدق والحكم يراقب ⚖️'
+                    : state.pending ? `⏳ ننتظر جواب ${state.pending.target}`
+                    : myTurn ? '🎯 دورك: اسأل سؤالًا سريعًا أو خمّن صورتك'
+                    : isPlayer ? `⏳ دور ${state.turn}` : '👀 أنت تتفرج، تشوف الصورتين والشات'}
+                </p>
+              )}
+              {state.my_hint && !state.finished && (
+                <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2 mt-3">💡 تلميح صورتك: {state.my_hint}</p>
+              )}
+              {state.finished && (
+                <p className="rounded-2xl bg-[#22C55E] font-black px-4 py-3 mt-3 text-lg text-center">
+                  {state.winner ? `🏆 فاز ${state.winner}!` : '🤝 تعادل! ولا أحد خمن صورته'}
+                </p>
+              )}
+            </section>
+
+            <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {state.reveal ? (
+                state.players.map((p: string) => (
+                  <PictureCard key={p} pic={state.reveal[p]} title={`صورة ${p}`} />
+                ))
+              ) : state.spectator_view ? (
+                state.players.map((p: string) => (
+                  <PictureCard key={p} pic={state.spectator_view[p]} title={`صورة ${p} (ما يشوفها)`} />
+                ))
+              ) : (
+                <>
+                  <PictureCard pic={state.opponent_picture} title={state.opponent ? `صورة ${state.opponent} — جاوب عنها بصدق` : 'صورة خصمك'} />
+                  <PictureCard pic={null} hidden title="صورتك أنت" />
+                </>
+              )}
+            </section>
+
+            {mustAnswer && (
+              <section className={`${card} bg-[#FFC800] text-[#0B1E4B] text-center space-y-3`}>
+                <p className="font-black text-lg">{state.pending.text}</p>
+                <div className="flex gap-3 justify-center">
+                  <button type="button" disabled={busy} onClick={() => call(`/picture/${code}/answer`, { name: name.trim(), answer: true })}
+                    className={`${btn} bg-[#22C55E] text-white text-lg px-8`}>إي ✅</button>
+                  <button type="button" disabled={busy} onClick={() => call(`/picture/${code}/answer`, { name: name.trim(), answer: false })}
+                    className={`${btn} bg-[#FF4D8D] text-white text-lg px-8`}>لا ❌</button>
+                </div>
+              </section>
+            )}
+
+            {myTurn && (
+              <section className={`${card} bg-[#12275A] space-y-3`}>
+                <p className="font-black">❓ اسأل خصمك عن صورتك:</p>
+                <div className="flex flex-wrap gap-2">
+                  {state.quick_questions.map((q: any) => (
+                    <button key={q.key} type="button" disabled={busy}
+                      onClick={() => call(`/picture/${code}/ask`, { name: name.trim(), key: q.key })}
+                      className={`${btn} bg-white text-[#0B1E4B] !py-2`}>{q.text}</button>
+                  ))}
+                </div>
+                <p className="font-black pt-1">🎯 أو خمّن صورتك الحين (القريب يكفي):</p>
+                <div className="flex gap-2">
+                  <input type="text" value={guessText} maxLength={80} placeholder="مثال: مصباح"
+                    onChange={(e) => setGuessText(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && guessText.trim()) { call(`/picture/${code}/guess`, { name: name.trim(), text: guessText.trim() }); setGuessText('') } }}
+                    className="flex-1 min-w-0 text-[#0B1E4B] font-black" />
+                  <button type="button" onClick={() => startMic('guess')} className={`${btn} bg-[#FF4D8D] text-white`} aria-label="مايك التخمين">
+                    {listening ? '🔴' : '🎤'}
+                  </button>
+                  <button type="button" disabled={busy || !guessText.trim()}
+                    onClick={() => { call(`/picture/${code}/guess`, { name: name.trim(), text: guessText.trim() }); setGuessText('') }}
+                    className={`${btn} bg-[#22C55E] text-white`}>خمّن!</button>
+                </div>
+              </section>
+            )}
+
+            <section className={`${card} bg-[#12275A] space-y-3`}>
+              <p className="font-black">💬 الشات والحكم</p>
+              <div ref={chatRef} className="max-h-72 overflow-y-auto space-y-1.5">
+                {state.messages.map((m: any, i: number) => (
+                  <p key={i} className={`font-bold rounded-2xl px-3 py-1.5 w-fit max-w-[92%] ${
+                    m.kind === 'referee' ? 'bg-[#FFC800] text-[#0B1E4B]'
+                    : m.from === name.trim() ? 'bg-[#22C55E] text-white mr-auto'
+                    : 'bg-white text-[#0B1E4B]'}`}>
+                    <span className="font-black">{m.from}: </span>{m.text}
+                  </p>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input type="text" value={chatText} maxLength={300} placeholder="اكتب سؤالك أو كلامك…"
+                  onChange={(e) => setChatText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && chatText.trim()) { call(`/picture/${code}/chat`, { name: name.trim(), text: chatText.trim() }); setChatText('') } }}
+                  className="flex-1 min-w-0 text-[#0B1E4B]" />
+                <button type="button" onClick={() => startMic('chat')} className={`${btn} bg-[#FF4D8D] text-white`} aria-label="مايك الشات">
+                  {listening ? '🔴' : '🎤'}
+                </button>
+                <button type="button" disabled={busy || !chatText.trim()}
+                  onClick={() => { call(`/picture/${code}/chat`, { name: name.trim(), text: chatText.trim() }); setChatText('') }}
+                  className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>ارسال</button>
+              </div>
+              <p className="text-xs font-bold text-white/70">🎤 المايك اختياري ويحوّل كلامك لنص إذا متصفحك يدعمه، والكتابة دائمًا شغالة.</p>
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  )
+}
