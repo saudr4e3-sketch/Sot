@@ -326,7 +326,7 @@ class OSMDualBattle:
                 session["players"][loser]["ovr"] = squad_breakdown(session["players"][loser]["squad"])["effective_ovr"]
                 replacement = {"player": loser, "card_name": repl.get("name"),
                                "position": repl.get("position"),
-                               "tier": repl.get("replacement_tier")}
+                               "replacement_tier": repl.get("replacement_tier")}
                 self._log(session, "replacement", loser, 0)
                 session["bid_log"][-1]["card_name"] = repl.get("name")
         session["last_result"] = {
