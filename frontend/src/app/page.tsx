@@ -161,6 +161,8 @@ export default function Home() {
   const [chatText, setChatText] = useState('')
   const [inviteMsg, setInviteMsg] = useState('')
   const [showFriends, setShowFriends] = useState(false)
+  const [profile, setProfile] = useState<any>(null)
+  const [displayName, setDisplayName] = useState('')
 
   const profileRef = useRef<HTMLDivElement>(null)
   const friendsRef = useRef<HTMLDivElement>(null)
@@ -191,7 +193,7 @@ export default function Home() {
             .then((r) => r.json()).then((j) => {
               const d = j?.data
               if (!d) return
-              setLoggedIn(true); setPlayer1Id(d.username)
+              setLoggedIn(true); setPlayer1Id(d.username); setProfile(d); setDisplayName(d.display_name || d.username)
               if (d.club) { setClub(d.club); try { localStorage.setItem('mzad-club', JSON.stringify(d.club)) } catch { /* */ } }
               if (Array.isArray(d.friends)) { setFriends(d.friends); try { localStorage.setItem('mzad-friends', JSON.stringify(d.friends)) } catch { /* */ } }
               try { localStorage.setItem('mazad-player-name', d.username) } catch { /* */ }
@@ -264,6 +266,17 @@ export default function Home() {
     try { localStorage.setItem('mzad-club', JSON.stringify(c)) } catch { /* */ }
     syncProfile(c, friends)
   }
+  const saveDisplayName = async () => {
+    if (!authToken || displayName.trim().length < 2) return
+    try {
+      const r = await fetch(`${API_BASE}/auth/profile`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: player1Id.trim(), token: authToken, display_name: displayName.trim() }),
+      })
+      const j = await r.json().catch(() => null)
+      if (j?.data) { setProfile(j.data); setInviteMsg('انحفظ اسم العرض ✅') }
+    } catch { /* */ }
+  }
   const authCall = async (mode: 'login' | 'register') => {
     if (!player1Id.trim()) { setError('اكتب اسم المستخدم أول'); return }
     if (password.length < 4) { setError('كلمة المرور 4 أحرف على الأقل'); return }
@@ -276,7 +289,7 @@ export default function Home() {
       const j = await r.json().catch(() => null)
       if (!r.ok) throw new Error(j?.detail || 'فشل تسجيل الدخول')
       const d = j.data
-      setAuthToken(d.token); setLoggedIn(true); setPassword('')
+      setAuthToken(d.token); setLoggedIn(true); setPassword(''); setProfile(d); setDisplayName(d.display_name || d.username)
       if (d.club) setClub(d.club)
       if (Array.isArray(d.friends)) setFriends(d.friends)
       try {
@@ -293,7 +306,7 @@ export default function Home() {
   const handleRegister = () => authCall('register')
   const handleLogout = () => {
     try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
-    setLoggedIn(false); setAuthToken('')
+    setLoggedIn(false); setAuthToken(''); setProfile(null)
   }
   // الأصدقاء: إضافة، دعوة، حضور، محادثة
   const addFriend = () => {
@@ -711,6 +724,36 @@ export default function Home() {
                   </div>
                 )}
               </div>
+
+              {loggedIn && profile && (
+                <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
+                  <p className="font-black text-lg">👤 بروفايلك يا {profile.display_name || player1Id}</p>
+                  <div className="flex gap-2">
+                    <input type="text" value={displayName} maxLength={50} placeholder="اسم العرض"
+                      onChange={(e) => setDisplayName(e.target.value)} className="flex-1 min-w-0" />
+                    <button type="button" onClick={saveDisplayName}
+                      className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">احفظ الاسم</button>
+                  </div>
+                  <p className="text-xs text-text-secondary font-bold">
+                    اسم المستخدم @{profile.username} ثابت للدخول · الشعار من زر «اختر شعار فريقك» فوق
+                    {profile.created_at ? <> · انضممت {new Date(profile.created_at * 1000).toLocaleDateString('ar-SA')}</> : null}
+                    {profile.last_login ? <> · آخر دخول {new Date(profile.last_login * 1000).toLocaleDateString('ar-SA')}</> : null}
+                    <> · أصدقاؤك {friends.length}</>
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    {([['mazad', '🔨 مزاد المحنكين'], ['picture', '🖼️ تحدي الصور'], ['takhmeen', '🧩 تخمين الصور']] as const).map(([g, label]) => {
+                      const st = profile.stats?.[g] || { played: 0, wins: 0, points: 0 }
+                      return (
+                        <div key={g} className="rounded-2xl bg-white border-[3px] border-[#06122E] p-2 text-[#0B1E4B]">
+                          <p className="font-black text-sm">{label}</p>
+                          <p className="text-xs font-bold">لعب {st.played} · فوز {st.wins} · نقاط {st.points}</p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <p className="text-[11px] text-text-secondary font-bold">بياناتك تنحفظ بحسابك وترجع من أي جهاز، والحفظ حاليًا على تخزين الخادم المؤقت لين يرتبط التخزين الدائم.</p>
+                </div>
+              )}
 
               <p className="font-black text-center">بدء اللعب داخل كل لعبة فوق ☕ اختر لعبتك وادعُ خويك من أصدقائك</p>
             </div>

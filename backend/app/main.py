@@ -1408,9 +1408,22 @@ class AuthRequest(BaseModel):
 
 class TokenRequest(BaseModel):
     username: str
+    display_name: Optional[str] = None
     token: str
     club: Optional[dict] = None
     friends: Optional[list] = None
+
+class StatsRequest(BaseModel):
+    username: str
+    token: str
+    game: str
+    won: bool = False
+    points: int = 0
+
+GAMES = ("mazad", "picture", "takhmeen")
+
+def _empty_stats():
+    return {g: {"played": 0, "wins": 0, "points": 0} for g in GAMES}
 
 def _acct_key(username):
     return "ACCT-" + username.strip().upper()
@@ -1427,8 +1440,14 @@ def _clean_friends(friends, me=""):
     return out[:100]
 
 def _public_profile(acct):
-    return {"username": acct["username"], "club": acct.get("club"),
-            "friends": _clean_friends(acct.get("friends", []), acct["username"])}
+    stats = _empty_stats()
+    for g, v in (acct.get("stats") or {}).items():
+        if g in stats and isinstance(v, dict):
+            stats[g] = {"played": int(v.get("played", 0)), "wins": int(v.get("wins", 0)),
+                        "points": int(v.get("points", 0))}
+    return {"username": acct["username"], "display_name": acct.get("display_name") or acct["username"],
+            "club": acct.get("club"), "friends": _clean_friends(acct.get("friends", []), acct["username"]),
+            "created_at": acct.get("created_at"), "last_login": acct.get("last_login"), "stats": stats}
 
 @app.post("/auth/register", tags=["Auth"])
 @app.post("/api/auth/register", tags=["Auth"])
@@ -1481,8 +1500,31 @@ async def auth_profile(req: TokenRequest):
         acct["club"] = req.club
     if req.friends is not None:
         acct["friends"] = _clean_friends(req.friends, acct["username"])
+    if req.display_name is not None:
+        dn = req.display_name.strip()[:50]
+        if len(dn) >= 2:
+            acct["display_name"] = dn
     await storage.save(_acct_key(req.username), acct)
     PRESENCE[acct["username"]] = __import__("time").time()
+    return {"success": True, "data": _public_profile(acct)}
+
+
+@app.post("/auth/stats", tags=["Auth"])
+@app.post("/api/auth/stats", tags=["Auth"])
+async def auth_stats(req: StatsRequest):
+    """تسجيل نتيجة مباراة في إحصائيات الحساب (لعب/فوز/نقاط لكل لعبة)."""
+    if req.game not in GAMES:
+        raise HTTPException(status_code=400, detail="لعبة غير معروفة")
+    acct = await storage.load(_acct_key(req.username))
+    if not acct or not _hmac.compare_digest(_hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
+        raise HTTPException(status_code=401, detail="الجلسة منتهية، سجّل دخولك من جديد")
+    stats = acct.get("stats") or _empty_stats()
+    g = stats.setdefault(req.game, {"played": 0, "wins": 0, "points": 0})
+    g["played"] = int(g.get("played", 0)) + 1
+    g["wins"] = int(g.get("wins", 0)) + (1 if req.won else 0)
+    g["points"] = int(g.get("points", 0)) + max(0, min(int(req.points), 1000))
+    acct["stats"] = stats
+    await storage.save(_acct_key(req.username), acct)
     return {"success": True, "data": _public_profile(acct)}
 
 
