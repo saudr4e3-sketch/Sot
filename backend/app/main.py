@@ -872,6 +872,13 @@ if ROUTERS_AVAILABLE and players is not None:
 if ROUTERS_AVAILABLE and websocket is not None:
     app.include_router(websocket.router, prefix="/api/ws-legacy", tags=["WebSocket Legacy"])
 
+# ==================== لعبة تحدي الصور ====================
+try:
+    from app.picture_game import router as picture_router
+    app.include_router(picture_router)
+except Exception as _pic_err:  # لا توقف المزاد لو تعطلت اللعبة الجديدة
+    logging.getLogger("main").error("picture_game router failed: %s", _pic_err)
+
 
 # ==================== مسارات المراقبة والتشخيص ====================
 @app.get("/", tags=["Root"])

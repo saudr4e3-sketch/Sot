@@ -536,8 +536,30 @@ export default function Home() {
         </div>
       </header>
 
+      {/* الواجهة الرئيسية بعد تسجيل الدخول: لعبتان بنفس الحساب والأصدقاء */}
+      {loggedIn && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <h2 className="text-2xl sm:text-3xl font-black mb-4">🎮 اختر لعبتك يا {player1Id || 'بطل'}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5">
+              <p className="text-4xl mb-2">🔨⚽</p>
+              <h3 className="text-2xl font-black">مزاد المحنكين</h3>
+              <p className="font-bold mt-1">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
+              <a href="#mazad-start" className="inline-block mt-3 px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
+            </div>
+            <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5">
+              <p className="text-4xl mb-2">🖼️❓</p>
+              <h3 className="text-2xl font-black">تحدي الصور</h3>
+              <p className="font-bold mt-1">شوف صورة خصمك واسأله لين تخمن صورتك، والحكم يراقب الكذب.</p>
+              <button type="button" onClick={() => router.push('/picture')}
+                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Hero Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-16">
+      <section id="mazad-start" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           {/* Left - Game Info */}
           <div className="space-y-6">
