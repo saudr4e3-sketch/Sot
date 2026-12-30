@@ -505,7 +505,8 @@ class OSMDualBattle:
         # أحداث متنوعة: فرص، تصديات، بطاقات
         for pid,opp in ((p1,p2),(p2,p1)):
             for _ in range(random.randint(1,3)):
-                shooter=pick_scorer(squads[pid])
+                outfield=[c for c in squads[pid] if c.get("position") in ("DEF","MID","ATT")]
+                shooter=pick_scorer(outfield) if outfield else None
                 gk=next((c for c in squads[opp] if c.get("position")=="GK"),None)
                 kind=random.choice(["chance","save","yellow"])
                 if kind=="save" and gk:
