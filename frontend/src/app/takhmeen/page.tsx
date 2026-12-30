@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 
 // لعبة رقم 3 «تخمين الصور»: لغز تركيبي صوتي، جماعي أحمر/أزرق على شاشة واحدة وفردي.
@@ -49,6 +49,26 @@ const PUZZLES: Puzzle[] = [
   { parts: ['🐪', '🏜️', '☀️'], answer: 'جمل الصحراء', aliases: ['بعير', 'سفينة الصحراء'], cat: 'حيوان', hint2: 'يمشي بالرمل تحت الشمس' },
   { parts: ['⚽', '🏟️', '🏆'], answer: 'كأس العالم', aliases: ['كاس العالم', 'مونديال'], cat: 'رياضة', hint2: 'أكبر بطولة كورة بالدنيا' },
   { parts: ['🌙', '🕌', '🏮'], answer: 'ليالي رمضان', aliases: ['رمضان'], cat: 'رمضان', hint2: 'سهر وعبادة وفوانيس' },
+  { parts: ['🦁', '👑'], answer: 'ملك الأسود', aliases: ['الأسد الملك'], cat: 'حيوان', hint2: 'فيلم رسوم مشهور بالسافانا' },
+  { parts: ['🐝', '🏠'], answer: 'بيت النحل', aliases: ['خلية', 'خلية النحل'], cat: 'حيوان', hint2: 'فيه العسل والشمع' },
+  { parts: ['🍟', '🥔'], answer: 'بطاطس مقلية', aliases: ['بطاطس مقلي', 'فرايز'], cat: 'أكل', hint2: 'ذهبية ومقرمشة مع البرجر' },
+  { parts: ['🍔', '🍟'], answer: 'برجر وبطاطس', aliases: ['وجبة برجر'], cat: 'أكل', hint2: 'وجبة سريعة كاملة' },
+  { parts: ['☕', '🍫'], answer: 'قهوة بالشوكولاتة', aliases: ['موكا'], cat: 'مشروب', hint2: 'مشروب كافيه حلو' },
+  { parts: ['🧃', '🍊'], answer: 'عصير برتقال', aliases: ['عصير'], cat: 'مشروب', hint2: 'فيتامين سي بالفطور' },
+  { parts: ['🚑', '🏥'], answer: 'طوارئ المستشفى', aliases: ['طوارئ'], cat: 'صحة', hint2: 'قسم الحالات العاجلة' },
+  { parts: ['💊', '🤒'], answer: 'دواء الحرارة', aliases: ['خافض حرارة', 'مسكن'], cat: 'صحة', hint2: 'يؤخذ إذا ارتفعت الحرارة' },
+  { parts: ['🏫', '🚌'], answer: 'باص المدرسة', aliases: ['حافلة مدرسة', 'باص مدرسة'], cat: 'مدرسة', hint2: 'يوصّل الطلاب الصباح' },
+  { parts: ['📚', '🎒'], answer: 'كتب المدرسة', aliases: ['كتب'], cat: 'مدرسة', hint2: 'ثقيلة بالشنطة' },
+  { parts: ['⚽', '👟'], answer: 'حذاء كورة', aliases: ['جزمة كورة', 'حذاء كرة قدم'], cat: 'رياضة', hint2: 'فيه مسامير للملعب' },
+  { parts: ['🏊', '🥽'], answer: 'نظارة سباحة', aliases: ['نظارة مسبح'], cat: 'رياضة', hint2: 'تحمي عينك من الكلور' },
+  { parts: ['🌧️', '⛈️'], answer: 'مطر ورعد', aliases: ['عاصفة مطرية'], cat: 'طقس', hint2: 'جو شتوي صاخب' },
+  { parts: ['☀️', '🏖️'], answer: 'شاطئ مشمس', aliases: ['بحر وشمس'], cat: 'طقس', hint2: 'يوم سباحة وتشميس' },
+  { parts: ['🐪', '🌴'], answer: 'جمل ونخلة', aliases: ['واحة'], cat: 'سعودي', hint2: 'مشهد من قلب الصحراء' },
+  { parts: ['🕌', '🌙'], answer: 'مسجد رمضان', aliases: ['تراويح'], cat: 'رمضان', hint2: 'صلاة الليل بالشهر الفضيل' },
+  { parts: ['🍚', '🍗'], answer: 'رز ودجاج', aliases: ['كبسة دجاج', 'كبسة'], cat: 'أكل سعودي', hint2: 'أشهر غداء عندنا' },
+  { parts: ['🥩', '🔥'], answer: 'لحم مشوي', aliases: ['مشاوي', 'شواء'], cat: 'أكل', hint2: 'على الفحم مع الخبز' },
+  { parts: ['🚗', '⛽'], answer: 'محطة بنزين', aliases: ['محطة', 'بنزين'], cat: 'سفر', hint2: 'توقف تعبّي قبل الطريق' },
+  { parts: ['✈️', '🧳'], answer: 'سفر بالطائرة', aliases: ['سفر', 'رحلة طيران'], cat: 'سفر', hint2: 'شنطة وبوابة إقلاع' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -102,6 +122,23 @@ export default function Takhmeen() {
   const [revealed, setRevealed] = useState(false)
   const [confirmReveal, setConfirmReveal] = useState(false)
   const [finished, setFinished] = useState(false)
+  const [cat, setCat] = useState('الكل')
+  const [daily, setDaily] = useState(false)
+  const [timerOn, setTimerOn] = useState(false)
+  const [seconds, setSeconds] = useState(60)
+  const [best, setBest] = useState(0)
+  const cats = useMemo(() => ['الكل', ...Array.from(new Set(PUZZLES.map((p) => p.cat)))], [])
+  useEffect(() => { try { setBest(Number(localStorage.getItem('takhmeen-best') || 0)) } catch { /* */ } }, [])
+  useEffect(() => {
+    if (!timerOn || !mode || finished || solved || revealed) return
+    setSeconds(60)
+    const t = setInterval(() => setSeconds((v) => {
+      if (v <= 1) { clearInterval(t); setRevealed(true); setMsg('⏰ خلص الوقت! انكشف الجواب'); return 0 }
+      return v - 1
+    }), 1000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerOn, mode, round, finished])
 
   const puzzle = order[round]
   const value = Math.max(10 - hints * 2, 4)
@@ -111,13 +148,37 @@ export default function Takhmeen() {
     `فئة الجواب: ${puzzle.cat}، ويبدأ بحرف «${puzzle.answer[0]}»`,
   ] : [], [puzzle])
 
-  const start = (m: 'group' | 'solo') => {
-    setMode(m); setOrder(shuffled(PUZZLES).slice(0, 10)); setRound(0)
+  const start = (m: 'group' | 'solo', isDaily = false) => {
+    const pool = cat === 'الكل' ? PUZZLES : PUZZLES.filter((p) => p.cat === cat)
+    let picked: Puzzle[]
+    if (isDaily) {
+      // تحدي يومي: نفس الألغاز لكل من يلعب اليوم (بذرة من التاريخ)
+      const seedStr = new Date().toISOString().slice(0, 10)
+      let seed = 0; for (const ch of seedStr) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
+      const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296 }
+      const a = [...PUZZLES]
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1));[a[i], a[j]] = [a[j], a[i]] }
+      picked = a.slice(0, 10)
+    } else {
+      picked = []
+      while (picked.length < 10) picked.push(...shuffled(pool))
+      picked = picked.slice(0, 10)
+    }
+    setDaily(isDaily)
+    setMode(m); setOrder(picked); setRound(0)
     setRed(0); setBlue(0); setSolo(0); setHints(0); setGuess(''); setMsg('')
     setSolved(null); setRevealed(false); setConfirmReveal(false); setFinished(false)
   }
   const next = () => {
-    if (round >= 9) { setFinished(true); return }
+    if (round >= 9) {
+      setFinished(true)
+      const total = mode === 'solo' ? solo : Math.max(red, blue)
+      try {
+        const prev = Number(localStorage.getItem('takhmeen-best') || 0)
+        if (total > prev) { localStorage.setItem('takhmeen-best', String(total)); setBest(total) }
+      } catch { /* */ }
+      return
+    }
     setRound(round + 1); setHints(0); setGuess(''); setMsg(''); setSolved(null); setRevealed(false); setConfirmReveal(false)
   }
   const submit = (who: 'red' | 'blue' | 'solo') => {
@@ -168,9 +229,19 @@ export default function Takhmeen() {
               <button type="button" onClick={() => start('group')} className={`${btn} bg-[#FF4D8D] text-white text-lg`}>👥 جماعي: أحمر ضد أزرق</button>
               <button type="button" onClick={() => start('solo')} className={`${btn} bg-[#22C55E] text-white text-lg`}>🧑 فردي: مراحل لحالك</button>
             </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => start('solo', true)} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>📅 تحدي اليوم (نفس ألغاز الكل اليوم)</button>
+              <button type="button" onClick={() => setTimerOn(!timerOn)} className={`${btn} ${timerOn ? 'bg-[#FF4D8D] text-white' : 'bg-white text-[#0B1E4B]'}`}>⏱️ مؤقت 60 ثانية: {timerOn ? 'شغال' : 'مطفي'}</button>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {cats.map((c) => (
+                <button key={c} type="button" onClick={() => setCat(c)}
+                  className={`${btn} !px-3 !py-1.5 text-sm ${cat === c ? 'bg-[#FFC800] text-[#0B1E4B]' : 'bg-white/15 text-white'}`}>{c}</button>
+              ))}
+            </div>
             <p className="text-sm font-bold text-white/85 leading-relaxed">
-              📋 10 جولات، الصح 10 نقاط، كل تلميح ينقص قيمة الجولة نقطتين، والغلط ينقص نقطتين من مجموعك.
-              بدون مؤقت، اللي يعرف أول يجاوب. الحكم متسامح إملائيًا ⚖️
+              📋 10 جولات من بنك {PUZZLES.length} لغزًا، الصح 10 نقاط، كل تلميح ينقص قيمة الجولة نقطتين، والغلط ينقص نقطتين من مجموعك.
+              اللي يعرف أول يجاوب، والحكم متسامح إملائيًا ⚖️ {best > 0 && <>· 🏅 أفضل نتيجة عندك: {best}</>}
             </p>
           </section>
         )}
@@ -179,7 +250,7 @@ export default function Takhmeen() {
           <>
             <section className="grid grid-cols-3 gap-2 text-center font-black">
               <div className={`${card} !p-3 bg-[#FF4D8D] text-white`}>{mode === 'group' ? `🔴 الأحمر: ${red}` : `🏆 نقاطك: ${solo}`}</div>
-              <div className={`${card} !p-3 bg-[#FFC800] text-[#0B1E4B]`}>جولة {round + 1}/10 · قيمتها {value}</div>
+              <div className={`${card} !p-3 bg-[#FFC800] text-[#0B1E4B]`}>جولة {round + 1}/10 · قيمتها {value}{timerOn ? ` · ⏱️ ${seconds}` : ''}{daily ? ' · 📅 تحدي اليوم' : ''}</div>
               <div className={`${card} !p-3 bg-[#38BDF8] text-[#0B1E4B]`}>{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
             </section>
 

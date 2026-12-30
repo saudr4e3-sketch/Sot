@@ -118,19 +118,24 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
             if not isinstance(item, dict) or not item.get("name"):
                 continue
             rating = item.get("rating", item.get("ovr", 80))
+            # تفاوت أوضح حسب المستوى الحقيقي (طلب سعود): البيانات الأصلية
+            # متقاربة 81-95، فتُمدَّد القوة الفعلية بترتيبها نفسه إلى مدى
+            # أوسع يقارب 59-97 حتى يفرق النجم عن العادي بالمزاد والمحاكاة.
+            # الأسماء والصور والترتيب كما هي، والقوة تبقى مخفية حتى المحاكاة.
+            strength = max(45, min(97, round(50 + (rating - 78) * 3)))
             card = {
                 "id": f"{pos.lower()}_{i}",
                 "name": item["name"],
                 "position": pos,
-                "ovr": rating,
-                "rating": rating,
+                "ovr": strength,
+                "rating": strength,
                 "club": item.get("club", ""),
                 "nationality": item.get("nationality", ""),
                 "base_price": max(3, rating - 78),
                 "image": item.get("image") or _player_image(item["name"], pos),
             }
             if pos == "COACH":
-                card["boost"] = max(1, round((rating - 84) / 2))
+                card["boost"] = max(0, round((strength - 75) / 3))
                 card["tactics"] = item.get("tactics", "")
             db[pos].append(card)
     return db
@@ -279,8 +284,8 @@ class OSMDualBattle:
     def _replacement_card(self, session, position):
         """بديل الخاسر: لاعب عشوائي آخر من نفس المركز من بيانات اللعبة.
 
-        نسب سعود: 20٪ أسطوري (89+)، 30٪ قوي (86-88)،
-        40٪ عادي (85 وتحت)، 10٪ حظ (أي لاعب من المركز).
+        نسب سعود: 20٪ أسطوري، 30٪ قوي، 40٪ عادي، 10٪ حظ (أي لاعب).
+        حدود الفئات على القوة الممدودة: أسطوري 85+، قوي 76-84، عادي 75 وتحت.
         """
         db_pos = "COACH" if position in ("MGR", "COACH") else position
         used = {c.get("id") for c in session.get("auction_pool", [])}
@@ -290,14 +295,14 @@ class OSMDualBattle:
         if not candidates:
             return None
         # نسب سعود للبديل: 20٪ أسطوري، 30٪ قوي، 40٪ عادي، 10٪ حظ (أي لاعب)
-        # الفئات بالقوة: أسطوري 89+، قوي 86-88، عادي 85 وتحت
+        # الفئات بالقوة الممدودة: أسطوري 85+، قوي 76-84، عادي 75 وتحت
         roll = random.random()
         if roll < 0.20:
-            tier, pool = "أسطوري", [c for c in candidates if (c.get("ovr") or 0) >= 89]
+            tier, pool = "أسطوري", [c for c in candidates if (c.get("ovr") or 0) >= 85]
         elif roll < 0.50:
-            tier, pool = "قوي", [c for c in candidates if 86 <= (c.get("ovr") or 0) <= 88]
+            tier, pool = "قوي", [c for c in candidates if 76 <= (c.get("ovr") or 0) <= 84]
         elif roll < 0.90:
-            tier, pool = "عادي", [c for c in candidates if (c.get("ovr") or 0) <= 85]
+            tier, pool = "عادي", [c for c in candidates if (c.get("ovr") or 0) <= 75]
         else:
             tier, pool = "حظ", candidates
         if not pool:  # فئة فارغة بهذا المركز: أي بديل متاح

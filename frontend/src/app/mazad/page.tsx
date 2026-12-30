@@ -49,7 +49,7 @@ export default function MazadStart() {
         <header className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl sm:text-4xl font-black">🔨 مزاد المحنكين</h1>
-            <p className="text-sm text-white/80 font-bold">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
+            <p className="text-sm text-white/80 font-bold">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها. مستويات اللاعبين متفاوتة حسب مستواهم الحقيقي: النجم يفرق كثير عن العادي، فادّخر فلوسك للنجوم 🎯</p>
           </div>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
