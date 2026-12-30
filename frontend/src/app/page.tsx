@@ -160,8 +160,10 @@ export default function Home() {
   const [chatMsgs, setChatMsgs] = useState<any[]>([])
   const [chatText, setChatText] = useState('')
   const [inviteMsg, setInviteMsg] = useState('')
+  const [showFriends, setShowFriends] = useState(false)
 
   const profileRef = useRef<HTMLDivElement>(null)
+  const friendsRef = useRef<HTMLDivElement>(null)
 
   const player1Tag = generatePlayerTag(player1Id)
   const player2Tag = generatePlayerTag(player2Id)
@@ -192,6 +194,9 @@ export default function Home() {
     function handleClickOutside(event: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
         setShowProfile(false)
+      }
+      if (friendsRef.current && !friendsRef.current.contains(event.target as Node)) {
+        setShowFriends(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -382,6 +387,78 @@ export default function Home() {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-terracotta"></span>
                 </span>
                 v1.2.0 · Live
+              </div>
+
+              {/* الأصدقاء: فوق يسار بجانب الشعار، سهم يفتح البحث والمضافين */}
+              <div className="relative" ref={friendsRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowFriends((v) => !v)}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer"
+                >
+                  👥 الأصدقاء
+                  <ChevronDown size={16} className={`transition-transform ${showFriends ? 'rotate-180' : ''}`} />
+                </button>
+
+                {showFriends && (
+                  <div className="absolute left-0 mt-3 w-80 max-w-[92vw] bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 overflow-hidden z-50 p-3 space-y-2">
+                    {/* البحث وبجانبه الدعوة */}
+                    <div className="flex gap-2">
+                      <input type="text" placeholder="🔍 ابحث أو اكتب اسم صديقك" value={friendInput} maxLength={50}
+                        onChange={(e) => setFriendInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') addFriend() }} className="flex-1 min-w-0" />
+                      <button type="button" onClick={addFriend} className="px-3 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">أضف</button>
+                      <button type="button" onClick={copyInvite} className="px-3 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">📩 دعوة</button>
+                    </div>
+                    {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
+
+                    {/* المضافون تحت البحث: اضغط اللاعب تظهر المحادثة */}
+                    <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                      {friends.length === 0 && <p className="text-xs text-text-secondary font-bold py-1">ما عندك أصدقاء بعد، ابحث عن خويك وأضفه أو ارسل له الدعوة</p>}
+                      {friends
+                        .filter((name) => !friendInput.trim() || name.includes(friendInput.trim()))
+                        .map((name) => (
+                        <div key={name} className={`flex items-center gap-2 rounded-2xl px-3 py-2 border-[3px] border-[#06122E] ${chatFriend === name ? 'bg-[#FFC800]' : 'bg-white'}`}>
+                          <button type="button" onClick={() => setChatFriend(chatFriend === name ? '' : name)}
+                            className="flex items-center gap-2 flex-1 min-w-0 text-right cursor-pointer">
+                            <span className={`w-3 h-3 rounded-full flex-shrink-0 ${online[name] ? 'bg-green-500' : 'bg-gray-300'}`} />
+                            <span className="flex-1 font-black text-[#0B1E4B] truncate">{name}</span>
+                            <span className="text-[11px] font-black text-[#475569] flex-shrink-0">{online[name] ? 'أونلاين 🟢' : 'أوفلاين ⚪'}</span>
+                          </button>
+                          <button type="button" title={`تحدَّ ${name}`}
+                            onClick={() => { setPlayer2Id(name); setShowFriends(false); setInviteMsg(`جاهز تتحدى ${name}؟ اضغط ادخل المزاد 🔨`) }}
+                            className="px-2.5 py-1 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95 flex-shrink-0">⚔️</button>
+                          <button type="button" onClick={() => removeFriend(name)} className="font-black text-[#BE185D] px-0.5 flex-shrink-0" aria-label={`حذف ${name}`}>✕</button>
+                        </div>
+                      ))}
+                      {friends.length > 0 && friendInput.trim() &&
+                        !friends.some((name) => name.includes(friendInput.trim())) && (
+                        <p className="text-xs text-text-secondary font-bold py-1">ما لقينا «{friendInput.trim()}» عند المضافين، اضغط أضف لإضافته</p>
+                      )}
+                    </div>
+
+                    {/* المحادثة تظهر عند الضغط على اللاعب */}
+                    {chatFriend && (
+                      <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 space-y-2">
+                        <p className="font-black text-[#0B1E4B]">💬 محادثتك مع {chatFriend}</p>
+                        <div className="max-h-48 overflow-y-auto space-y-1.5">
+                          {chatMsgs.length === 0 && <p className="text-xs font-bold text-[#475569]">ابدأ المحادثة، قول هلا 👋</p>}
+                          {chatMsgs.map((m: any, i: number) => (
+                            <p key={i} className={`font-bold text-sm rounded-2xl px-3 py-1.5 w-fit max-w-[85%] ${m.from === player1Id.trim() ? 'bg-[#22C55E] text-white mr-auto' : 'bg-[#E2E8F0] text-[#0B1E4B]'}`}>
+                              {m.text}
+                            </p>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input type="text" placeholder="اكتب رسالتك…" value={chatText} maxLength={300}
+                            onChange={(e) => setChatText(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') sendChat() }} className="flex-1 min-w-0" />
+                          <button type="button" onClick={sendChat} className="px-4 py-2 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">ارسال</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Profile Avatar */}
@@ -613,48 +690,6 @@ export default function Home() {
                         <button type="button" onClick={handleLogin} className="px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
                         <button type="button" onClick={handleRegister} className="px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
                       </>}
-                </div>
-                {/* الأصدقاء: دعوة، اتصال، محادثة خاصة */}
-                <div className="border-t border-dark-card pt-3 space-y-2">
-                  <p className="font-black">👥 أصدقاؤك</p>
-                  <div className="flex gap-2">
-                    <input type="text" placeholder="اسم صديقك" value={friendInput} maxLength={50}
-                      onChange={(e) => setFriendInput(e.target.value)} className="flex-1" />
-                    <button type="button" onClick={addFriend} className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">أضف</button>
-                    <button type="button" onClick={copyInvite} className="px-4 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">📩 دعوة</button>
-                  </div>
-                  {friends.length === 0 && <p className="text-xs text-text-secondary font-bold">ما عندك أصدقاء بعد، أضف خويك أو ارسل له رابط الدعوة</p>}
-                  {friends.map((name) => (
-                    <div key={name} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 border-[3px] border-[#06122E]">
-                      <span className={`w-3 h-3 rounded-full ${online[name] ? 'bg-green-500' : 'bg-gray-300'}`} />
-                      <span className="flex-1 font-black text-[#0B1E4B] truncate">{name}</span>
-                      <span className="text-[11px] font-black text-[#475569]">{online[name] ? 'متصل 🟢' : 'غير متصل'}</span>
-                      <button type="button" onClick={() => setChatFriend(chatFriend === name ? '' : name)}
-                        className="px-3 py-1.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-2 border-[#06122E] active:scale-95">💬 محادثة</button>
-                      <button type="button" onClick={() => { setPlayer2Id(name); setInviteMsg(`جاهز تتحدى ${name}؟ اضغط ادخل المزاد 🔨`) }}
-                        className="px-3 py-1.5 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95">⚔️ تحدَّه</button>
-                      <button type="button" onClick={() => removeFriend(name)} className="font-black text-[#BE185D] px-1" aria-label={`حذف ${name}`}>✕</button>
-                    </div>
-                  ))}
-                  {chatFriend && (
-                    <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 space-y-2">
-                      <p className="font-black text-[#0B1E4B]">💬 محادثتك مع {chatFriend}</p>
-                      <div className="max-h-48 overflow-y-auto space-y-1.5">
-                        {chatMsgs.length === 0 && <p className="text-xs font-bold text-[#475569]">ابدأ المحادثة، قول هلا 👋</p>}
-                        {chatMsgs.map((m: any, i: number) => (
-                          <p key={i} className={`font-bold text-sm rounded-2xl px-3 py-1.5 w-fit max-w-[85%] ${m.from === player1Id.trim() ? 'bg-[#22C55E] text-white mr-auto' : 'bg-[#E2E8F0] text-[#0B1E4B]'}`}>
-                            {m.text}
-                          </p>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <input type="text" placeholder="اكتب رسالتك…" value={chatText} maxLength={300}
-                          onChange={(e) => setChatText(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') sendChat() }} className="flex-1" />
-                        <button type="button" onClick={sendChat} className="px-4 py-2 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">ارسال</button>
-                      </div>
-                    </div>
-                  )}
                 </div>
                 {showClubs && (
                   <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">
