@@ -203,10 +203,6 @@ export default function Home() {
             }).catch(() => { /* الخادم يصحى، البيانات المحلية تكفي مؤقتًا */ })
         }
       }
-      if (!localStorage.getItem('mzad-user') && !localStorage.getItem('mazad-player-name')) {
-        const guest = `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
-        localStorage.setItem('mazad-player-name', guest); setPlayer1Id(guest)
-      }
       const savedSession = localStorage.getItem('hanka-session')
       if (savedSession) setSessionCode(savedSession)
       fetch(`${API_BASE}/leaderboard`).then((r) => r.json()).then((j) => setLeaderboard(j?.data || [])).catch(() => {})
@@ -401,6 +397,35 @@ export default function Home() {
     setLoggedIn(false)
     setError('')
     setShowProfile(false)
+  }
+
+  // خانة تسجيل الدخول أول ما يدخل الرابط، وبعد الدخول تظهر واجهة الألعاب
+  if (!loggedIn) {
+    return (
+      <main className="min-h-screen bg-[#0B1E4B] text-white flex items-center justify-center p-4" dir="rtl">
+        <div className="w-full max-w-md rounded-3xl border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] shadow-[0_8px_0_#06122E] p-6 space-y-4 -rotate-1">
+          <div className="text-center space-y-1">
+            <p className="text-6xl">☕</p>
+            <h1 className="text-4xl font-black">جلسة حنكة</h1>
+            <p className="font-bold text-[#475569]">سجّل دخولك وتظهر لك الألعاب والبروفايل والأصدقاء</p>
+          </div>
+          {error && <p className="font-black bg-[#FF4D8D] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
+          {inviteMsg && <p className="font-black bg-[#22C55E] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
+          <input type="text" placeholder="اسم المستخدم 👤" value={player1Id} autoComplete="username" maxLength={50}
+            onChange={(e) => setPlayer1Id(e.target.value)} className="w-full text-lg font-black text-center" />
+          <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password" maxLength={64}
+            onChange={(e) => setPassword(e.target.value)} className="w-full text-lg font-black text-center"
+            onKeyDown={(e) => { if (e.key === 'Enter') handleLogin() }} />
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={handleLogin}
+              className="px-5 py-3.5 rounded-full font-black text-lg bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
+            <button type="button" onClick={handleRegister}
+              className="px-5 py-3.5 rounded-full font-black text-lg bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
+          </div>
+          <p className="text-center text-xs font-bold text-[#475569]">حساب واحد ثابت لكل الألعاب: مزاد المحنكين · تحدي الصور · تخمين الصور · حصة الفنية</p>
+        </div>
+      </main>
+    )
   }
 
   return (
@@ -630,7 +655,7 @@ export default function Home() {
                 return <button type="button" onClick={() => router.push(rec[1])}
                   className="px-4 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">نرشح لك: {rec[0]} ▶️</button>
               })()}
-              <p className="text-xs font-bold">دخولك كضيف فوري باسمك المحفوظ، والحساب يحفظ نقاطك وأصدقاءك.</p>
+              <p className="text-xs font-bold">حسابك يحفظ نقاطك وأصدقاءك وبروفايلك.</p>
             </div>
             <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
               <p className="font-black text-lg">☕ غرفة جلستنا</p>
