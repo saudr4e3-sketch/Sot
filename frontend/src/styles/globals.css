@@ -1,93 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
 @import 'tailwindcss/base';
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-/* MASTER DIRECTIVE: Visual System Compliance & Kalak-inspired Gaming Aesthetics */
+/*
+ * Graphics step 1 — warm board-game identity:
+ * cream background, dark brown text, gold primary actions,
+ * emerald success. Original assets only; no reference-site
+ * logo, images, icons, or text are used.
+ */
 :root {
-  /* Carbon Black & Deep Navy Background */
-  --color-dark-bg: #0F1419;
-  --color-dark-bg-alt: #1A1F2E;
-  --color-dark-card: #2C2C3E;
-  
-  /* Muted Terracotta - Primary Action */
-  --color-accent-terracotta: #D4714D;
-  --color-accent-terracotta-hover: #E88561;
-  --color-accent-terracotta-shadow: #8C3E25;
-  
-  /* Text Colors */
-  --color-text-primary: #E8E8E8;
-  --color-text-secondary: #A0A0A0;
+  --color-cream: #f2e3be;
+  --color-cream-light: #fff8e8;
+  --color-surface: #fbf3de;
+  --color-cocoa: #2b1a0e;
+  --color-cocoa-soft: #3b2413;
+  --color-gold: #d99a2b;
+  --color-gold-light: #f7c65c;
+  --color-gold-deep: #b9822e;
+  --color-gold-shadow: #8a5a14;
+  --color-emerald: #0e6b57;
+  --color-beige: #d9c49a;
+  --color-text-primary: #2b1a0e;
+  --color-text-secondary: #6b4a2a;
 }
 
-/* Global Styles & Kalak SVG Background Pattern */
 * {
   @apply transition-colors duration-200;
 }
 
 body {
   @apply bg-dark-bg text-text-primary font-sans antialiased;
-  /* نقش لعبة كلك مطبق بالكامل بألوان مشرو الكحلي الداكن */
-  background-color: #0F1419;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44.8829' height='48.963' viewBox='0 0 44.8829 48.963'%3E%3Cpath d='M18.498 -29.207 A2.697 2.697 0 0 1 18.498 -25.393 L-0.565 -6.329 A2.697 2.697 0 0 1 -4.379 -6.329 L-23.443 -25.393 A2.697 2.697 0 0 1 -23.443 -29.207 L-4.379 -48.271 A2.697 2.697 0 0 1 -0.565 -48.271Z' fill='%231A1F2E'/%3E%3C/svg%3E");
-  background-size: 45px 49px;
+  background-color: var(--color-cream);
+  /* Subtle original dot pattern so the cream never looks empty */
+  background-image: radial-gradient(rgba(185, 130, 46, 0.14) 1.2px, transparent 1.3px);
+  background-size: 26px 26px;
 }
 
 html {
   scroll-behavior: smooth;
 }
 
-/* Scrollbar Styling */
+h1, h2, h3 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-dark-bg-alt;
+  background: var(--color-surface);
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-accent-terracotta rounded-full;
+  background: var(--color-gold);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-accent-terracotta-hover;
+  background: var(--color-gold-deep);
 }
 
-/* Card Component Base - مقتبس من إطارات بطاقات كلك */
+/* Cards: rounded game pieces with a gold-beige frame */
 .card {
-  background-color: var(--color-dark-card);
-  border: 2px solid var(--color-dark-bg-alt);
-  border-radius: 12px;
-  box-shadow: inset 0px 2px 0px 0px rgba(255, 255, 255, 0.1), 0px 4px 10px rgba(0, 0, 0, 0.4);
+  background-color: var(--color-cream-light);
+  border: 2px solid var(--color-beige);
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgba(43, 26, 14, 0.14);
   @apply transition-all duration-200;
 }
 
 .card:hover {
-  border-color: var(--color-accent-terracotta);
-  box-shadow: inset 0px 2px 0px 0px rgba(255, 255, 255, 0.2), 0px 6px 16px rgba(0, 0, 0, 0.6);
+  border-color: var(--color-gold-deep);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(185, 130, 46, 0.28);
 }
 
-/* Button Components - أزرار مجسمة 3D مستوحاة من تفاعلات أزرار كلك */
+/* Primary button: gold capsule with a solid bottom edge */
 .btn-primary {
-  background-color: var(--color-accent-terracotta);
-  color: #FFFFFF;
-  font-weight: 600;
-  border: 2px solid #000000;
-  border-radius: 8px;
-  padding: 0.5rem 1rem;
-  /* الإضاءة العلوية مع ظل البروز السفلي */
-  box-shadow: inset 0px 2px 0px 0px rgba(255, 255, 255, 0.35), 0px 4px 0px 0px var(--color-accent-terracotta-shadow);
-  transition: all 0.1s ease-in-out;
+  background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold));
+  color: var(--color-cocoa);
+  font-weight: 800;
+  border: 2px solid var(--color-gold-deep);
+  border-radius: 999px;
+  padding: 0.6rem 1.4rem;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 0 var(--color-gold-shadow);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
 }
 
 .btn-primary:hover {
-  background-color: var(--color-accent-terracotta-hover);
+  filter: brightness(1.05);
 }
 
 .btn-primary:active {
   transform: translateY(3px);
-  box-shadow: inset 0px 1px 0px 0px rgba(255, 255, 255, 0.2), 0px 1px 0px 0px var(--color-accent-terracotta-shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 0 var(--color-gold-shadow);
 }
 
 .btn-primary:disabled {
@@ -97,60 +108,103 @@ html {
 }
 
 .btn-secondary {
-  background-color: var(--color-dark-card);
-  color: var(--color-accent-terracotta);
-  font-weight: 600;
-  border: 2px solid var(--color-accent-terracotta);
-  border-radius: 8px;
-  padding: 0.5rem 1rem;
-  box-shadow: inset 0px 2px 0px 0px rgba(255, 255, 255, 0.1), 0px 3px 0px 0px rgba(0, 0, 0, 0.35);
-  transition: all 0.1s ease-in-out;
+  background-color: var(--color-cream-light);
+  color: var(--color-cocoa);
+  font-weight: 700;
+  border: 2px solid var(--color-beige);
+  border-radius: 999px;
+  padding: 0.6rem 1.4rem;
+  box-shadow: 0 3px 0 rgba(43, 26, 14, 0.18);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
 .btn-secondary:hover {
-  background-color: var(--color-dark-bg-alt);
+  border-color: var(--color-gold-deep);
 }
 
 .btn-secondary:active {
   transform: translateY(2px);
-  box-shadow: 0px 1px 0px 0px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 0 rgba(43, 26, 14, 0.18);
 }
 
 .btn-tertiary {
-  @apply px-4 py-2 bg-transparent hover:bg-dark-card text-text-secondary hover:text-text-primary rounded-btn font-semibold transition-all;
+  @apply px-4 py-2 bg-transparent text-text-secondary hover:text-text-primary rounded-btn font-bold transition-all;
 }
 
-/* Input Styling - حقول إدخال بارزة ومريحة للعرض */
+/* Inputs: light, rounded, gold focus ring */
 input, textarea {
-  background-color: var(--color-dark-bg-alt);
-  border: 2px solid var(--color-dark-card);
+  background-color: var(--color-cream-light);
+  border: 2px solid var(--color-beige);
   color: var(--color-text-primary);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  box-shadow: inset 0px 2px 4px rgba(0, 0, 0, 0.5);
-  transition: all 0.2s ease-in-out;
+  border-radius: 16px;
+  padding: 0.6rem 0.9rem;
+  box-shadow: inset 0 2px 4px rgba(43, 26, 14, 0.08);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:focus, textarea:focus {
   outline: none;
-  border-color: var(--color-accent-terracotta);
-  box-shadow: inset 0px 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(212, 113, 77, 0.3);
+  border-color: var(--color-gold-deep);
+  box-shadow: inset 0 2px 4px rgba(43, 26, 14, 0.08), 0 0 0 3px rgba(247, 198, 92, 0.45);
 }
 
-/* Animations */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+/*
+ * Auction state helpers (visual only — wire them to existing
+ * bid state in a later step; no game logic lives here).
+ */
+.bid-leading {
+  outline: 3px solid var(--color-emerald);
+  outline-offset: 2px;
+}
+
+.bid-outbid {
+  outline: 3px solid #c63b2a;
+  outline-offset: 2px;
+  animation: bid-shake 0.3s ease-in-out;
+}
+
+@keyframes bid-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(3px); }
+  75% { transform: translateX(-3px); }
+}
+
+/* Tilted "sold" stamp overlay for a won player card */
+.sold-stamp {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  background: var(--color-emerald);
+  color: #fff8e8;
+  font-weight: 900;
+  font-size: 1.5rem;
+  padding: 0.25rem 1.4rem;
+  border: 3px solid #fff8e8;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(14, 107, 87, 0.45);
+  pointer-events: none;
+  z-index: 20;
+  animation: sold-stamp-in 0.35s cubic-bezier(.2,.9,.25,1.2);
+}
+
+@keyframes sold-stamp-in {
+  from { transform: translate(-50%, -50%) rotate(-14deg) scale(1.8); opacity: 0; }
+  to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; }
 }
 
 .spinner {
   @apply inline-block animate-spin;
 }
 
-/* Responsive Utilities */
 @media (max-width: 640px) {
   body {
     @apply text-sm;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bid-outbid, .sold-stamp {
+    animation: none;
   }
 }
