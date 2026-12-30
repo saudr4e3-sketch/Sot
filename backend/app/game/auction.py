@@ -349,7 +349,7 @@ class OSMDualBattle:
         inc = self._bot_increment(session, cap)
         nxt = session["current_bid"] + inc
         # تأخير بشري قصير حتى لا يبدو الرد آليًا فوريًا
-        time.sleep(random.uniform(0.5, 1.2))
+        time.sleep(random.uniform(0.25, 0.6))
         if nxt <= cap and random.random() < 0.92:
             session["current_bid"] = nxt
             session["highest_bidder"] = "Bot_AI"
