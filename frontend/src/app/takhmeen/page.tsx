@@ -33,7 +33,7 @@ const PUZZLES: Puzzle[] = [
   { parts: ['📷', '📱'], answer: 'كاميرا جوال', aliases: ['كاميرا الجوال'], cat: 'تقنية', hint2: 'تصوّر بها كل يوم' },
   { parts: ['🎧', '👂'], answer: 'سماعات أذن', aliases: ['سماعة'], cat: 'تقنية', hint2: 'تسمع بها بدون إزعاج' },
   { parts: ['👟', '🏅'], answer: 'حذاء رياضي', aliases: ['جزمة رياضية'], cat: 'لبس', hint2: 'للجري والتمرين' },
-  { parts: ['🍦', '🍫'], answer: 'آيسكريم شوكولاتة', aliases: ['ايسكريم شوكولاته'], cat: 'حلا', hint2: 'بارد وبني وحلو' },
+  { parts: ['🍦', '🍫'], answer: 'آيسكريم شوكولاتة', aliases: ['ايسكريم شوكولاته', 'آيس كريم شوكولاتة', 'ايس كريم شوكولاته', 'آيس كريم', 'ايس كريم', 'ايسكريم', 'بوظة شوكولاتة'], cat: 'حلا', hint2: 'بارد وبني وحلو' },
   { parts: ['🎂', '🎉'], answer: 'كيكة عيد ميلاد', aliases: ['كيكة ميلاد'], cat: 'حلا', hint2: 'عليها شموع وتُقطع بالاحتفال' },
   { parts: ['☂️', '🌧️'], answer: 'مظلة مطر', aliases: ['مظلة'], cat: 'أغراض', hint2: 'تحميك إذا نزل المطر' },
   { parts: ['🧍', '❄️'], answer: 'رجل ثلج', aliases: ['رجل الثلج'], cat: 'شتاء', hint2: 'يُبنى في الثلج وأنفه جزرة' },
@@ -58,7 +58,10 @@ function norm(s: string) {
   return s.trim().toLowerCase()
     .replace(/[ً-ٰٟ]/g, '').replace(/ـ/g, '')
     .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
+    .replace(/[؟?!.،,]/g, ' ')
+    .split(/\s+/).filter(Boolean)
+    .map((w) => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w))
+    .join(' ')
 }
 function edit1(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false
@@ -72,9 +75,11 @@ function edit1(a: string, b: string) {
 function isCorrect(guess: string, p: Puzzle) {
   const g = norm(guess)
   if (!g) return false
+  const gFlat = g.replace(/\s/g, '')
   return [p.answer, ...(p.aliases || [])].some((a) => {
     const t = norm(a)
-    return g === t || (t.length >= 4 && edit1(g, t))
+    const tFlat = t.replace(/\s/g, '')
+    return g === t || gFlat === tFlat || (t.length >= 4 && edit1(g, t)) || (tFlat.length >= 4 && edit1(gFlat, tFlat))
   })
 }
 function shuffled<T>(arr: T[]) {
@@ -125,11 +130,17 @@ export default function Takhmeen() {
       setSolved({ who: who === 'red' ? 'الأحمر 🔴' : who === 'blue' ? 'الأزرق 🔵' : 'أنت 🏆', pts: value })
       setMsg('')
     } else {
-      if (who === 'red') setRed(Math.max(0, red - 2))
-      else if (who === 'blue') setBlue(Math.max(0, blue - 2))
-      else setSolo(Math.max(0, solo - 2))
+      const before = who === 'red' ? red : who === 'blue' ? blue : solo
+      const deducted = Math.min(2, before)
+      if (who === 'red') setRed(red - deducted)
+      else if (who === 'blue') setBlue(blue - deducted)
+      else setSolo(solo - deducted)
       setGuess('')
-      setMsg('❌ غلط! نقصت نقطتين، جرّب مرة ثانية')
+      setMsg(deducted === 2
+        ? '❌ غلط! نقصت نقطتين، جرّب مرة ثانية'
+        : deducted === 1
+          ? '❌ غلط! نقصت نقطة وحدة، جرّب مرة ثانية'
+          : '❌ غلط! ما نقص شي لأن نقاطك صفر، جرّب مرة ثانية')
     }
   }
   const awardReveal = (who: 'red' | 'blue' | 'none') => {
@@ -172,6 +183,8 @@ export default function Takhmeen() {
               <div className={`${card} !p-3 bg-[#38BDF8] text-[#0B1E4B]`}>{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
             </section>
 
+            {msg && <p className="w-full rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{msg}</p>}
+
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
             <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-8 lg:col-span-3`}>
               <div dir="rtl" className="flex items-center justify-center gap-3 sm:gap-5 flex-wrap">
@@ -184,8 +197,6 @@ export default function Takhmeen() {
               </div>
               <p className="font-black mt-4 text-[#475569]">اقرأ من اليمين لليسار 👉 ادمج الأصوات</p>
             </section>
-
-            {msg && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{msg}</p>}
 
             {solved ? (
               <section className={`${card} bg-[#22C55E] text-center space-y-2 lg:col-span-2`}>

@@ -263,7 +263,7 @@ def guess_matches(guess: str, item) -> bool:
 # ---------- الحكم الذكي: فهم أسئلة حرة عربي/عامي + تخمين قريب ----------
 _ATTR_WORDS = {
     "alive": ["حي", "يتحرك", "يتنفس", "يمشي", "يطير", "يسبح", "روح", "حيوان", "طير", "طائر", "انسان", "إنسان", "بشر"],
-    "edible": ["يؤكل", "ينوكل", "يناكل", "ياكل", "أكل", "اكل", "طعام", "يشرب", "ينشرب", "مشروب", "فاكهة", "فاكهه", "خضار", "حلا", "وجبة", "وجبه"],
+    "edible": ["يؤكل", "ينوكل", "تنوكل", "يناكل", "تتاكل", "ياكل", "تاكل", "أكل", "اكل", "طعام", "يشرب", "تشرب", "ينشرب", "تنشرب", "مشروب", "فاكهة", "فاكهه", "خضار", "حلا", "وجبة", "وجبه", "أكلة", "اكله"],
     "home": ["بيت", "منزل", "داخل", "غرفة", "غرفه", "مطبخ", "مجلس", "يلبس", "تلبس", "لبس", "أثاث", "اثاث"],
     "big": ["كبير", "كبيره", "ضخم", "عملاق", "طويل", "واسع", "ثقيل"],
     "nature": ["طبيعة", "طبيعه", "برا", "خارج", "بر", "صحراء", "بحر", "سماء", "شجرة", "شجره", "نبات"],
@@ -278,20 +278,21 @@ _NO_WORDS = {"لا", "لأ", "كلا", "no", "❌"}
 
 def parse_free_question(text: str):
     """يربط سؤالًا حرًا بصفة قابلة للفحص. يرجع (key, negated) أو None."""
-    t = _norm(text)
+    t = _norm(re.sub(r"[؟?!.،,]", " ", text or ""))
     if not t:
         return None
-    # صغير = عكس كبير
-    if any(w in t for w in _SMALL_WORDS):
+    # صغير = عكس كبير (الكلمات تُطبّع مثل النص: يؤكل ← يوكل)
+    if any(_norm(w) in t for w in _SMALL_WORDS):
         return ("big", True)
     best, best_len = None, 0
     for key, words in _ATTR_WORDS.items():
         for w in words:
-            if w in t and len(w) > best_len:
-                best, best_len = key, len(w)
+            nw = _norm(w)
+            if nw and nw in t and len(nw) > best_len:
+                best, best_len = key, len(nw)
     if not best:
         return None
-    negated = any(n in t for n in _NEG_WORDS)
+    negated = any(_norm(n) in t for n in _NEG_WORDS)
     return (best, negated)
 
 def _phonetic(s: str) -> str:
