@@ -88,12 +88,127 @@ _RAW = [
     ("مسجد", ["جامع"], "🕌", "Mosque.jpg", "home big", "مكان الصلاة"),
 ]
 
+# بنك مميز متداول خليجيًا/سعوديًا + مشاهير وشخصيات معروفة.
+# الصور من ويكيميديا كومنز حرة الترخيص فقط، والشخصيات المحمية تُمثَّل
+# بإيموجي بأسلوبنا (emoji:) لا بلقطات أو صور أصحابها.
+_RAW2 = [
+    # سعودي / خليجي
+    ("دلة قهوة", ["دلة", "دله", "قهوة عربية"], "☕", "A_dallah_a_traditional_Arabic_coffee_pot_with_cups_and_coffee_beans.jpg", "home edible", "تصب منها القهوة السعودية للضيوف"),
+    ("تمر", ["رطب", "سكري"], "🌴", "Dates_fruit.jpg", "edible nature home", "حلو النخلة مع القهوة"),
+    ("شماغ", ["غترة", "غتره", "كوفية"], "🧕", "In_Conversation,_Yemen_(12694670333).jpg", "home", "يلبسه الرجال على الراس"),
+    ("ثوب", ["دشداشة", "دشداشه"], "👕", "Dishdasha.jpg", "home", "لبس الرجال اليومي بالخليج"),
+    ("عباية", ["عبايه"], "🧕", "Islamic_Clothing_Abaya.jpg", "home", "لبس النساء الأسود غالبًا"),
+    ("خنجر", ["جنبية", "جنبيه"], "🗡️", "Jambiya.jpg", "home", "سلاح أبيض تراثي منحني"),
+    ("سبحة", ["مسبحة", "مسبحه"], "📿", "Masbaha.jpg", "home", "تسبح بها بعد الصلاة"),
+    ("مسواك", [], "🪥", "Mishwak.jpg", "home nature", "عود تنظيف الأسنان"),
+    ("حناء", ["حنة", "حنه"], "🌿", "Henna_on_foot_in_Morocco.jpg", "home nature", "نقش أحمر على اليد"),
+    ("فانوس رمضان", ["فانوس"], "🏮", "Lanterns_from_below.JPG", "home", "ينور ليالي رمضان"),
+    ("خيمة بدوية", ["خيمة", "خيمه", "بيت شعر"], "⛺", "Bedouin_Tent,_Syrian_Desert_(5079932783).jpg", "home big nature", "بيت أهل البر"),
+    ("سفينة شراعية", ["دهو", "سفينة", "مركب شراعي"], "⛵", "Dhow_boat_Zanzibar.jpg", "vehicle big nature", "مركب الغوص القديم"),
+    ("حصان عربي", ["حصان", "خيل"], "🐴", "Halterstandingshotarabianone.jpg", "alive big nature", "أصيل وسريع"),
+    ("سباق هجن", ["هجن", "سباق جمال"], "🐪", "DSC_5340_Camel_race_2.jpg", "alive big nature", "رياضة تراثية بالصحراء"),
+    ("عود", ["عود بخور"], "🪵", "emoji:🪵", "home nature", "يتبخر به المجلس"),
+    ("مبخرة", ["مبخره", "مدخنة"], "♨️", "emoji:♨️", "home", "يحط فيها البخور"),
+    ("عقال", [], "⚫", "emoji:⚫", "home", "أسود فوق الشماغ"),
+    # أكلات متداولة
+    ("كبسة", ["كبسه"], "🍚", "Kabsa.jpg", "edible home", "رز ودجاج أو لحم، ملكة السفرة السعودية"),
+    ("مندي", [], "🍖", "Mandi_pit_from_inside.jpg", "edible home", "لحم يندفن بالحفرة"),
+    ("مطبق", [], "🥟", "Mutabbaq.jpg", "edible home", "عجينة محشية مقلية حجازية"),
+    ("سليق", [], "🍚", "The_Hijazi_Saleeg.jpg", "edible home", "رز أبيض بالحليب من الطائف"),
+    ("مجبوس", ["مكبوس"], "🍚", "Machboos.JPG", "edible home", "رز خليجي بالبهارات"),
+    ("بلاليط", [], "🍝", "Balaleet_2019.jpg", "edible home", "شعيرية حلوة مع بيض"),
+    ("سمبوسة", ["سمبوسه"], "🥟", "Samosa_4.jpg", "edible home", "مثلثات رمضان"),
+    ("لقيمات", ["لقيمات بالعسل"], "🍯", "Lokma123.jpg", "edible home", "كرات حلوة مقلية"),
+    ("شاورما", ["شاورمه"], "🌯", "Shawarma_2.jpg", "edible home", "سيخ يدور وساندويتش"),
+    ("فلافل", ["طعمية", "طعميه"], "🧆", "Falafel_1.JPG", "edible home", "كرات حمص مقلية"),
+    ("حمص", [], "🥣", "Lebanese_style_hummus.jpg", "edible home", "غمسة بالطحينة وزيت الزيتون"),
+    ("كنافة", ["كنافه"], "🧀", "Künefe.jpg", "edible home", "حلا جبن وشعيرية وقطر"),
+    ("بقلاوة", ["بقلاوه"], "🍯", "Baklava(1).png", "edible home", "طبقات وفستق وعسل"),
+    ("معمول", [], "🍪", "Mamoul_biscotti_libanesi.jpg", "edible home", "حلا العيد بالتمر"),
+    ("شكشوكة", ["شكشوكه"], "🍳", "Shakshuka_by_Calliopejen1.jpg", "edible home", "بيض بصلصة طماطم"),
+    ("فول", ["فول مدمس"], "🫘", "Ful_medames_(arabic_meal).jpg", "edible home", "فطور شعبي بالزيت"),
+    ("تبولة", ["تبوله"], "🥗", "Tabouleh_1.JPG", "edible home nature", "سلطة بقدونس وبرغل"),
+    ("فتوش", [], "🥗", "Fattoush_mixed-salad.jpg", "edible home nature", "سلطة وخبز محمص"),
+    ("منسف", [], "🍖", "Mansaf,_the_traditional_dish_of_Jordan.jpg", "edible home big", "لحم وجميد أردني"),
+    ("هريس", [], "🥣", "Armenian_Harisa.JPG", "edible home", "قمح ولحم مهروس"),
+    ("شاي كرك", ["كرك"], "🍵", "Chai_In_Sakora.jpg", "edible home", "شاي بالحليب والهيل"),
+    ("فيمتو", [], "🥤", "Vimto_Can.jpg", "edible home", "مشروب رمضان البنفسجي"),
+    # معالم
+    ("الكعبة", ["الكعبه", "بيت الله"], "🕋", "The_Ka'ba,_Great_Mosque_of_Mecca,_Saudi_Arabia_(4).jpg", "place big home", "قبلة المسلمين بمكة"),
+    ("المسجد النبوي", ["الحرم النبوي"], "🕌", "Masjid_Nabawi_The_Prophet's_Mosque,_Madina.jpg", "place big home", "بالمدينة المنورة وقبته خضراء"),
+    ("برج المملكة", ["برج المملكه"], "🏙️", "Kingdom_Centre_Riyadh_2024.jpeg", "place big", "برج الرياض أبو فتحة"),
+    ("قلعة المصمك", ["المصمك"], "🏰", "Masmak_Fort_(12753717253).jpg", "place big home", "قلعة طينية تاريخية بالرياض"),
+    ("نافورة جدة", ["نافورة الملك فهد"], "⛲", "King_Fahd’s_Fountain.jpg", "place big nature", "أعلى نافورة على البحر بجدة"),
+    ("أبراج البيت", ["برج الساعة", "ساعة مكة"], "🕐", "Abraj_Al_Bait_Tower.jpg", "place big", "ساعة عملاقة جنب الحرم"),
+    ("برج خليفة", ["برج خليفه"], "🏙️", "Burj_Khalifa_(worlds_tallest_building)_and_the_Dubai_skyline_(25781049892).jpg", "place big", "أطول برج بالعالم بدبي"),
+    ("أهرامات الجيزة", ["الأهرامات", "الاهرامات", "هرم"], "🔺", "emoji:🔺", "place big nature", "عجائب مصر القديمة"),
+    ("برج إيفل", ["ايفل"], "🗼", "emoji:🗼", "place big", "رمز باريس الحديدي"),
+    # مشاهير بصور حرة
+    ("كريستيانو رونالدو", ["رونالدو", "الدون", "CR7"], "⚽", "Cristiano_Ronaldo_Croatia_v_Portugal_2_July_2026-075_(cropped).jpg", "alive person", "نجم النصر البرتغالي"),
+    ("ميسي", ["ليونيل ميسي"], "⚽", "Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg", "alive person", "الأرجنتيني صاحب الكرات الذهبية"),
+    ("محمد صلاح", ["صلاح", "مو صلاح"], "⚽", "Mohamed_Salah_2018.jpg", "alive person", "فخر العرب بليفربول"),
+    ("نيمار", [], "⚽", "20180610_FIFA_Friendly_Match_Austria_vs._Brazil_Neymar_850_1705.jpg", "alive person", "البرازيلي المهاري"),
+    ("مبابي", ["كيليان مبابي"], "⚽", "Kylian_Mbappe_France_v_Senegal_16_June_2026-391_(cropped).jpg", "alive person", "الفرنسي السريع"),
+    ("هالاند", ["إيرلينغ هالاند"], "⚽", "Erling_Braut_Haaland_Norway.jpg", "alive person", "وحش مانشستر سيتي النرويجي"),
+    ("محمد عبده", ["فنان العرب"], "🎤", "Mohammed_Abdu.jpg", "alive person", "فنان العرب السعودي"),
+    ("راشد الماجد", [], "🎤", "Rashed_Al-Majed_(cropped).jpg", "alive person", "مطرب خليجي مشهور"),
+    ("عمرو دياب", ["الهضبة"], "🎤", "Amr_Abdul_Baset_Diab.jpg", "alive person", "الهضبة المصري"),
+    ("نانسي عجرم", [], "🎤", "Nancy_Ajram_signing_ceremony.jpg", "alive person", "مطربة لبنانية"),
+    ("هيفاء وهبي", [], "🎤", "Haifa_Wahbe.jpg", "alive person", "مطربة لبنانية"),
+    ("ناصيف زيتون", [], "🎤", "ناصيف_زيتون_07.jpg", "alive person", "مطرب سوري"),
+    ("توم كروز", [], "🎬", "Tom_Cruise_at_53rd_Saturn_Awards_2026-01.jpg", "alive person", "نجم مهمة مستحيلة"),
+    ("ويل سميث", [], "🎬", "201205025-0812a_Will_Smith.jpg", "alive person", "نجم هوليوود الأسمر"),
+    ("ذا روك", ["دوين جونسون"], "💪", "Dwayne_Johnson-1764_(4x5_cropped_with_moderate_headroom).jpg", "alive person big", "المصارع الممثل العضلات"),
+    ("جاكي شان", [], "🥋", "Jackie_Chan_2002.jpg", "alive person", "نجم الكونغ فو الكوميدي"),
+    ("شاروخان", ["شاه روخ خان"], "🎬", "Shah_Rukh_Khan_graces_the_launch_of_the_new_Santro.jpg", "alive person", "ملك بوليوود"),
+    ("مايكل جاكسون", ["ملك البوب"], "🕺", "Michael_Jackson_1983_(3x4_cropped)_(contrast).jpg", "person", "ملك البوب ورقصة القمر"),
+    ("ألبرت أينشتاين", ["أينشتاين", "اينشتاين"], "🧠", "Albert_Einstein_Head_cleaned.jpg", "person", "عبقري النسبية وشعره منفوش"),
+    ("تايلور سويفت", [], "🎤", "Taylor_Swift_at_the_2023_MTV_Video_Music_Awards_(3).png", "alive person", "مطربة أمريكية عالمية"),
+    ("أديل", [], "🎤", "Adele_2016.jpg", "alive person", "صوت بريطاني قوي"),
+    ("إيمينيم", [], "🎤", "Eminem_2021_Color_Corrected.jpg", "alive person", "ملك الراب الأبيض"),
+    # شخصيات وأعمال معروفة بتمثيل آمن (إيموجي بأسلوبنا أو ملكية عامة)
+    ("هاري بوتر", [], "🪄", "emoji:🪄", "person", "الساحر أبو نظارة وندبة"),
+    ("سبونج بوب", ["سبونجبوب"], "🧽", "emoji:🧽", "alive person nature", "إسفنجة صفراء بقاع البحر"),
+    ("توم وجيري", [], "🐱", "emoji:🐱🐭", "alive person", "قط وفأر يطاردون بعض"),
+    ("كونان", ["المحقق كونان"], "🔍", "emoji:🔍", "person", "محقق صغير بنظارة"),
+    ("ناروتو", [], "🍥", "emoji:🍥", "person", "نينجا أشقر يحب الرامن"),
+    ("لوفي", ["مونكي دي لوفي"], "🏴‍☠️", "emoji:🏴‍☠️", "person", "قرصان القبعة القشية المطاطي"),
+    ("غوكو", [], "🐉", "emoji:🐉", "person", "سايان شعر ذهبي"),
+    ("سوبرمان", [], "🦸", "emoji:🦸", "person big", "بطل يطير وعباءة حمراء"),
+    ("باتمان", [], "🦇", "emoji:🦇", "person", "بطل الوطواط الليلي"),
+    ("سبايدرمان", ["الرجل العنكبوت"], "🕷️", "emoji:🕷️", "person", "يتسلق الجدران بالشباك"),
+    ("ماريو", [], "🍄", "emoji:🍄", "person", "سباك أحمر يجمع العملات"),
+    ("بيكاتشو", [], "⚡", "emoji:⚡", "alive person nature", "بوكيمون أصفر كهربائي"),
+    ("شريك", [], "🧅", "emoji:🧅", "person big", "غول أخضر طيب"),
+    ("فروزن", ["إلسا", "ملكة الثلج"], "❄️", "emoji:❄️", "person nature", "ملكة الثلج تغني"),
+    ("لعبة الحبار", ["سكويد قيم"], "🦑", "emoji:🦑", "person", "مسلسل كوري ألعاب قاتلة"),
+    ("تايتانيك", [], "🚢", "RMS_Titanic_3_(cropped_to_ship).jpg", "vehicle big nature", "سفينة غرقت بجبل جليد"),
+    ("شرلوك هولمز", ["هولمز"], "🕵️", "Sherlock_Holmes_Portrait_Paget.jpg", "person", "أشهر محقق بريطاني"),
+    ("دراكولا", [], "🧛", "emoji:🧛", "person", "مصاص دماء يخاف الشمس"),
+    ("ميكي ماوس", ["ميكي"], "🐭", "emoji:🐭", "alive person", "فأر ديزني الأشهر"),
+]
+
+
+def _image_url(file, emoji):
+    if file.startswith("emoji:"):
+        # تمثيل آمن بأسلوبنا للشخصيات المحمية: بطاقة إيموجي كبيرة
+        import urllib.parse as _up
+        svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'>"
+               "<rect width='800' height='600' fill='#FFC800'/>"
+               f"<text x='400' y='360' font-size='240' text-anchor='middle'>{emoji}</text></svg>")
+        return "data:image/svg+xml;charset=utf-8," + _up.quote(svg)
+    if file.startswith("http"):
+        return file
+    import urllib.parse as _up
+    return IMG.format(_up.quote(file))
+
+
 BANK = [
     {
         "id": i, "name": name, "aliases": aliases, "emoji": emoji,
-        "image": IMG.format(file), "attrs": set(attrs.split()), "hint": hint,
+        "image": _image_url(file, emoji), "attrs": set(attrs.split()), "hint": hint,
     }
-    for i, (name, aliases, emoji, file, attrs, hint) in enumerate(_RAW)
+    for i, (name, aliases, emoji, file, attrs, hint) in enumerate(_RAW + _RAW2)
 ]
 
 QUICK_QUESTIONS = [
@@ -103,6 +218,8 @@ QUICK_QUESTIONS = [
     {"key": "big", "text": "هل هو كبير الحجم؟"},
     {"key": "nature", "text": "هل هو من الطبيعة؟"},
     {"key": "vehicle", "text": "هل هو وسيلة نقل؟"},
+    {"key": "person", "text": "هل هو شخص أو شخصية مشهورة؟"},
+    {"key": "place", "text": "هل هو مكان أو معلم معروف؟"},
 ]
 Q_TEXT = {q["key"]: q["text"] for q in QUICK_QUESTIONS}
 
