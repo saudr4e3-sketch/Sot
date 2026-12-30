@@ -1,507 +1,363 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 
-const normalizeWsBase = (base?: string) => {
-  if (!base) {
-    if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-      return `wss://${window.location.host}`;
-    }
-    return `ws://localhost:8000`;
-  }
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '');
+const WS_BASE = (process.env.NEXT_PUBLIC_WS_URL || 'https://osm-fut-backend.onrender.com')
+  .replace(/\/+$/, '')
+  .replace(/^https:\/\//, 'wss://')
+  .replace(/^http:\/\//, 'ws://');
 
-  const trimmed = base.trim().replace(/\/+$/g, '').replace(/\/api\/?$/i, '');
-  if (trimmed.startsWith('ws://') || trimmed.startsWith('wss://')) return trimmed;
-  if (trimmed.startsWith('https://')) return `wss://${trimmed.replace(/^https:\/\//, '')}`;
-  if (trimmed.startsWith('http://')) {
-    if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-      return `wss://${trimmed.replace(/^http:\/\//, '')}`;
-    }
-    return `ws://${trimmed.replace(/^http:\/\//, '')}`;
-  }
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    return `wss://${trimmed}`;
-  }
-  return `ws://${trimmed}`;
+const POS_AR: Record<string, string> = {
+  GK: 'حارس مرمى', DEF: 'مدافع', MID: 'خط وسط', ATT: 'مهاجم', MGR: 'مدرب', COACH: 'مدرب',
 };
-
-const WS_PATH = (base: string | undefined, sessionId: string, playerId: string) => {
-  const wsBase = normalizeWsBase(base);
-  return `${wsBase}/api/ws/game/${sessionId}/${playerId}`;
-};
-
-const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || undefined;
-
-function formatMoney(val?: number | null) {
-  if (!val && val !== 0) return '0M';
-  return `${Math.round(val)}M`;
-}
+const money = (v: any) => `${Math.round(Number(v) || 0)}M`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function GamePage() {
   const params = useParams();
-  const player1 = (params?.player1 as string) || '';
-  const player2 = (params?.player2 as string) || '';
-
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  const player1 = decodeURIComponent((params?.player1 as string) || 'لاعب1');
+  const player2 = decodeURIComponent((params?.player2 as string) || 'Goat_Bot');
+  const vsBot = ['Goat_Bot', 'Bot_AI'].includes(player2);
+  const opponentLabel = vsBot ? 'البوت 🤖' : player2;
 
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [gameState, setGameState] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<any>(null);
+  const [phase, setPhase] = useState<'waking' | 'playing' | 'error'>('waking');
+  const [wakeMsg, setWakeMsg] = useState('جاري إيقاظ الخادم… قد يأخذ دقيقة أول مرة');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState(30);
+  const [match, setMatch] = useState<any>(null);
+  const [commentaryShown, setCommentaryShown] = useState(0);
+  const suffixRef = useRef(Math.random().toString(36).slice(2, 8));
+  const startedRef = useRef(false);
+  const matchRequestedRef = useRef(false);
+  const stateRef = useRef<any>(null);
+  stateRef.current = state;
 
-  const [bidInput, setBidInput] = useState<string>('');
-  const [secondsLeft, setSecondsLeft] = useState<number>(30);
-  const [isConnected, setIsConnected] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
-  const prevHighestRef = useRef<number>(0);
-  const expiryHandledRef = useRef<boolean>(false);
+  const fetchState = useCallback(async (sid: string) => {
+    const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/state`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('state');
+    const j = await r.json();
+    const s = j?.data || j;
+    setState(s);
+    return s;
+  }, []);
 
-  // reconnection helpers
-  const reconnectAttemptsRef = useRef(0);
-  const maxReconnectAttempts = 8;
-  const baseDelay = 800;
-
-  const createSession = useCallback(async () => {
-    try {
-      const resp = await fetch(`${API_BASE}/session`, {
+  const start = useCallback(async () => {
+    setPhase('waking');
+    setError(null);
+    // 1) إيقاظ الباكند (Render المجاني ينام) مع إعادة محاولة
+    for (let i = 0; i < 20; i++) {
+      try {
+        const r = await fetch(`${API_BASE}/health`, { cache: 'no-store' });
+        if (r.ok) break;
+      } catch { /* نائم */ }
+      setWakeMsg(`جاري إيقاظ الخادم… محاولة ${i + 1}`);
+      await sleep(3000);
+    }
+    // 2) إنشاء جلسة: ضد البوت جلسة جديدة دائمًا، أونلاين كود ثابت للخصم
+    //    وإذا كانت الجلسة القديمة منتهية نبدأ واحدة جديدة بدل التعليق عليها.
+    let sid = vsBot ? `${player1}-BOT-${suffixRef.current}` : `${player1}-${player2}`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await fetch(`${API_BASE}/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, vs_bot: ['Goat_Bot','Bot_AI'].includes(player2), session_id: `${player1}-${player2}` }),
+        body: JSON.stringify({ player_id: player1, vs_bot: vsBot, session_id: sid }),
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data?.detail || 'فشل إنشاء الجلسة');
-      const sid = data?.data?.session_id || data?.session_id || data?.data?.sessionId || data?.sessionId;
-      setSessionId(sid);
-      if (sid && player2 && !['Goat_Bot','Bot_AI'].includes(player2)) {
-        await fetch(`${API_BASE}/session/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid, player_id: player2 }) }).catch(() => null);
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(j?.detail || 'فشل إنشاء الجلسة');
+      sid = j?.session_id || j?.data?.session_id || sid;
+      const existing = j?.data;
+      if (existing?.status === 'finished') {
+        sid = `${player1}-${player2}-${suffixRef.current}${attempt}`;
+        continue;
       }
-      if (sid) {
-        await fetch(`${API_BASE}/session/${sid}/start`, { method: 'POST' }).catch(() => null);
-        const sr = await fetch(`${API_BASE}/session/${sid}/state`).catch(() => null);
-        if (sr) { const sj = await sr.json().catch(() => null); if (sj) setGameState(sj?.data || sj); }
-      }
-      setLoading(false);
-      return sid;
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'فشل إنشاء الجلسة');
-      setLoading(false);
-      return null;
+      break;
     }
-  }, [API_BASE, player1, player2]);
+    if (!vsBot) {
+      await fetch(`${API_BASE}/session/join`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sid, player_id: player2 }),
+      }).catch(() => null);
+    }
+    await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/start`, { method: 'POST' }).catch(() => null);
+    setSessionId(sid);
+    await fetchState(sid);
+    setPhase('playing');
+    setSeconds(30);
+  }, [player1, player2, vsBot, fetchState]);
 
   useEffect(() => {
-    if (!player1) {
-      setError('معرّف اللاعب غير مُحدد');
-      setLoading(false);
-      return;
-    }
-    let mounted = true;
+    if (startedRef.current) return;
+    startedRef.current = true;
+    start().catch((e) => { setError(e?.message || 'تعذر الاتصال'); setPhase('error'); });
+  }, [start]);
 
-    const attachSocketHandlers = (ws: WebSocket, sid: string, p1: string) => {
-      ws.onopen = () => {
-        reconnectAttemptsRef.current = 0;
-        setIsConnected(true);
-        setError(null);
-        setLoading(false);
-        console.info('WebSocket opened', ws.url);
-      };
-
+  // تحديث دوري + WebSocket: أيهما وصل أولًا يحدّث الشاشة
+  useEffect(() => {
+    if (!sessionId) return;
+    const poll = setInterval(() => { fetchState(sessionId).catch(() => null); }, 2500);
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(`${WS_BASE}/api/ws/game/${encodeURIComponent(sessionId)}/${encodeURIComponent(player1)}`);
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg?.type === 'state_update') {
-            const newState = msg.data;
-            const prev = prevHighestRef.current || 0;
-            const newHighest = Number(newState?.highest_bid || 0);
-            if (newHighest > prev) {
-              setSecondsLeft(30);
-              expiryHandledRef.current = false;
-            }
-            prevHighestRef.current = newHighest;
-            setGameState(newState);
-          } else if (['auction_started', 'bid_placed', 'turn_skipped', 'match_result', 'auction_state', 'timer_update'].includes(msg?.type)) {
-            fetch(`${API_BASE}/session/${sid}/state`)
-              .then((r) => r.json())
-              .then((j) => {
-                const s = j?.data || j;
-                const newHighest = Number(s?.highest_bid || 0);
-                prevHighestRef.current = newHighest;
-                setGameState(s);
-                setSecondsLeft(30);
-                expiryHandledRef.current = false;
-              })
-              .catch(() => null);
-          }
-        } catch (e) {
-          console.error('ws message parse', e);
-        }
+          if (msg?.data && typeof msg.data === 'object' && msg.data.current_card !== undefined) setState(msg.data);
+          else fetchState(sessionId).catch(() => null);
+        } catch { /* ignore */ }
       };
+    } catch { /* polling يكفي */ }
+    return () => { clearInterval(poll); try { ws?.close(); } catch { /* */ } };
+  }, [sessionId, player1, fetchState]);
 
-      ws.onclose = (ev) => {
-        setIsConnected(false);
-        console.warn('WebSocket closed', { url: ws.url, code: (ev as CloseEvent)?.code, reason: (ev as CloseEvent)?.reason });
-        scheduleReconnect(ws, sid, p1);
-      };
+  const card = state?.current_card || state?.current_player || null;
+  const price = Number(state?.current_bid ?? state?.highest_bid ?? card?.base_price ?? 0);
+  const highestBidder = state?.highest_bidder ?? null;
+  const myBudget = Number(state?.players?.[player1]?.budget ?? 150);
+  const round = Math.min(Number(state?.current_round || 1), 9);
+  const finished = state?.status === 'finished';
+  const iAmHighest = highestBidder === player1;
+  const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && !busy;
 
-      ws.onerror = (ev) => {
-        console.error('WebSocket error', { url: ws.url, event: ev });
-        scheduleReconnect(ws, sid, p1);
-      };
-    };
+  // مؤقّت الجولة: عند الانتهاء يُحسم لصاحب أعلى عرض بالانسحاب من الخاسر
+  useEffect(() => { setSeconds(30); }, [card?.id, card?.name, price, highestBidder]);
+  useEffect(() => {
+    if (phase !== 'playing' || finished) return;
+    const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [phase, finished, card?.id]);
+  useEffect(() => {
+    if (seconds === 0 && state?.status === 'active' && highestBidder && !iAmHighest && sessionId) {
+      doWithdraw();
+    } else if (seconds === 0) setSeconds(30);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds]);
 
-    const scheduleReconnect = (oldWs: WebSocket | null, sid: string, p1: string) => {
-      reconnectAttemptsRef.current += 1;
-      const attempt = reconnectAttemptsRef.current;
-      if (attempt > maxReconnectAttempts) {
-        setLoading(false);
-        setError('تعذر الاتصال بعد عدة محاولات. الرجاء المحاولة لاحقاً.');
-        return;
-      }
-      const jitter = Math.floor(Math.random() * 300);
-      const delay = Math.min(25000, Math.round(baseDelay * Math.pow(1.8, attempt - 1)) + jitter);
+  const act = async (path: string, body: any) => {
+    if (!sessionId || busy) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(j?.detail || 'فشلت العملية');
+      await fetchState(sessionId);
+      setSeconds(30);
+    } catch (e: any) { setError(e?.message || 'فشلت العملية'); }
+    finally { setBusy(false); }
+  };
+  const bid = (inc: number) => { if (canBid) act('bid', { player_id: player1, amount: price + inc }); };
+  const doWithdraw = () => act('skip', { player_id: player1 });
 
-      setError(null);
-      setLoading(true);
-
-      setTimeout(() => {
-        if (wsRef.current && wsRef.current !== oldWs) return;
-        try {
-          const newWs = new WebSocket(WS_PATH(WS_BASE, sid, p1));
-          wsRef.current = newWs;
-          attachSocketHandlers(newWs, sid, p1);
-        } catch (e) {
-          console.error('reconnect failed', e);
-          scheduleReconnect(oldWs, sid, p1);
-        }
-      }, delay);
-    };
-
+  // نهاية المزاد: المحاكاة تلقائيًا، القوة تظهر هنا فقط
+  useEffect(() => {
+    if (!finished || !sessionId || matchRequestedRef.current) return;
+    matchRequestedRef.current = true;
     (async () => {
-      const sid = await createSession();
-      if (!sid || !mounted) return;
-
       try {
-        const ws = new WebSocket(WS_PATH(WS_BASE, sid, player1));
-        wsRef.current = ws;
-        attachSocketHandlers(ws, sid, player1);
-      } catch (e) {
-        console.error('WS connection failed', e);
-        setError(`فشل إنشاء WebSocket: ${e instanceof Error ? e.message : String(e)}`);
-        setLoading(false);
-      }
+        const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/match`, { method: 'POST' });
+        const j = await r.json().catch(() => null);
+        setMatch(j?.data?.match_result || j?.match_result || j?.data || null);
+      } catch { setError('تعذرت المحاكاة، حدّث الصفحة'); }
     })();
+  }, [finished, sessionId]);
 
-    return () => {
-      mounted = false;
-      if (wsRef.current) {
-        try { wsRef.current.close(); } catch (e) {}
-      }
-    };
-  }, [player1, createSession, API_BASE]);
-
+  const commentary: string[] = match ? buildCommentary(match, player1, vsBot ? 'Bot_AI' : player2, opponentLabel) : [];
   useEffect(() => {
-    if (!gameState) return;
-    setSecondsLeft(30);
-    expiryHandledRef.current = false;
-  }, [gameState?.current_turn]);
+    if (!match) return;
+    setCommentaryShown(0);
+    const t = setInterval(() => setCommentaryShown((n) => {
+      if (n >= commentary.length) { clearInterval(t); return n; }
+      return n + 1;
+    }), 1400);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match]);
 
-  useEffect(() => {
-    if (!gameState) return;
-    const tick = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          if (!expiryHandledRef.current) {
-            expiryHandledRef.current = true;
-            (async () => {
-              try {
-                const cur = gameState.current_turn;
-                await fetch(`${API_BASE}/session/${sessionId}/skip`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ player_id: cur }),
-                });
-                const r = await fetch(`${API_BASE}/session/${sessionId}/state`);
-                const j = await r.json();
-                setGameState(j?.data || j);
-              } catch (e) {
-                console.error('skip on expiry failed', e);
-              }
-            })();
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [gameState, API_BASE, sessionId]);
-
-  const sendBid = useCallback(async (amount: number) => {
-    if (!sessionId) return;
-    try {
-      const resp = await fetch(`${API_BASE}/session/${sessionId}/bid`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, amount }),
-      });
-      const j = await resp.json();
-      if (!resp.ok) throw new Error(j?.detail || j?.message || 'فشل في تقديم العرض');
-      const stateResp = await fetch(`${API_BASE}/session/${sessionId}/state`);
-      const stateJson = await stateResp.json();
-      setGameState(stateJson?.data || stateJson);
-      setBidInput('');
-      setSecondsLeft(30);
-      expiryHandledRef.current = false;
-      setError(null);
-    } catch (e: any) {
-      console.error('bid error', e);
-      setError(e.message || 'فشل في تقديم العرض');
-    }
-  }, [API_BASE, sessionId, player1]);
-
-  const doSkip = useCallback(async () => {
-    if (!sessionId) return;
-    try {
-      await fetch(`${API_BASE}/session/${sessionId}/skip`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, vs_bot: ['Goat_Bot','Bot_AI'].includes(player2), session_id: `${player1}-${player2}` }),
-      });
-      const stateResp = await fetch(`${API_BASE}/session/${sessionId}/state`);
-      const stateJson = await stateResp.json();
-      setGameState(stateJson?.data || stateJson);
-      setSecondsLeft(30);
-      expiryHandledRef.current = false;
-    } catch (e) {
-      console.error('skip error', e);
-    }
-  }, [API_BASE, sessionId, player1]);
-
-  if (loading) {
+  if (phase === 'waking') {
     return (
-      <div className="min-h-screen bg-neutral-950 flex flex-col items-center justify-center gap-4 text-white" dir="rtl">
-        <div className="relative w-16 h-16">
-          <div className="absolute inset-0 rounded-full border-4 border-amber-500/20 animate-ping"></div>
-          <div className="w-16 h-16 rounded-full border-4 border-t-amber-400 border-r-transparent border-b-transparent border-l-transparent animate-spin"></div>
-        </div>
-        <p className="text-lg font-bold tracking-wide text-zinc-300">جاري الدخول إلى غرفة المزاد...</p>
-      </div>
+      <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#F2E3BE', color: '#2B1A0E' }}>
+        <div className="text-6xl animate-bounce">⚽</div>
+        <p className="text-xl font-black">{wakeMsg}</p>
+        <p className="text-sm opacity-70">لا تغلق الصفحة، المزاد يبدأ تلقائيًا</p>
+      </main>
+    );
+  }
+  if (phase === 'error') {
+    return (
+      <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#F2E3BE', color: '#2B1A0E' }}>
+        <p className="text-xl font-black">تعذر الاتصال بالخادم</p>
+        <p className="text-sm">{error}</p>
+        <button onClick={() => { startedRef.current = false; start().catch(() => setPhase('error')); }}
+          className="px-8 py-3 rounded-full font-black text-white" style={{ background: '#0E6B57' }}>حاول مرة ثانية</button>
+      </main>
     );
   }
 
-  if (error && !gameState) {
+  if (finished) {
+    const oppId = vsBot ? 'Bot_AI' : player2;
+    const myGoals = match?.[player1] ?? '–';
+    const oppGoals = match?.[oppId] ?? '–';
+    const winner = match?.winner;
     return (
-      <div className="min-h-screen bg-neutral-950 text-rose-500 flex items-center justify-center p-4" dir="rtl">
-        <div className="bg-rose-950/40 border border-rose-800/60 p-6 rounded-2xl max-w-md text-center">
-          <h2 className="text-xl font-bold mb-2">تعذر الاتصال بالساحة</h2>
-          <p className="text-sm text-rose-300/80">{error}</p>
+      <main dir="rtl" className="min-h-screen p-4 pb-10" style={{ background: '#F2E3BE', color: '#2B1A0E' }}>
+        <div className="max-w-3xl mx-auto space-y-4">
+          <h1 className="text-center text-3xl font-black">⚽ مباراة المحاكاة النهائية</h1>
+          <p className="text-center text-sm font-bold opacity-70">القوة ظهرت الآن فقط · 40٪ حظ · 30٪ قوة فريق · 30٪ تكتيك مدرب</p>
+
+          <div className="rounded-3xl p-5 text-center text-white shadow-xl" style={{ background: 'linear-gradient(135deg,#0E6B57,#12805F)' }}>
+            <div className="flex items-center justify-center gap-4 text-2xl font-black">
+              <span>{player1}</span>
+              <span className="text-5xl bg-white/20 rounded-2xl px-5 py-2">{myGoals} - {oppGoals}</span>
+              <span>{opponentLabel}</span>
+            </div>
+            {match && commentaryShown >= commentary.length && (
+              <p className="mt-3 text-xl font-black">
+                {winner === player1 ? '🏆 فزت! مبروك يا بطل' : winner === 'تعادل' ? '🤝 تعادل' : 'خسرت هذه المرة، العب من جديد'}
+              </p>
+            )}
+            {match?.ovr && (
+              <p className="mt-2 font-bold">قوة فريقك: {match.ovr[player1] ?? '–'} · قوة الخصم: {match.ovr[oppId] ?? '–'}</p>
+            )}
+          </div>
+
+          {/* الملعب: تشكيلتان */}
+          <div className="rounded-3xl p-4 shadow-xl" style={{ background: 'repeating-linear-gradient(0deg,#0E6B57 0 56px,#0c5f4c 56px 112px)' }}>
+            <div className="grid grid-cols-2 gap-3">
+              {[player1, oppId].map((pid) => (
+                <div key={pid} className="space-y-2">
+                  <p className="text-center text-white font-black">{pid === player1 ? player1 : opponentLabel}</p>
+                  {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 shadow">
+                      {c.image ? <img src={c.image} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-black text-sm truncate">{c.name}</p>
+                        <p className="text-[11px] opacity-60">{POS_AR[c.position] || c.position}</p>
+                      </div>
+                      <span className="font-black rounded-full px-2 py-1 text-sm text-white" style={{ background: '#D99A2B' }}>
+                        {c.ovr ?? c.rating ?? '–'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-white/80 p-5 shadow space-y-2">
+            <h2 className="font-black text-lg">🎙️ التعليق المباشر</h2>
+            {!match && <p>جاري لعب المباراة…</p>}
+            {commentary.slice(0, commentaryShown).map((line, i) => (
+              <p key={i} className="font-bold text-sm">• {line}</p>
+            ))}
+          </div>
+
+          <a href="/" className="block text-center py-4 rounded-full font-black text-lg text-white shadow-lg" style={{ background: '#0E6B57' }}>
+            العب مباراة جديدة
+          </a>
         </div>
-      </div>
+      </main>
     );
   }
 
-  const highest = Number(gameState?.highest_bid ?? gameState?.current_bid ?? 0);
-  const highestBidder = gameState?.highest_bidder ?? null;
-  const currentTurn = gameState?.current_turn || player1;
-  const isMyTurn = gameState?.status === 'active' && highestBidder !== player1;
-  const card = gameState?.current_card;
-  const auctionCardState = gameState?.status === 'finished' || card?.sold ? 'sold' : highestBidder ? (highestBidder === player1 ? 'leading' : 'outbid') : null;
-  const timerPercent = (secondsLeft / 30) * 100;
-
-  const quickBid = (inc: number) => {
-    const base = highest > 0 ? highest : 0;
-    sendBid(Math.round(base + inc));
-  };
-
-  const onConfirmBid = () => {
-    const v = Number(bidInput.replace(/[^0-9.]/g, ''));
-    if (!v || v <= highest) {
-      setError('يجب أن تكون المزايدة أعلى من السعر الحالي');
-      return;
-    }
-    sendBid(v);
-  };
+  const mySquad = state?.players?.[player1]?.squad || [];
+  const oppSquad = state?.players?.[vsBot ? 'Bot_AI' : player2]?.squad || [];
 
   return (
-    <main className="min-h-screen bg-[#07090e] text-white selection:bg-amber-500 selection:text-black font-sans pb-12" dir="rtl">
-      <nav className="border-b border-zinc-800/80 bg-zinc-950/60 backdrop-blur-md sticky top-0 z-40 px-4 lg:px-8 py-3.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b]"></span>
-            <span className="font-black text-xl tracking-wider uppercase bg-gradient-to-r from-amber-400 via-amber-200 to-yellow-500 bg-clip-text text-transparent">
-              OSM FUT Battle
-            </span>
+    <main dir="rtl" className="min-h-screen p-4 pb-10" style={{ background: '#F2E3BE', color: '#2B1A0E' }}>
+      <div className="max-w-xl mx-auto space-y-4">
+        {/* الشريط العلوي: ميزانية، جولة، وقت */}
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl bg-white/85 p-3 shadow">
+            <p className="text-[11px] font-bold opacity-60">ميزانيتك</p>
+            <p className="text-2xl font-black" style={{ color: '#0E6B57' }}>{money(myBudget)}</p>
           </div>
-
-          <div className="flex items-center gap-3 bg-zinc-900/90 border border-zinc-800 px-4 py-1.5 rounded-full text-xs font-semibold shadow-inner">
-            <span className="text-amber-400 font-bold">{player1}</span>
-            <span className="text-zinc-500 font-black italic">VS</span>
-            <span className="text-cyan-400 font-bold">{player2 || 'الخصم'}</span>
-            <span className={`w-2 h-2 rounded-full mr-1 ${isConnected ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]' : 'bg-rose-500'}`} />
+          <div className="rounded-2xl bg-white/85 p-3 shadow">
+            <p className="text-[11px] font-bold opacity-60">الجولة</p>
+            <p className="text-2xl font-black">{round} / 9</p>
+          </div>
+          <div className="rounded-2xl bg-white/85 p-3 shadow">
+            <p className="text-[11px] font-bold opacity-60">الوقت</p>
+            <p className="text-2xl font-black" style={{ color: seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{seconds}ث</p>
           </div>
         </div>
-      </nav>
 
-      <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <aside className="lg:col-span-4 space-y-6 order-2 lg:order-1">
-          <div className="bg-gradient-to-b from-zinc-900/80 to-zinc-950/80 border border-zinc-800/80 rounded-3xl p-6 shadow-xl backdrop-blur-sm">
-            <h3 className="text-xs uppercase font-extrabold tracking-widest text-zinc-400 mb-4 flex items-center gap-2">
-              <span className="w-1.5 h-3 bg-amber-400 rounded-full"></span>
-              بيانات النادي
-            </h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-zinc-900/50 border border-zinc-800/60 p-4 rounded-2xl">
-                <span className="text-xs text-zinc-500 block mb-1">تقييم الفريق (OVR)</span>
-                <span className="text-3xl font-black text-emerald-400">{'مخفية حتى المحاكاة'}</span>
-              </div>
-              <div className="bg-zinc-900/50 border border-zinc-800/60 p-4 rounded-2xl">
-                <span className="text-xs text-zinc-500 block mb-1">الميزانية المتاحة</span>
-                <span className="text-3xl font-black text-amber-400">
-                  {formatMoney(gameState?.players?.[player1]?.budget ?? 150)}
-                </span>
-              </div>
+        <div className={`rounded-full py-2.5 text-center font-black text-white shadow ${iAmHighest ? '' : ''}`}
+          style={{ background: iAmHighest ? '#0E6B57' : highestBidder ? '#C63B2A' : '#B9822E' }}>
+          {iAmHighest ? '✅ أنت الأعلى الآن، انتظر الخصم'
+            : highestBidder ? `⚠️ ${opponentLabel} أعلى منك، زايد أو انسحب`
+            : '👉 دورك: زايد على اللاعب أو انسحب'}
+        </div>
+
+        {/* بطاقة اللاعب */}
+        <div className="relative rounded-[28px] p-1.5 shadow-2xl" style={{ background: 'linear-gradient(160deg,#F7C65C,#D99A2B)' }}>
+          <div className="rounded-[24px] bg-[#FFF8E8] p-6 flex flex-col items-center gap-3 text-center">
+            {card?.image
+              ? <img src={card.image} alt={card?.name || ''} className="w-36 h-36 rounded-full object-cover border-4 shadow" style={{ borderColor: '#D99A2B' }}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              : <div className="w-36 h-36 rounded-full flex items-center justify-center text-5xl bg-[#F2E3BE]">⚽</div>}
+            <h1 className="text-3xl font-black leading-tight">{card?.name || 'بانتظار اللاعب…'}</h1>
+            <p className="font-black" style={{ color: '#0E6B57' }}>
+              {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
+            </p>
+            <p className="text-xs font-bold opacity-60">القوة مخفية حتى مباراة المحاكاة النهائية</p>
+            <div className="rounded-full px-6 py-2 font-black text-xl text-white shadow" style={{ background: '#2B1A0E' }}>
+              السعر الحالي: {money(price)}
             </div>
           </div>
+        </div>
 
-          <div className="bg-gradient-to-b from-zinc-900/80 to-zinc-950/80 border border-zinc-800/80 rounded-3xl p-6 shadow-xl backdrop-blur-sm">
-            <h3 className="text-xs uppercase font-extrabold tracking-widest text-zinc-400 mb-4 flex items-center gap-2">
-              <span className="w-1.5 h-3 bg-cyan-400 rounded-full"></span>
-              سجل أحداث المزاد
-            </h3>
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs">
-              {Array.isArray(gameState?.auction_log) && gameState.auction_log.length > 0 ? (
-                gameState.auction_log.slice().reverse().map((ev: any, idx: number) => (
-                  <div key={idx} className="flex justify-between items-center bg-zinc-950/50 border border-zinc-800/40 px-3 py-2.5 rounded-xl">
-                    <span className="text-zinc-300 font-medium">{ev.player ?? ev.winner ?? 'لاعب'}: {ev.action}</span>
-                    <span className="font-bold text-amber-400">{ev.amount ? formatMoney(ev.amount) : '—'}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8 text-zinc-600">بانتظار حركة المزايدات...</div>
-              )}
-            </div>
+        {/* أزرار بسيطة */}
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 5, 10].map((inc) => (
+            <button key={inc} onClick={() => bid(inc)} disabled={!canBid}
+              className="py-4 rounded-2xl font-black text-xl text-white shadow-lg active:translate-y-0.5 disabled:opacity-40"
+              style={{ background: 'linear-gradient(180deg,#F7C65C,#D99A2B)', color: '#2B1A0E' }}>
+              +{inc}M
+            </button>
+          ))}
+        </div>
+        <button onClick={doWithdraw} disabled={!canBid && !highestBidder}
+          className="w-full py-4 rounded-2xl font-black text-lg bg-white/85 shadow active:translate-y-0.5 disabled:opacity-40"
+          style={{ color: '#C63B2A', border: '2px solid #C63B2A' }}>
+          انسحاب من هذا اللاعب
+        </button>
+        {error && <p className="text-center font-bold rounded-2xl bg-red-100 text-red-700 py-2.5 px-3">{error}</p>}
+
+        {/* تشكيلتك حتى الآن */}
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <div className="rounded-2xl bg-white/70 p-3 shadow">
+            <p className="font-black mb-1.5">فريقك ({mySquad.length})</p>
+            {mySquad.length ? mySquad.map((c: any, i: number) => (
+              <p key={i} className="font-bold truncate">• {c.name} <span className="opacity-50">({POS_AR[c.position] || c.position})</span></p>
+            )) : <p className="opacity-50 font-bold">لسه ما اشتريت</p>}
           </div>
-        </aside>
-
-        <section className="lg:col-span-8 space-y-6 order-1 lg:order-2">
-          <div className="relative bg-gradient-to-b from-zinc-900/60 via-zinc-950/90 to-zinc-950 border border-zinc-800/80 rounded-3xl p-6 lg:p-8 shadow-2xl overflow-hidden">
-            <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-zinc-800/60">
-              <div className="flex items-center gap-3">
-                <div className={`px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase flex items-center gap-2 ${
-                  isMyTurn ? 'bg-amber-400 text-black shadow-[0_0_15px_#f59e0b80]' : 'bg-zinc-800 text-zinc-400'
-                }`}>
-                  <span className={`w-2 h-2 rounded-full ${isMyTurn ? 'bg-black animate-pulse' : 'bg-zinc-500'}`} />
-                  {isMyTurn ? 'دورك للمزايدة' : `الدور: ${currentTurn}`}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <span className="text-[10px] uppercase text-zinc-500 block font-bold">الوقت المتبقي</span>
-                  <span className={`text-2xl font-black ${secondsLeft <= 5 ? 'text-rose-500 animate-bounce' : 'text-zinc-200'}`}>
-                    00:{secondsLeft < 10 ? `0${secondsLeft}` : secondsLeft}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="w-full h-1.5 bg-zinc-800 rounded-full mt-4 overflow-hidden">
-              <div
-                className={`h-full transition-all duration-1000 ease-linear ${
-                  secondsLeft <= 5 ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e]' : 'bg-amber-400 shadow-[0_0_8px_#f59e0b]'
-                }`}
-                style={{ width: `${timerPercent}%` }}
-              />
-            </div>
-
-            <div className="relative z-10 py-8 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-              <div className="flex justify-center">
-                <div className={`relative w-64 h-96 rounded-3xl bg-gradient-to-tr from-amber-600 via-yellow-200 to-amber-700 p-1 shadow-[0_20px_40px_rgba(0,0,0,0.8)] transform hover:scale-105 transition-transform duration-300 ${auctionCardState === 'leading' ? 'bid-leading' : auctionCardState === 'outbid' ? 'bid-outbid' : ''}`}>
-                  {auctionCardState === 'sold' && <div className="sold-stamp">بيع!</div>}
-                  <div className="absolute -bottom-4 -left-4 z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-amber-950 shadow-xl" aria-label={`السعر الحالي ${highest}`}><span className="text-[9px] font-black leading-none">السعر</span><span className="text-base font-black leading-tight">{formatMoney(highest)}</span></div>
-                  <div className="w-full h-full rounded-[1.3rem] bg-zinc-950/50 border border-amber-200/30 flex flex-col items-center justify-center gap-3 p-4 text-center">
-                    {card?.image ? <img src={card.image} alt={card?.name || ''} className="w-32 h-32 rounded-full border-4 border-amber-200/70 object-cover bg-zinc-900" /> : null}
-                    <div className="text-2xl font-black text-white/95 leading-tight">{card?.name || 'بانتظار بدء المزاد'}</div>
-                    {card?.position ? <div className="text-sm font-bold text-amber-300">{card.position}{card?.club ? ` · ${card.club}` : ''}</div> : null}
-                    <div className="text-xs text-zinc-400">القوة مخفية حتى مباراة المحاكاة</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-center space-y-6">
-                <div>
-                  <span className="text-xs uppercase font-extrabold tracking-widest text-zinc-500 block mb-1">أعلى عرض قائم</span>
-                  <div className="text-5xl font-black bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
-                    {formatMoney(highest)}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <span className="text-xs font-semibold text-zinc-400">مزايدة سريعة فوق السعر:</span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[10, 20, 50].map((amt) => (
-                      <button
-                        key={amt}
-                        onClick={() => quickBid(amt)}
-                        disabled={!isMyTurn}
-                        className="py-2.5 rounded-xl border border-zinc-700/80 bg-zinc-900/60 hover:bg-amber-400 hover:text-black hover:border-amber-400 font-bold transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        +{amt}M
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <div className="flex gap-2">
-                    <input
-                      aria-label="amount"
-                      inputMode="numeric"
-                      value={bidInput}
-                      onChange={(e) => setBidInput(e.target.value)}
-                      placeholder={`أعلى من ${highest}`}
-                      className="w-full bg-zinc-950 border border-zinc-700/60 rounded-xl px-4 text-center font-bold text-lg text-white focus:outline-none focus:border-amber-400"
-                    />
-                    <button
-                      onClick={onConfirmBid}
-                      disabled={!isMyTurn}
-                      className="px-6 py-3 rounded-xl font-black bg-emerald-500 hover:bg-emerald-400 text-black shadow-[0_0_20px_#10b98140] transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      مزايدة
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={doSkip}
-                    disabled={!isMyTurn}
-                    className="w-full py-2.5 rounded-xl font-bold bg-zinc-900/80 hover:bg-rose-950/50 hover:text-rose-400 border border-zinc-800 hover:border-rose-800 transition-all duration-200 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    تخطي الدور (Skip)
-                  </button>
-                </div>
-
-                {gameState?.status === 'finished' && !gameState?.match_result && (
-                  <button onClick={async () => { const r = await fetch(`${API_BASE}/session/${sessionId}/match`, { method: 'POST' }); const j = await r.json().catch(() => null); if (j) setGameState((s: any) => ({ ...s, match_result: j?.data?.match_result || j?.data })); }} className="w-full py-3 rounded-xl font-black bg-amber-400 hover:bg-amber-300 text-black">⚽ مباراة المحاكاة النهائية (تظهر القوة)</button>
-                )}
-                {gameState?.match_result && (
-                  <div className="text-sm bg-zinc-950/60 border border-amber-800/50 p-3 rounded-xl text-center space-y-1">
-                    <div className="font-black text-amber-300">النتيجة: {Object.entries(gameState.match_result).filter(([k]) => !['winner','weights','ovr','tactic','squads'].includes(k)).map(([k,v]) => `${k} ${v}`).join(' - ')}</div>
-                    <div className="text-zinc-300">قوة الفريق: {Object.entries(gameState.match_result.ovr || {}).map(([k,v]) => `${k}: ${v}`).join(' · ')}</div>
-                    {Object.entries(gameState.match_result.squads || {}).map(([pid, squad]: any) => (
-                      <div key={pid} className="text-xs text-zinc-400">{pid}: {(squad || []).map((c: any) => `${c.name} (${c.ovr ?? c.rating ?? '—'})`).join('، ')}</div>
-                    ))}
-                  </div>
-                )}
-                {error && <div className="text-xs text-rose-400 bg-rose-950/30 border border-rose-800/40 p-2.5 rounded-xl text-center">{error}</div>}
-              </div>
-            </div>
+          <div className="rounded-2xl bg-white/70 p-3 shadow">
+            <p className="font-black mb-1.5">{opponentLabel} ({oppSquad.length})</p>
+            {oppSquad.length ? oppSquad.map((c: any, i: number) => (
+              <p key={i} className="font-bold truncate">• {c.name} <span className="opacity-50">({POS_AR[c.position] || c.position})</span></p>
+            )) : <p className="opacity-50 font-bold">لسه ما اشترى</p>}
           </div>
-        </section>
+        </div>
+        <p className="text-center text-xs font-bold opacity-50">{player1} ضد {opponentLabel} · كود الغرفة: {sessionId}</p>
       </div>
     </main>
   );
+}
+
+function buildCommentary(match: any, p1: string, p2: string, oppLabel: string): string[] {
+  const lines: string[] = ['انطلقت مباراة المحاكاة النهائية، والتشكيلتان على الملعب!'];
+  const scorers = (pid: string, goals: number) => {
+    const squad = (match?.squads?.[pid] || []).filter((c: any) => ['ATT', 'MID'].includes(c.position));
+    return Array.from({ length: goals }, (_, i) => squad[i % Math.max(1, squad.length)]?.name).filter(Boolean);
+  };
+  scorers(p1, Number(match?.[p1]) || 0).forEach((n) => lines.push(`⚽ هدف لفريقك! سجّله ${n}`));
+  scorers(p2, Number(match?.[p2]) || 0).forEach((n) => lines.push(`⚽ هدف للخصم، سجّله ${n}`));
+  lines.push(`انتهت المباراة: ${p1} ${match?.[p1] ?? 0} - ${match?.[p2] ?? 0} ${oppLabel}`);
+  return lines;
 }
