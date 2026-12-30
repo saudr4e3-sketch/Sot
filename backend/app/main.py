@@ -888,6 +888,11 @@ try:
     app.include_router(imposter_router)
 except Exception as _imp_err:
     logging.getLogger("main").error("imposter_game router failed: %s", _imp_err)
+try:
+    from app.basta_game import router as basta_router
+    app.include_router(basta_router)
+except Exception as _basta_err:
+    logging.getLogger("main").error("basta_game router failed: %s", _basta_err)
 
 
 # ==================== مسارات المراقبة والتشخيص ====================
