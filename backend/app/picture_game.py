@@ -189,6 +189,46 @@ _RAW2 = [
     ("ميكي ماوس", ["ميكي"], "🐭", "emoji:🐭", "alive person", "فأر ديزني الأشهر"),
 ]
 
+# توسعة بنك: فئات إضافية (مهن، رياضة، تقنية، طبيعة، أكل خليجي) بإيموجي آمن.
+_RAW3 = [
+    ("طبيب", ["دكتور"], "🩺", "emoji:🩺", "person home", "يعالج المرضى بالمستشفى"),
+    ("معلم", ["مدرس", "استاذ"], "👨‍🏫", "emoji:👨‍🏫", "person home", "يشرح الدرس بالمدرسة"),
+    ("شرطي", ["رجل امن"], "👮", "emoji:👮", "person", "يحفظ الأمن بالشارع"),
+    ("رجل إطفاء", ["مطافي", "اطفائي"], "🧑‍🚒", "emoji:🧑‍🚒", "person", "يطفئ الحرائق"),
+    ("طيار", ["كابتن"], "🧑‍✈️", "emoji:🧑‍✈️", "person vehicle", "يقود الطائرة"),
+    ("طباخ", ["شيف"], "🧑‍🍳", "emoji:🧑‍🍳", "person home edible", "يجهز الأكل بالمطبخ"),
+    ("كرة سلة", ["سلة"], "🏀", "emoji:🏀", "home", "تُرمى في حلقة عالية"),
+    ("تنس", ["كرة تنس"], "🎾", "emoji:🎾", "nature", "مضرب وكرة صفراء"),
+    ("ملاكمة", ["قفاز ملاكمة"], "🥊", "emoji:🥊", "home", "قفازات فوق الحلبة"),
+    ("سباحة", ["مسبح"], "🏊", "emoji:🏊", "nature alive", "رياضة بالماء"),
+    ("دراجة نارية", ["دباب", "موتور"], "🏍️", "emoji:🏍️", "vehicle", "عجلتين وبنزين وصوت عالي"),
+    ("حافلة", ["باص"], "🚌", "emoji:🚌", "vehicle big", "تنقل ركاب كثير"),
+    ("هليكوبتر", ["مروحية"], "🚁", "emoji:🚁", "vehicle big", "تطير بمروحة فوقها"),
+    ("صاروخ", ["مركبة فضائية"], "🚀", "emoji:🚀", "vehicle big nature", "يطلع للفضاء"),
+    ("روبوت", ["انسان الي"], "🤖", "emoji:🤖", "home person", "آلة ذكية تشبه الإنسان"),
+    ("كاميرا", ["تصوير"], "📷", "emoji:📷", "home", "تلتقط الصور"),
+    ("سماعات", ["سماعة"], "🎧", "emoji:🎧", "home", "تسمع بها لحالك"),
+    ("ثلاجة", ["براد"], "🧊", "emoji:🧊", "home big edible", "تحفظ الأكل بارد"),
+    ("غسالة", [], "🧺", "emoji:🧺", "home big", "تغسل الملابس"),
+    ("مكيف", ["تكييف"], "❄️", "emoji:❄️", "home big", "يبرد الغرفة بالصيف"),
+    ("بركان", [], "🌋", "emoji:🌋", "nature big", "جبل يطلع حمم"),
+    ("شلال", [], "💦", "emoji:💦", "nature big", "ماء ينزل من عالي"),
+    ("قوس قزح", ["قوس المطر"], "🌈", "emoji:🌈", "nature big", "ألوان بعد المطر"),
+    ("ثعلب", [], "🦊", "emoji:🦊", "alive nature", "ماكر وبرتقالي"),
+    ("بومة", ["بومه"], "🦉", "emoji:🦉", "alive nature", "طائر ليلي عيونه كبيرة"),
+    ("سلحفاة", ["سلحفاه"], "🐢", "emoji:🐢", "alive nature", "بطيئة وبيتها على ظهرها"),
+    ("فراشة", ["فراشه"], "🦋", "emoji:🦋", "alive nature", "جناحين ملونين"),
+    ("جريش", [], "🍲", "emoji:🍲", "edible home", "أكلة نجدية بالقمح واللبن"),
+    ("قرصان", ["مصابيب"], "🥞", "emoji:🥞", "edible home", "فطير نجدي مع العسل"),
+    ("حنيني", [], "🍮", "emoji:🍮", "edible home", "حلا تمر وخبز بالشتاء"),
+    ("عريكة", ["عريكه"], "🍯", "emoji:🍯", "edible home", "حلا جنوبي بالتمر والعسل"),
+    ("مرقوق", [], "🍲", "emoji:🍲", "edible home", "عجين وخضار ولحم بقدر واحد"),
+    ("برج المملكة", ["المملكة"], "🏙️", "emoji:🏙️", "place big home", "برج الرياض وفيه جسر علوي"),
+    ("الكعبة", ["الكعبه", "بيت الله"], "🕋", "emoji:🕋", "place big home", "قبلة المسلمين بمكة"),
+    ("المسجد النبوي", ["الحرم النبوي"], "🕌", "emoji:🕌", "place big home", "بالمدينة المنورة وقبته خضراء"),
+    ("برج خليفة", ["برج دبي"], "🏗️", "emoji:🏗️", "place big", "أطول برج بالعالم في دبي"),
+]
+
 
 def _image_url(file, emoji):
     if file.startswith("emoji:"):
@@ -209,7 +249,7 @@ BANK = [
         "id": i, "name": name, "aliases": aliases, "emoji": emoji,
         "image": _image_url(file, emoji), "attrs": set(attrs.split()), "hint": hint,
     }
-    for i, (name, aliases, emoji, file, attrs, hint) in enumerate(_RAW + _RAW2)
+    for i, (name, aliases, emoji, file, attrs, hint) in enumerate(_RAW + _RAW2 + _RAW3)
 ]
 
 QUICK_QUESTIONS = [
@@ -490,6 +530,18 @@ def _bot_turn(room):
     room["bot_asked"].append(q["key"])
     room["pending"] = {"asker": BOT, "target": _other(room, BOT), "key": q["key"], "text": q["text"]}
     _msg(room, "question", BOT, q["text"])
+
+
+@router.get("/picture/bank-info")
+@router.get("/api/picture/bank-info")
+async def bank_info():
+    """معلومات بنك الصور: العدد وتوزيع الصفات، لعرضها بالواجهة."""
+    from collections import Counter
+    traits = Counter()
+    for item in BANK:
+        traits.update(item["attrs"])
+    return {"data": {"total": len(BANK), "traits": dict(traits),
+                      "quick_questions": [q["text"] for q in QUICK_QUESTIONS]}}
 
 
 @router.post("/picture/create")

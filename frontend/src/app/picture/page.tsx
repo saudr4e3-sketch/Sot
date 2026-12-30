@@ -46,6 +46,7 @@ export default function PictureChallenge() {
   const [busy, setBusy] = useState(false)
   const [listening, setListening] = useState(false)
   const [micMsg, setMicMsg] = useState('')
+  const [bankInfo, setBankInfo] = useState<any>(null)
   const chatRef = useRef<HTMLDivElement>(null)
   const code = state?.code
 
@@ -56,6 +57,7 @@ export default function PictureChallenge() {
       if (saved) setName(saved)
       const f = localStorage.getItem('mzad-friends')
       if (f) setFriends(JSON.parse(f))
+      fetch(`${API_BASE}/picture/bank-info`).then((r) => r.json()).then((j) => setBankInfo(j?.data)).catch(() => {})
       const q = new URLSearchParams(window.location.search)
       const c = q.get('code')
       if (c) setJoinCode(c.toUpperCase())
@@ -190,6 +192,7 @@ export default function PictureChallenge() {
               📋 كل لاعب تجيه صورة عشوائية ما يشوفها، ويشوف صورة خصمه. تتناوبون أسئلة،
               واللي يخمن صورته أول يفوز، والقريب يكفي مثل مصباح/كشاف. 10 جولات،
               بعدها تلميح و5 جولات زيادة. الحكم يراقب الإجابات وينبّه من يكذب ⚖️
+              {bankInfo?.total ? <> بنك الصور فيه <b>{bankInfo.total} صورة</b> سعودية وخليجية ومشاهير وشخصيات ومهن وأكلات ومعالم.</> : null}
             </div>
           </section>
         )}
