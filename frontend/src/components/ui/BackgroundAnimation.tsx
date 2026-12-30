@@ -8,6 +8,8 @@ type Props = {
   disableAnimation?: boolean;
 };
 
+// Graphics step 1: same floating blobs, recoloured to the warm
+// gold / emerald / amber palette at lower opacity over cream.
 const BackgroundAnimation: React.FC<Props> = ({ className = '', fixed = true, disableAnimation = false }) => {
   const positionStyle: React.CSSProperties = fixed
     ? { position: 'fixed', inset: 0 }
@@ -22,7 +24,6 @@ const BackgroundAnimation: React.FC<Props> = ({ className = '', fixed = true, di
         zIndex: -10,
         pointerEvents: 'none',
         overflow: 'hidden',
-        // Ensure the element doesn't create a layering context that blocks clicks
         WebkitTapHighlightColor: 'transparent',
       }}
     >
@@ -31,16 +32,15 @@ const BackgroundAnimation: React.FC<Props> = ({ className = '', fixed = true, di
           position: absolute;
           border-radius: 9999px;
           filter: blur(48px);
-          opacity: 0.75;
+          opacity: 0.45;
           transform: translate3d(0,0,0);
           will-change: transform, opacity;
           backface-visibility: hidden;
         }
 
-        /* Blobs */
-        .bg-blob.b1 { width: 520px; height: 520px; left: -10%; top: -12%; background: radial-gradient(circle at 30% 30%, rgba(99,102,241,0.9), rgba(99,102,241,0.6) 40%, rgba(99,102,241,0.0) 70%); animation: float1 18s ease-in-out infinite; }
-        .bg-blob.b2 { width: 420px; height: 420px; right: -8%; top: 18%; background: radial-gradient(circle at 70% 30%, rgba(16,185,129,0.85), rgba(16,185,129,0.45) 40%, rgba(16,185,129,0.0) 70%); animation: float2 20s ease-in-out infinite; }
-        .bg-blob.b3 { width: 360px; height: 360px; left: 18%; bottom: -8%; background: radial-gradient(circle at 40% 60%, rgba(14,165,233,0.8), rgba(14,165,233,0.4) 40%, rgba(14,165,233,0.0) 70%); animation: float3 22s ease-in-out infinite; opacity: 0.6; }
+        .bg-blob.b1 { width: 520px; height: 520px; left: -10%; top: -12%; background: radial-gradient(circle at 30% 30%, rgba(247,198,92,0.85), rgba(217,154,43,0.45) 40%, rgba(217,154,43,0.0) 70%); animation: float1 18s ease-in-out infinite; }
+        .bg-blob.b2 { width: 420px; height: 420px; right: -8%; top: 18%; background: radial-gradient(circle at 70% 30%, rgba(14,107,87,0.55), rgba(14,107,87,0.28) 40%, rgba(14,107,87,0.0) 70%); animation: float2 20s ease-in-out infinite; }
+        .bg-blob.b3 { width: 360px; height: 360px; left: 18%; bottom: -8%; background: radial-gradient(circle at 40% 60%, rgba(232,106,28,0.5), rgba(232,106,28,0.22) 40%, rgba(232,106,28,0.0) 70%); animation: float3 22s ease-in-out infinite; opacity: 0.4; }
 
         @keyframes float1 {
           0% { transform: translateY(0) translateX(0) scale(1); }
@@ -58,18 +58,15 @@ const BackgroundAnimation: React.FC<Props> = ({ className = '', fixed = true, di
           100% { transform: translateY(0) translateX(0) scale(1); }
         }
 
-        /* Reduce motion for users who prefer it */
         @media (prefers-reduced-motion: reduce) {
           .bg-blob { animation: none !important; transition: none !important; }
           .bg-blob { filter: blur(12px); }
         }
 
-        /* Hide on small screens to improve performance */
         @media (max-width: 640px) {
           .bg-blob.b1, .bg-blob.b2, .bg-blob.b3 { display: none; }
         }
 
-        /* Developer override to disable animations */
         .bg-blob.disable-anim { animation: none !important; }
       `}</style>
 
