@@ -37,6 +37,7 @@ function PictureCard({ pic, title, hidden }: { pic: any; title: string; hidden?:
 
 export default function PictureChallenge() {
   const [name, setName] = useState('')
+  const [friends, setFriends] = useState<string[]>([])
   const [joinCode, setJoinCode] = useState('')
   const [state, setState] = useState<any>(null)
   const [error, setError] = useState('')
@@ -50,8 +51,11 @@ export default function PictureChallenge() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('mazad-player-name')
+      const user = localStorage.getItem('mzad-user')
+      const saved = user ? (JSON.parse(user)?.name || '') : localStorage.getItem('mazad-player-name')
       if (saved) setName(saved)
+      const f = localStorage.getItem('mzad-friends')
+      if (f) setFriends(JSON.parse(f))
       const q = new URLSearchParams(window.location.search)
       const c = q.get('code')
       if (c) setJoinCode(c.toUpperCase())
@@ -92,11 +96,22 @@ export default function PictureChallenge() {
   }, [state?.messages?.length])
 
   const needName = () => {
-    if (!name.trim()) { setError('اكتب اسمك أول يا بطل'); return true }
+    if (!name.trim()) { setError('سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋'); return true }
     try { localStorage.setItem('mazad-player-name', name.trim()) } catch { /* */ }
     return false
   }
   const create = (vsBot: boolean) => { if (!needName()) call('/picture/create', { name: name.trim(), vs_bot: vsBot }) }
+  const inviteFriend = async (friend: string) => {
+    if (needName()) return
+    const data = await call('/picture/create', { name: name.trim(), vs_bot: false })
+    if (!data?.code) return
+    const link = `${window.location.origin}/picture?code=${data.code}`
+    try {
+      await fetch(`${API_BASE}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: name.trim(), recipient: friend, text: `🖼️ أدعوك للعبة تحدي الصور! ادخل من هنا: ${link}` }) })
+      setMicMsg(`انرسلت دعوة تحدي الصور إلى ${friend} 📩`)
+    } catch { setMicMsg(`رابط الدعوة: ${link}`) }
+  }
   const join = (spectator: boolean) => {
     if (needName()) return
     if (!joinCode.trim()) { setError('اكتب كود الغرفة'); return }
@@ -144,9 +159,19 @@ export default function PictureChallenge() {
 
         {!state && (
           <section className={`${card} bg-[#12275A] space-y-3`}>
-            <label className="block font-black">اسمك يا بطل</label>
-            <input type="text" value={name} maxLength={50} placeholder="وش اسمك؟"
-              onChange={(e) => setName(e.target.value)} className="w-full text-[#0B1E4B]" />
+            {name.trim()
+              ? <p className="font-black text-lg">أهلًا {name} 👋 ادعُ صديقًا من قائمتك أو العب ضد البوت:</p>
+              : <p className="font-black text-lg">سجّل دخولك من <Link href="/" className="underline">الرئيسية</Link> أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋</p>}
+            {friends.length > 0 && (
+              <div className="space-y-2">
+                {friends.map((f) => (
+                  <div key={f} className="flex items-center gap-2 rounded-2xl bg-white border-[3px] border-[#06122E] px-3 py-2">
+                    <span className="flex-1 font-black text-[#0B1E4B] truncate">{f}</span>
+                    <button type="button" disabled={busy} onClick={() => inviteFriend(f)} className={`${btn} bg-[#22C55E] text-white !py-2`}>📩 ادعه لتحدي الصور</button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button type="button" disabled={busy} onClick={() => create(true)} className={`${btn} bg-[#22C55E] text-white text-lg`}>
                 🤖 العب ضد البوت الحين
