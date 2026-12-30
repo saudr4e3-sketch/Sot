@@ -127,6 +127,7 @@ export default function Takhmeen() {
   const [timerOn, setTimerOn] = useState(false)
   const [seconds, setSeconds] = useState(60)
   const [best, setBest] = useState(0)
+  const [trapUsed, setTrapUsed] = useState<{ red: boolean; blue: boolean }>({ red: false, blue: false })
   const cats = useMemo(() => ['الكل', ...Array.from(new Set(PUZZLES.map((p) => p.cat)))], [])
   useEffect(() => { try { setBest(Number(localStorage.getItem('takhmeen-best') || 0)) } catch { /* */ } }, [])
   useEffect(() => {
@@ -316,7 +317,18 @@ export default function Takhmeen() {
                     <button type="button" onClick={() => submit('red')} className={`${btn} bg-[#FF4D8D] text-white text-lg`}>🔴 الأحمر جاوب</button>
                     <button type="button" onClick={() => submit('blue')} className={`${btn} bg-[#38BDF8] text-[#0B1E4B] text-lg`}>🔵 الأزرق جاوب</button>
                   </div>
-                ) : (
+                ) : null}
+                {mode === 'group' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button type="button" disabled={trapUsed.red || blue <= 0}
+                      onClick={() => { setTrapUsed({ ...trapUsed, red: true }); setBlue(Math.max(0, blue - 2)); setMsg('🪤 الأحمر نصب فخًا! نقص الأزرق نقطتين') }}
+                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأحمر (مرة)</button>
+                    <button type="button" disabled={trapUsed.blue || red <= 0}
+                      onClick={() => { setTrapUsed({ ...trapUsed, blue: true }); setRed(Math.max(0, red - 2)); setMsg('🪤 الأزرق نصب فخًا! نقص الأحمر نقطتين') }}
+                      className={`${btn} bg-[#7C3AED] text-white`}>🪤 فخ الأزرق (مرة)</button>
+                  </div>
+                )}
+                {mode !== 'group' ? (
                   <button type="button" onClick={() => submit('solo')} className={`${btn} bg-[#22C55E] text-white text-lg w-full`}>✅ جاوب</button>
                 )}
                 <div className="flex flex-wrap gap-2 justify-center">

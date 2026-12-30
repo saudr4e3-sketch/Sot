@@ -163,6 +163,9 @@ export default function Home() {
   const [showFriends, setShowFriends] = useState(false)
   const [profile, setProfile] = useState<any>(null)
   const [displayName, setDisplayName] = useState('')
+  const [picker, setPicker] = useState<{ players: string; mood: string }>({ players: '', mood: '' })
+  const [leaderboard, setLeaderboard] = useState<any[]>([])
+  const [sessionCode, setSessionCode] = useState('')
 
   const profileRef = useRef<HTMLDivElement>(null)
   const friendsRef = useRef<HTMLDivElement>(null)
@@ -200,6 +203,13 @@ export default function Home() {
             }).catch(() => { /* الخادم يصحى، البيانات المحلية تكفي مؤقتًا */ })
         }
       }
+      if (!localStorage.getItem('mzad-user') && !localStorage.getItem('mazad-player-name')) {
+        const guest = `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
+        localStorage.setItem('mazad-player-name', guest); setPlayer1Id(guest)
+      }
+      const savedSession = localStorage.getItem('hanka-session')
+      if (savedSession) setSessionCode(savedSession)
+      fetch(`${API_BASE}/leaderboard`).then((r) => r.json()).then((j) => setLeaderboard(j?.data || [])).catch(() => {})
       const invite = new URLSearchParams(window.location.search).get('friend')
       if (invite) {
         setFriendInput(invite)
@@ -569,7 +579,7 @@ export default function Home() {
       {(
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <h2 className="text-2xl sm:text-3xl font-black mb-4">☕ جلسة حنكة — اختر لعبتك يا {player1Id || 'بطل'}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5">
               <p className="text-4xl mb-2">🔨⚽</p>
               <h3 className="text-2xl font-black">مزاد المحنكين</h3>
@@ -589,6 +599,62 @@ export default function Home() {
               <p className="font-bold mt-1">عناصر بينها +، ادمج أصواتها تطلع الكلمة. جماعي وفردي.</p>
               <button type="button" onClick={() => router.push('/takhmeen')}
                 className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
+            </div>
+            <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#7C3AED] text-white shadow-[0_6px_0_#06122E] p-5">
+              <p className="text-4xl mb-2">🎨🖌️</p>
+              <h3 className="text-2xl font-black">حصة الفنية</h3>
+              <p className="font-bold mt-1">اختر كلمة من أربع وارسمها، وخويك يكتب التقريبي.</p>
+              <button type="button" onClick={() => router.push('/fannia')}
+                className="mt-3 px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب حصة الفنية</button>
+            </div>
+          </div>
+
+          {/* وش نلعب؟ + غرفة جلسة موحدة + يومي وصدارة */}
+          <div className="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="rounded-3xl border-[3px] border-[#06122E] bg-white text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
+              <p className="font-black text-lg">🤔 وش نلعب؟</p>
+              <div className="flex flex-wrap gap-2">
+                {[['solo', 'لحالي'], ['duo', 'أنا وخويي'], ['group', 'شلة']].map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setPicker({ ...picker, players: v })}
+                    className={`px-3 py-1.5 rounded-full font-black border-[3px] border-[#06122E] ${picker.players === v ? 'bg-[#FFC800]' : 'bg-white'}`}>{l}</button>
+                ))}
+                {[['fast', 'سريع'], ['think', 'تفكير'], ['fun', 'ضحك']].map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setPicker({ ...picker, mood: v })}
+                    className={`px-3 py-1.5 rounded-full font-black border-[3px] border-[#06122E] ${picker.mood === v ? 'bg-[#22C55E] text-white' : 'bg-white'}`}>{l}</button>
+                ))}
+              </div>
+              {picker.players && picker.mood && (() => {
+                const rec = picker.players === 'solo' ? ['تخمين الصور', '/takhmeen']
+                  : picker.mood === 'fun' ? ['حصة الفنية', '/fannia']
+                  : picker.mood === 'think' ? ['تحدي الصور', '/picture'] : ['مزاد المحنكين', '/mazad']
+                return <button type="button" onClick={() => router.push(rec[1])}
+                  className="px-4 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">نرشح لك: {rec[0]} ▶️</button>
+              })()}
+              <p className="text-xs font-bold">دخولك كضيف فوري باسمك المحفوظ، والحساب يحفظ نقاطك وأصدقاءك.</p>
+            </div>
+            <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
+              <p className="font-black text-lg">☕ غرفة جلستنا</p>
+              {sessionCode
+                ? <><p className="font-black">كود جلستك: {sessionCode} — تنقّل بين الألعاب بنفس الاسم والأصدقاء</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia']].map(([l, href]) => (
+                        <button key={href} type="button" onClick={() => router.push(href)}
+                          className="px-3 py-1.5 rounded-full font-black bg-white border-[3px] border-[#06122E]">{l}</button>
+                      ))}
+                    </div></>
+                : <button type="button" onClick={() => {
+                    const c = Math.random().toString(36).slice(2, 7).toUpperCase()
+                    setSessionCode(c); try { localStorage.setItem('hanka-session', c) } catch { /* */ }
+                  }} className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">ابدأ جلسة وخذ كودها</button>}
+              <button type="button" onClick={() => router.push('/takhmeen')}
+                className="px-4 py-2 rounded-full font-black bg-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">📅 تحدي اليوم في تخمين الصور</button>
+            </div>
+            <div className="rounded-3xl border-[3px] border-[#06122E] bg-white text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-1.5">
+              <p className="font-black text-lg">🏆 صدارة جلسة حنكة</p>
+              {leaderboard.length === 0 && <p className="font-bold text-sm">العب وسجّل نقاطك بحسابك وتطلع هنا.</p>}
+              {leaderboard.slice(0, 5).map((r: any, i: number) => (
+                <p key={i} className="font-black text-sm">{['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][i]} {r.name} — {r.points} نقطة · فوز {r.wins}</p>
+              ))}
             </div>
           </div>
         </section>
@@ -740,8 +806,8 @@ export default function Home() {
                     {profile.last_login ? <> · آخر دخول {new Date(profile.last_login * 1000).toLocaleDateString('ar-SA')}</> : null}
                     <> · أصدقاؤك {friends.length}</>
                   </p>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    {([['mazad', '🔨 مزاد المحنكين'], ['picture', '🖼️ تحدي الصور'], ['takhmeen', '🧩 تخمين الصور']] as const).map(([g, label]) => {
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    {([['mazad', '🔨 مزاد المحنكين'], ['picture', '🖼️ تحدي الصور'], ['takhmeen', '🧩 تخمين الصور'], ['fannia', '🎨 حصة الفنية']] as const).map(([g, label]) => {
                       const st = profile.stats?.[g] || { played: 0, wins: 0, points: 0 }
                       return (
                         <div key={g} className="rounded-2xl bg-white border-[3px] border-[#06122E] p-2 text-[#0B1E4B]">

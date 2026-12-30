@@ -1,0 +1,290 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
+const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
+const COLORS = ['#111827', '#EF4444', '#2563EB', '#22C55E', '#FFC800', '#FF4D8D', '#7C3AED', '#92400E']
+
+export default function HessaFannia() {
+  const [name, setName] = useState('')
+  const [friends, setFriends] = useState<string[]>([])
+  const [joinCode, setJoinCode] = useState('')
+  const [state, setState] = useState<any>(null)
+  const [error, setError] = useState('')
+  const [guess, setGuess] = useState('')
+  const [color, setColor] = useState(COLORS[0])
+  const [width, setWidth] = useState(4)
+  const [erase, setErase] = useState(false)
+  const [inviteMsg, setInviteMsg] = useState('')
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const drawingRef = useRef(false)
+  const pointsRef = useRef<{ x: number; y: number }[]>([])
+  const reportedRef = useRef('')
+  const code = state?.code
+  const me = name.trim()
+  const isDrawer = state && state.drawer === me
+
+  useEffect(() => {
+    try {
+      const user = localStorage.getItem('mzad-user')
+      const saved = user ? (JSON.parse(user)?.name || '') : localStorage.getItem('mazad-player-name')
+      if (saved) setName(saved)
+      const f = localStorage.getItem('mzad-friends')
+      if (f) setFriends(JSON.parse(f))
+      const c = new URLSearchParams(window.location.search).get('code')
+      if (c) setJoinCode(c.toUpperCase())
+    } catch { /* */ }
+  }, [])
+
+  const call = async (path: string, body?: any) => {
+    setError('')
+    try {
+      const r = await fetch(`${API_BASE}${path}`, body ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      } : undefined)
+      const j = await r.json().catch(() => null)
+      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (j?.data) setState(j.data)
+      return j?.data
+    } catch (e: any) {
+      setError(e?.message === 'Failed to fetch' ? 'الخادم يصحى… انتظر شوي وجرّب مرة ثانية ⏳' : (e?.message || 'صار خطأ'))
+      return null
+    }
+  }
+
+  useEffect(() => {
+    if (!code) return
+    const t = setInterval(async () => {
+      if (drawingRef.current) return
+      try {
+        const r = await fetch(`${API_BASE}/fannia/${code}/state?name=${encodeURIComponent(me)}`)
+        const j = await r.json().catch(() => null)
+        if (r.ok && j?.data) setState(j.data)
+      } catch { /* */ }
+    }, 1200)
+    return () => clearInterval(t)
+  }, [code, me])
+
+  // رسم الخطوط الواصلة على اللوحة
+  useEffect(() => {
+    const cv = canvasRef.current
+    if (!cv) return
+    const ctx = cv.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, cv.width, cv.height)
+    for (const s of state?.strokes || []) {
+      ctx.strokeStyle = s.erase ? '#FFFFFF' : s.color
+      ctx.lineWidth = (s.width || 4) * (cv.width / 400)
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ;(s.points || []).forEach((p: any, i: number) => {
+        const x = (p.x / 100) * cv.width, y = (p.y / 100) * cv.height
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+      })
+      ctx.stroke()
+    }
+  }, [state?.strokes, state?.phase])
+
+  useEffect(() => {
+    if (!state?.finished || !state?.code || reportedRef.current === state.code) return
+    reportedRef.current = state.code
+    try {
+      const token = localStorage.getItem('mzad-token')
+      if (me && token && state.players?.includes(me)) {
+        fetch(`${API_BASE}/auth/stats`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: me, token, game: 'fannia', won: state.winner === me, points: state.scores?.[me] || 0 }),
+        }).catch(() => { })
+      }
+    } catch { /* */ }
+  }, [state?.finished, state?.code, me])
+
+  const needName = () => {
+    if (!me) { setError('سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋'); return true }
+    return false
+  }
+  const create = (vsBot: boolean) => { if (!needName()) call('/fannia/create', { name: me, vs_bot: vsBot }) }
+  const join = () => { if (!needName() && joinCode.trim()) call('/fannia/join', { code: joinCode.trim().toUpperCase(), name: me }) }
+  const inviteFriend = async (friend: string) => {
+    if (!code) return
+    const link = `${window.location.origin}/fannia?code=${code}`
+    try {
+      await fetch(`${API_BASE}/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: me, recipient: friend, text: `🎨 تعال حصة الفنية! ادخل غرفتي: ${link} (الكود ${code})` }),
+      })
+      setInviteMsg(`وصلت دعوة حصة الفنية لـ ${friend} 📩`)
+    } catch { setInviteMsg(`رابط الغرفة: ${link}`) }
+  }
+
+  const pos = (e: any) => {
+    const rect = canvasRef.current!.getBoundingClientRect()
+    const t = e.touches?.[0] || e
+    return { x: ((t.clientX - rect.left) / rect.width) * 100, y: ((t.clientY - rect.top) / rect.height) * 100 }
+  }
+  const startDraw = (e: any) => {
+    if (!isDrawer || state?.phase !== 'draw') return
+    e.preventDefault()
+    drawingRef.current = true
+    pointsRef.current = [pos(e)]
+  }
+  const moveDraw = (e: any) => {
+    if (!drawingRef.current) return
+    e.preventDefault()
+    pointsRef.current.push(pos(e))
+    // معاينة محلية فورية
+    const cv = canvasRef.current, ctx = cv?.getContext('2d')
+    if (cv && ctx) {
+      const pts = pointsRef.current
+      const a = pts[pts.length - 2], b = pts[pts.length - 1]
+      if (a && b) {
+        ctx.strokeStyle = erase ? '#FFFFFF' : color
+        ctx.lineWidth = width * (cv.width / 400); ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo((a.x / 100) * cv.width, (a.y / 100) * cv.height)
+        ctx.lineTo((b.x / 100) * cv.width, (b.y / 100) * cv.height); ctx.stroke()
+      }
+    }
+  }
+  const endDraw = async () => {
+    if (!drawingRef.current) return
+    drawingRef.current = false
+    const pts = pointsRef.current
+    pointsRef.current = []
+    if (pts.length && code) await call(`/fannia/${code}/stroke`, { name: me, points: pts, color, width, erase })
+  }
+
+  return (
+    <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
+      <div className="max-w-3xl mx-auto space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-black">🎨 حصة الفنية</h1>
+          <Link href="/" className={`${btn} bg-white text-[#0B1E4B] !px-4 !py-2`}>☕ جلسة حنكة</Link>
+        </div>
+        <p className="font-bold text-white/85">الرسام تجيه أربع كلمات يختار وحدة ويرسمها، وإذا ما عجبته يبدّلها بأربع بديلة فرصة أخيرة. خويك يكتب التقريبي ويكفي!</p>
+        {error && <p className="font-black bg-[#FF4D8D] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
+        {inviteMsg && <p className="font-black bg-[#22C55E] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
+
+        {!state && (
+          <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
+            <p className="font-black text-lg">{me ? `أهلًا ${me} 👋 اسم حسابك يكفي` : 'سجّل دخولك من الرئيسية أول'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => create(true)} className={`${btn} bg-[#22C55E] text-white`}>🤖 العب ضد البوت</button>
+              <button type="button" onClick={() => create(false)} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>👥 غرفة مع خويي</button>
+            </div>
+            <div className="flex gap-2">
+              <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="كود الغرفة" maxLength={8} className="flex-1 min-w-0" />
+              <button type="button" onClick={join} className={`${btn} bg-[#FF4D8D] text-white`}>ادخل</button>
+            </div>
+          </div>
+        )}
+
+        {state && (
+          <>
+            <div className="grid grid-cols-3 gap-2 text-center font-black">
+              <div className={`${card} !p-3 bg-[#FFC800] text-[#0B1E4B]`}>جولة {state.round}/{state.rounds_total}</div>
+              <div className={`${card} !p-3 bg-white text-[#0B1E4B]`}>🎨 الرسام: {state.drawer}</div>
+              <div className={`${card} !p-3 bg-[#22C55E] text-white`}>{state.seconds_left != null ? `⏱️ ${state.seconds_left}` : `كود ${state.code}`}</div>
+            </div>
+            <div className="flex flex-wrap gap-2 font-black">
+              {Object.entries(state.scores || {}).map(([p, s]: any) => (
+                <span key={p} className="rounded-full bg-white text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-1.5">{p}: {s}</span>
+              ))}
+              <span className="rounded-full bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-1.5">كود الغرفة {state.code}</span>
+            </div>
+
+            {state.waiting && (
+              <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-2`}>
+                <p className="font-black">ننتظر خويك… ارسل له دعوة من أصدقائك أو الكود {state.code}</p>
+                <div className="flex flex-wrap gap-2">
+                  {friends.map((f) => (
+                    <button key={f} type="button" onClick={() => inviteFriend(f)} className={`${btn} bg-[#22C55E] text-white !py-2`}>📩 ادعُ {f}</button>
+                  ))}
+                  {friends.length === 0 && <p className="font-bold text-sm">ما عندك أصدقاء مضافين بعد، شارك الكود {state.code} مع خويك.</p>}
+                </div>
+              </div>
+            )}
+
+            {state.phase === 'choose' && isDrawer && (
+              <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
+                <p className="font-black text-lg">اختر كلمة ترسمها 🎨</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(state.options || []).map((o: any) => (
+                    <button key={o.id} type="button" onClick={() => call(`/fannia/${code}/choose`, { name: me, word_id: o.id })}
+                      className={`${btn} bg-white text-[#0B1E4B]`}>{o.word}<span className="block text-xs">{o.cat} · صعوبة {o.diff}</span></button>
+                  ))}
+                </div>
+                <button type="button" disabled={state.swap_used} onClick={() => call(`/fannia/${code}/swap`, { name: me })}
+                  className={`${btn} bg-[#FF4D8D] text-white w-full`}>
+                  {state.swap_used ? 'استخدمت فرصتك الأخيرة، اختر وارسم' : '🔀 ما عجبتني، عطني أربع بديلة'}
+                </button>
+              </div>
+            )}
+            {state.phase === 'choose' && !isDrawer && (
+              <p className={`${card} bg-white text-[#0B1E4B] font-black text-center`}>⏳ {state.drawer} يختار كلمته…</p>
+            )}
+
+            {state.phase === 'draw' && (
+              <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
+                <p className="font-black">
+                  {isDrawer ? `ارسم: ${state.my_word} 🎨` : `خمّن الرسمة! التصنيف: ${state.hint?.cat} · الحروف: ${state.hint?.letters}`}
+                </p>
+                <canvas ref={canvasRef} width={800} height={600}
+                  className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
+                  onMouseDown={startDraw} onMouseMove={moveDraw} onMouseUp={endDraw} onMouseLeave={endDraw}
+                  onTouchStart={startDraw} onTouchMove={moveDraw} onTouchEnd={endDraw} />
+                {isDrawer && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {COLORS.map((c) => (
+                        <button key={c} type="button" aria-label={c} onClick={() => { setColor(c); setErase(false) }}
+                          className={`w-9 h-9 rounded-full border-[3px] ${color === c && !erase ? 'border-[#FFC800] ring-4 ring-[#FFC800]/50' : 'border-[#06122E]'}`}
+                          style={{ background: c }} />
+                      ))}
+                      <button type="button" onClick={() => setErase((v) => !v)} className={`${btn} !px-3 !py-2 ${erase ? 'bg-[#FFC800] text-[#0B1E4B]' : 'bg-white text-[#0B1E4B]'}`}>🧽 ممحاة</button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-black">سماكة الخط</span>
+                      {[2, 4, 8, 14].map((w) => (
+                        <button key={w} type="button" onClick={() => setWidth(w)}
+                          className={`${btn} !px-3 !py-1.5 ${width === w ? 'bg-[#22C55E] text-white' : 'bg-white text-[#0B1E4B]'}`}>{w}</button>
+                      ))}
+                      <button type="button" onClick={() => call(`/fannia/${code}/undo`, { name: me })} className={`${btn} !px-3 !py-2 bg-white text-[#0B1E4B]`}>↩️ تراجع</button>
+                      <button type="button" onClick={() => call(`/fannia/${code}/clear`, { name: me })} className={`${btn} !px-3 !py-2 bg-[#FF4D8D] text-white`}>🗑️ مسح الكل</button>
+                    </div>
+                  </>
+                )}
+                {!isDrawer && (
+                  <div className="flex gap-2">
+                    <input value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="وش رسم؟ اكتب التقريبي…"
+                      maxLength={80} className="flex-1 min-w-0"
+                      onKeyDown={async (e) => { if (e.key === 'Enter' && guess.trim()) { await call(`/fannia/${code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }} />
+                    <button type="button" className={`${btn} bg-[#22C55E] text-white`}
+                      onClick={async () => { if (guess.trim()) { await call(`/fannia/${code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }}>خمّن</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {state.finished && (
+              <div className={`${card} bg-[#FFC800] text-[#0B1E4B] text-center space-y-2`}>
+                <p className="text-5xl">🏆</p>
+                <p className="font-black text-2xl">{state.winner ? `فاز ${state.winner}!` : 'تعادل!'}</p>
+                <button type="button" onClick={() => { setState(null); reportedRef.current = '' }} className={`${btn} bg-[#22C55E] text-white`}>العب مرة ثانية</button>
+              </div>
+            )}
+
+            <div className={`${card} bg-white text-[#0B1E4B] space-y-1.5 max-h-64 overflow-y-auto`}>
+              {(state.messages || []).map((m: any, i: number) => (
+                <p key={i} className="font-bold text-sm"><span className="font-black">{m.from}:</span> {m.text}</p>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  )
+}
