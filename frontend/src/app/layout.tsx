@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "مزاد المحنكين | زايد واخطف النجوم",
-  description: "مزاد لاعبين 1 ضد 1: زايد بذكاء، القوة مخفية، والمحاكاة النهائية تحسمها",
+  title: "جلسة قهوة | مزاد المحنكين وتحدي الصور وتخمين الصور",
+  description: "جلسة قهوة: ثلاث ألعاب مع خوياك، مزاد المحنكين وتحدي الصور وتخمين الصور",
 };
 
 export default function RootLayout({
