@@ -277,10 +277,10 @@ class OSMDualBattle:
         session["bid_log"] = session["bid_log"][-30:]
 
     def _replacement_card(self, session, position):
-        """بديل الخاسر: لاعب من نفس المركز يُسحب بالحظ من البيانات.
+        """بديل الخاسر: لاعب عشوائي آخر من نفس المركز من بيانات اللعبة.
 
-        رمية حظ 0-100 تحدد شريحة القوة: حظ عالٍ = بديل أقوى،
-        وحظ منخفض = بديل أضعف، كما في فكرة سعود والفيديوهات.
+        نسب سعود: 20٪ أسطوري (89+)، 30٪ قوي (86-88)،
+        40٪ عادي (85 وتحت)، 10٪ حظ (أي لاعب من المركز).
         """
         db_pos = "COACH" if position in ("MGR", "COACH") else position
         used = {c.get("id") for c in session.get("auction_pool", [])}
@@ -289,16 +289,23 @@ class OSMDualBattle:
         candidates = [c for c in GLOBAL_PLAYERS_DB.get(db_pos, []) if c["id"] not in used]
         if not candidates:
             return None
-        candidates.sort(key=lambda c: c.get("ovr", 80))
-        luck_roll = random.randint(0, 100)
-        # الشريحة حول نسبة الحظ من الترتيب، مع هامش عشوائي بسيط
-        center = int(luck_roll / 100 * (len(candidates) - 1))
-        lo = max(0, center - 3)
-        hi = min(len(candidates) - 1, center + 3)
-        card = dict(random.choice(candidates[lo:hi + 1]))
+        # نسب سعود للبديل: 20٪ أسطوري، 30٪ قوي، 40٪ عادي، 10٪ حظ (أي لاعب)
+        # الفئات بالقوة: أسطوري 89+، قوي 86-88، عادي 85 وتحت
+        roll = random.random()
+        if roll < 0.20:
+            tier, pool = "أسطوري", [c for c in candidates if (c.get("ovr") or 0) >= 89]
+        elif roll < 0.50:
+            tier, pool = "قوي", [c for c in candidates if 86 <= (c.get("ovr") or 0) <= 88]
+        elif roll < 0.90:
+            tier, pool = "عادي", [c for c in candidates if (c.get("ovr") or 0) <= 85]
+        else:
+            tier, pool = "حظ", candidates
+        if not pool:  # فئة فارغة بهذا المركز: أي بديل متاح
+            pool = candidates
+        card = dict(random.choice(pool))
         card["position"] = position
         card["replacement"] = True
-        card["luck_roll"] = luck_roll
+        card["replacement_tier"] = tier
         return card
 
     def _award_current_card(self, session, winner, price):
@@ -318,7 +325,8 @@ class OSMDualBattle:
                 session["players"][loser]["squad"].append(repl)
                 session["players"][loser]["ovr"] = squad_breakdown(session["players"][loser]["squad"])["effective_ovr"]
                 replacement = {"player": loser, "card_name": repl.get("name"),
-                               "position": repl.get("position")}
+                               "position": repl.get("position"),
+                               "tier": repl.get("replacement_tier")}
                 self._log(session, "replacement", loser, 0)
                 session["bid_log"][-1]["card_name"] = repl.get("name")
         session["last_result"] = {
