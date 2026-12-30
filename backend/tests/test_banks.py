@@ -30,7 +30,7 @@ class PictureBank(unittest.TestCase):
         self.assertTrue(all(q["reason"] == "اسم مكرر" for q in BANK_QUARANTINE))
 
     def test_bank_grew(self):
-        self.assertGreaterEqual(len(BANK), 220)
+        self.assertGreaterEqual(len(BANK), 270)
 
     def test_referee_questions(self):
         self.assertEqual(parse_free_question("هل يؤكل؟"), ("edible", False))
@@ -60,7 +60,7 @@ class PictureBank(unittest.TestCase):
 
 class DrawingBank(unittest.TestCase):
     def test_words_valid_and_grew(self):
-        self.assertGreaterEqual(len(WORDS), 110)
+        self.assertGreaterEqual(len(WORDS), 155)
         words = [w["word"] for w in WORDS]
         self.assertEqual(len(words), len(set(words)))
         for w in WORDS:
@@ -79,7 +79,7 @@ class TakhmeenBank(unittest.TestCase):
     def test_puzzles_unique_and_complete(self):
         src = (FRONTEND / "takhmeen" / "page.tsx").read_text(encoding="utf-8")
         answers = re.findall(r"answer: '([^']+)'", src)
-        self.assertGreaterEqual(len(answers), 80)
+        self.assertGreaterEqual(len(answers), 100)
         self.assertEqual(len(answers), len(set(answers)), "إجابات مكررة في تخمين الصور")
         self.assertEqual(src.count("hint2: '"), len(answers))
 

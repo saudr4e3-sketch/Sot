@@ -92,6 +92,7 @@ export default function Home() {
   const [picker, setPicker] = useState<{ players: string; mood: string }>({ players: '', mood: '' })
   const [leaderboard, setLeaderboard] = useState<any[]>([])
   const [sessionCode, setSessionCode] = useState('')
+  const [intent, setIntent] = useState('')
 
   const profileRef = useRef<HTMLDivElement>(null)
   const friendsRef = useRef<HTMLDivElement>(null)
@@ -375,6 +376,12 @@ export default function Home() {
               </div>
             </div>
 
+            <nav className="hidden md:flex items-center gap-2 font-black">
+              <a href="#games" className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20">🎮 الألعاب</a>
+              <a href="#daily" className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20">📅 تحدي اليوم</a>
+              <a href="#leaderboard" className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20">🏆 الصدارة</a>
+              <a href="#session" className="px-3 py-2 rounded-full border-[3px] border-[#FFC800] text-[#FFC800]">🔑 ادخل بكود</a>
+            </nav>
             <div className="flex items-center gap-4">
 
               {/* الأصدقاء: فوق يسار بجانب الشعار، سهم يفتح البحث والمضافين */}
@@ -580,16 +587,39 @@ export default function Home() {
       {/* الواجهة الرئيسية: لعبتان بنفس الحساب والأصدقاء، ظاهرة دائمًا */}
       {(
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <h2 className="text-2xl sm:text-3xl font-black mb-4">☕ جلسة حنكة — اختر لعبتك يا {player1Id || 'بطل'}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center mb-5">
+            <div className="space-y-3">
+              <h2 className="text-3xl sm:text-5xl font-black leading-tight">جلستك تبدأ من هنا،<br />اختر لعبتك يا {player1Id || 'بطل'} ☕</h2>
+              <p className="font-bold text-white/85">أربع ألعاب بحساب واحد وأصدقاء واحدين: زايد، اسأل، خمّن، وارسم.</p>
+              <div className="flex flex-wrap gap-2">
+                <a href="#session" className="px-6 py-3.5 min-h-[44px] rounded-full font-black text-lg bg-[#FF6B35] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">☕ ابدأ جلسة</a>
+                <a href="#session" className="px-6 py-3.5 min-h-[44px] rounded-full font-black text-lg bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">🔑 عندي كود</a>
+              </div>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="وش نيتك اليوم">
+                {[['group', '👥 جمعة كبيرة'], ['duo', '🤝 أنا وصديق'], ['solo', '🧑 لحالي']].map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setIntent(intent === v ? '' : v)}
+                    className={`px-4 py-2 min-h-[44px] rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] ${intent === v ? 'bg-[#FFC800] text-[#0B1E4B]' : 'bg-white/15 text-white'}`}>{l}</button>
+                ))}
+              </div>
+              {intent && <p className="font-black text-[#FFC800]">{intent === 'group' ? 'نبرز لك تخمين الصور وحصة الفنية للجمعة 👇' : intent === 'duo' ? 'نبرز لك المزاد وتحدي الصور وحصة الفنية 👇' : 'نبرز لك تخمين الصور الفردي وتحدي اليوم 👇'}</p>}
+            </div>
+            <div className="relative h-52 sm:h-64 motion-safe:animate-pulse" aria-hidden="true">
+              {[['🔨⚽', '#FFC800', '-rotate-6', 'right-0'], ['🖼️❓', '#FF4D8D', 'rotate-3', 'right-1/4'], ['🧩➕', '#22C55E', '-rotate-3', 'left-1/4'], ['🎨🖌️', '#7C3AED', 'rotate-6', 'left-0']].map(([icon, bg, rot, pos], i) => (
+                <div key={i} className={`absolute top-${i % 2 ? '8' : '2'} ${pos} ${rot} w-28 h-40 sm:w-36 sm:h-52 rounded-3xl border-[3px] border-[#06122E] shadow-[0_8px_0_#06122E] flex items-center justify-center text-5xl sm:text-6xl`}
+                  style={{ background: `repeating-linear-gradient(45deg, ${bg}, ${bg} 14px, rgba(255,255,255,.18) 14px, rgba(255,255,255,.18) 28px)` }}>{icon}</div>
+              ))}
+            </div>
+          </div>
+          <h2 id="games" className="text-2xl sm:text-3xl font-black mb-4">🎮 ألعاب الجلسة</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5 ${intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
               <p className="text-4xl mb-2">🔨⚽</p>
               <h3 className="text-2xl font-black">مزاد المحنكين</h3>
               <p className="font-bold mt-1">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
               <p className="text-xs font-black opacity-80 mt-1">لاعبان · ضد خويك أو البوت · ٩ جولات</p>
               <a href="/mazad" className="inline-block mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
             </div>
-            <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5">
+            <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
               <p className="text-4xl mb-2">🖼️❓</p>
               <h3 className="text-2xl font-black">تحدي الصور</h3>
               <p className="font-bold mt-1">شوف صورة خصمك واسأله لين تخمن صورتك، والحكم يراقب الكذب.</p>
@@ -597,7 +627,7 @@ export default function Home() {
               <button type="button" onClick={() => router.push('/picture')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
             </div>
-            <div className="-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#22C55E] text-white shadow-[0_6px_0_#06122E] p-5">
+            <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#22C55E] text-white shadow-[0_6px_0_#06122E] p-5 ${intent !== '' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
               <p className="text-4xl mb-2">🧩➕</p>
               <h3 className="text-2xl font-black">تخمين الصور</h3>
               <p className="font-bold mt-1">عناصر بينها +، ادمج أصواتها تطلع الكلمة. جماعي وفردي.</p>
@@ -605,7 +635,7 @@ export default function Home() {
               <button type="button" onClick={() => router.push('/takhmeen')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
             </div>
-            <div className="rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#7C3AED] text-white shadow-[0_6px_0_#06122E] p-5">
+            <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#7C3AED] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' || intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
               <p className="text-4xl mb-2">🎨🖌️</p>
               <h3 className="text-2xl font-black">حصة الفنية</h3>
               <p className="font-bold mt-1">اختر كلمة من أربع وارسمها، وخويك يكتب التقريبي.</p>
@@ -644,7 +674,7 @@ export default function Home() {
                 className="px-4 py-2 rounded-full font-black bg-[#7C3AED] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">🎲 عشوائي، فاجئني</button>
               <p className="text-xs font-bold">حسابك يحفظ نقاطك وأصدقاءك وبروفايلك.</p>
             </div>
-            <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
+            <div id="session" className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-2">
               <p className="font-black text-lg">☕ غرفة جلستنا</p>
               {sessionCode
                 ? <><p className="font-black">كود جلستك: {sessionCode} — تنقّل بين الألعاب بنفس الاسم والأصدقاء</p>
@@ -661,10 +691,10 @@ export default function Home() {
                     const c = Math.random().toString(36).slice(2, 7).toUpperCase()
                     setSessionCode(c); try { localStorage.setItem('hanka-session', c) } catch { /* */ }
                   }} className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">ابدأ جلسة وخذ كودها</button>}
-              <button type="button" onClick={() => router.push('/takhmeen')}
+              <button id="daily" type="button" onClick={() => router.push('/takhmeen')}
                 className="px-4 py-2 rounded-full font-black bg-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">📅 تحدي اليوم في تخمين الصور</button>
             </div>
-            <div className="rounded-3xl border-[3px] border-[#06122E] bg-white text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-1.5">
+            <div id="leaderboard" className="rounded-3xl border-[3px] border-[#06122E] bg-white text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 space-y-1.5">
               <p className="font-black text-lg">🏆 صدارة جلسة حنكة</p>
               {leaderboard.length === 0 && <p className="font-bold text-sm">العب وسجّل نقاطك بحسابك وتطلع هنا.</p>}
               {leaderboard.slice(0, 5).map((r: any, i: number) => (

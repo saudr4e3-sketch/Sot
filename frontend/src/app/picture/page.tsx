@@ -251,9 +251,9 @@ export default function PictureChallenge() {
                     : isPlayer ? `⏳ دور ${state.turn}` : '👀 أنت تتفرج، تشوف الصورتين والشات'}
                 </p>
               )}
-              {state.my_hint && !state.finished && (
-                <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2 mt-3">💡 تلميح صورتك: {state.my_hint}</p>
-              )}
+              {!state.finished && (state.my_hints?.length ? state.my_hints : state.my_hint ? [state.my_hint] : []).map((h: string, i: number) => (
+                <p key={i} className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2 mt-3">💡 تلميح {i + 1}: {h}</p>
+              ))}
               {state.finished && (
                 <p className="rounded-2xl bg-[#22C55E] font-black px-4 py-3 mt-3 text-lg text-center">
                   {state.winner ? `🏆 فاز ${state.winner}!` : '🤝 تعادل! ولا أحد خمن صورته'}

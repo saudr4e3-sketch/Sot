@@ -52,7 +52,7 @@ const PUZZLES: Puzzle[] = [
   { parts: ['🦁', '👑'], answer: 'ملك الأسود', aliases: ['الأسد الملك'], cat: 'حيوان', hint2: 'فيلم رسوم مشهور بالسافانا' },
   { parts: ['🐝', '🏠'], answer: 'بيت النحل', aliases: ['خلية', 'خلية النحل'], cat: 'حيوان', hint2: 'فيه العسل والشمع' },
   { parts: ['🍟', '🥔'], answer: 'بطاطس مقلية', aliases: ['بطاطس مقلي', 'فرايز'], cat: 'أكل', hint2: 'ذهبية ومقرمشة مع البرجر' },
-  { parts: ['🍔', '🍟'], answer: 'برجر وبطاطس', aliases: ['وجبة برجر'], cat: 'أكل', hint2: 'وجبة سريعة كاملة' },
+  { parts: ['🍔', '🍟'], answer: 'وجبة البرجر', aliases: ['برجر وبطاطس'], cat: 'أكل', hint2: 'وجبة سريعة كاملة' },
   { parts: ['☕', '🍫'], answer: 'قهوة بالشوكولاتة', aliases: ['موكا'], cat: 'مشروب', hint2: 'مشروب كافيه حلو' },
   { parts: ['🧃', '🍊'], answer: 'عصير برتقال', aliases: ['عصير'], cat: 'مشروب', hint2: 'فيتامين سي بالفطور' },
   { parts: ['🚑', '🏥'], answer: 'طوارئ المستشفى', aliases: ['طوارئ'], cat: 'صحة', hint2: 'قسم الحالات العاجلة' },
@@ -92,7 +92,30 @@ const PUZZLES: Puzzle[] = [
   { parts: ['👑', '💎'], answer: 'تاج الملك', aliases: ['تاج'], cat: 'أغراض', hint2: 'يلبسه صاحب العرش' },
   { parts: ['🔦', '🌑'], answer: 'كشاف الليل', aliases: ['كشاف', 'مصباح يدوي'], cat: 'أغراض', hint2: 'ينور لك بالظلام' },
   { parts: ['🎣', '🐟'], answer: 'صيد السمك', aliases: ['صيد'], cat: 'طبيعة', hint2: 'صنارة وانتظار على الشاطئ' },
-  { parts: ['🏖️', '🏊'], answer: 'سباحة البحر', aliases: ['سباحة'], cat: 'طبيعة', hint2: 'موج وملح وشمس' },
+  { parts: ['🏖️', '🏊'], answer: 'سباحة البحر', aliases: ['سباحة'], cat: 'طبيعة', hint2: 'موج وملح وشمس' },  { parts: ['🌙', '⭐'], answer: 'هلال ونجمة', cat: 'سماء', hint2: 'يظهران معًا بالليل' },
+  { parts: ['☀️', '🌻'], answer: 'شمس الصباح', aliases: ['صباح مشمس'], cat: 'طبيعة', hint2: 'بداية يوم مشرق' },
+  { parts: ['🐪', '🏜️'], answer: 'بعير الرمال', aliases: ['جمل الصحراء'], cat: 'حيوان', hint2: 'يمشي على الرمل بلا تعب' },
+  { parts: ['🦅', '🏔️'], answer: 'نسر الجبل', cat: 'حيوان', hint2: 'يحلق فوق القمم' },
+  { parts: ['🐠', '🪸'], answer: 'سمكة المرجان', cat: 'حيوان بحري', hint2: 'ملونة بين الشعاب' },
+  { parts: ['🍉', '🧊'], answer: 'بطيخ بارد', aliases: ['حبحب بارد'], cat: 'أكل', hint2: 'أحمر ومنعش بالصيف' },
+  { parts: ['🌴', '🥥'], answer: 'نخلة التمر', aliases: ['نخلة'], cat: 'نبات', hint2: 'رمز الواحة والتمر' },
+  { parts: ['🚀', '🌕'], answer: 'رحلة القمر', aliases: ['سفر القمر'], cat: 'فضاء', hint2: 'صاروخ وجهته فوق' },
+  { parts: ['🎸', '🔥'], answer: 'عزف ناري', aliases: ['روك'], cat: 'موسيقى', hint2: 'قيثارة وحماس' },
+  { parts: ['📚', '☕'], answer: 'قراءة وقهوة', aliases: ['كتاب وقهوة'], cat: 'هوايات', hint2: 'جلسة هادية بالمقهى' },
+  { parts: ['⚽', '🏆'], answer: 'كأس البطولة', aliases: ['كأس العالم'], cat: 'رياضة', hint2: 'يرفعه البطل آخر المباراة' },
+  { parts: ['🏎️', '🏁'], answer: 'سباق سيارات', aliases: ['فورمولا'], cat: 'رياضة', hint2: 'سرعة وعلم نهاية' },
+  { parts: ['🍕', '🧀'], answer: 'بيتزا بالجبن', aliases: ['بيتزا جبن'], cat: 'أكل', hint2: 'إيطالية وجبنها يذوب' },
+  { parts: ['🧁', '🎂'], answer: 'حلا عيد ميلاد', aliases: ['كيكة عيد ميلاد'], cat: 'أكل', hint2: 'شموع واحتفال' },
+  { parts: ['🌧️', '☂️'], answer: 'مطر ومظلة', aliases: ['يوم ممطر'], cat: 'طقس', hint2: 'تحميك من البلل' },
+  { parts: ['❄️', '⛄'], answer: 'رجل الثلج', cat: 'طقس', hint2: 'يبنيه الأطفال بالشتاء' },
+  { parts: ['🔑', '🗝️'], answer: 'مفتاح ذهبي', cat: 'أغراض', hint2: 'يفتح باب الكنز' },
+  { parts: ['💡', '🧠'], answer: 'فكرة ذكية', aliases: ['لمبة الفكرة'], cat: 'أفكار', hint2: 'تلمع فجأة براسك' },
+  { parts: ['❤️', '🏠'], answer: 'بيت الحب', aliases: ['بيت دافئ'], cat: 'مشاعر', hint2: 'دفء وأهل' },
+  { parts: ['🦁', '👑'], answer: 'أسد ملك', aliases: ['ملك الأسود'], cat: 'حيوان', hint2: 'تاج على لبدة' },
+  { parts: ['🐝', '🌸'], answer: 'نحلة الورد', aliases: ['نحلة ووردة'], cat: 'طبيعة', hint2: 'تجمع الرحيق من الزهر' },
+  { parts: ['🚢', '⚓'], answer: 'سفينة الميناء', aliases: ['مرسى السفينة'], cat: 'نقل', hint2: 'ترسو عند الرصيف' },
+  { parts: ['✈️', '☁️'], answer: 'طائرة السحاب', aliases: ['رحلة جوية'], cat: 'نقل', hint2: 'تطير فوق الغيوم' },
+  { parts: ['🎨', '🖌️'], answer: 'حصة رسم', aliases: ['رسم وتلوين'], cat: 'فن', hint2: 'ألوان وفرشاة ولوحة' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -151,6 +174,7 @@ export default function Takhmeen() {
   const [timerOn, setTimerOn] = useState(false)
   const [seconds, setSeconds] = useState(60)
   const [best, setBest] = useState(0)
+  const [choices, setChoices] = useState<string[]>([])
   const [trapUsed, setTrapUsed] = useState<{ red: boolean; blue: boolean }>({ red: false, blue: false })
   const cats = useMemo(() => ['الكل', ...Array.from(new Set(PUZZLES.map((p) => p.cat)))], [])
   useEffect(() => { try { setBest(Number(localStorage.getItem('takhmeen-best') || 0)) } catch { /* */ } }, [])
@@ -203,7 +227,7 @@ export default function Takhmeen() {
     setDaily(isDaily)
     setMode(m); setOrder(picked); setRound(0)
     setRed(0); setBlue(0); setSolo(0); setHints(0); setGuess(''); setMsg('')
-    setSolved(null); setRevealed(false); setConfirmReveal(false); setFinished(false)
+    setSolved(null); setRevealed(false); setConfirmReveal(false); setFinished(false); setChoices([])
   }
   const next = () => {
     if (round >= 9) {
@@ -225,7 +249,7 @@ export default function Takhmeen() {
       } catch { /* */ }
       return
     }
-    setRound(round + 1); setHints(0); setGuess(''); setMsg(''); setSolved(null); setRevealed(false); setConfirmReveal(false)
+    setRound(round + 1); setChoices([]); setHints(0); setGuess(''); setMsg(''); setSolved(null); setRevealed(false); setConfirmReveal(false)
   }
   const submit = (who: 'red' | 'blue' | 'solo') => {
     if (!puzzle || solved || revealed) return
@@ -366,7 +390,19 @@ export default function Takhmeen() {
                 {mode !== 'group' && (
                   <button type="button" onClick={() => submit('solo')} className={`${btn} bg-[#22C55E] text-white text-lg w-full`}>✅ جاوب</button>
                 )}
+                {choices.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {choices.map((c) => (
+                      <button key={c} type="button" onClick={() => setGuess(c)} className={`${btn} bg-white text-[#0B1E4B] !py-2`}>{c}</button>
+                    ))}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2 justify-center">
+                  <button type="button" disabled={choices.length > 0} onClick={() => {
+                    const others = shuffled(PUZZLES.filter((x) => x.answer !== puzzle.answer)).slice(0, 3).map((x) => x.answer)
+                    setChoices(shuffled([puzzle.answer, ...others])); setHints(Math.min(3, hints + 1))
+                    setMsg('🎯 مساعدة أخيرة: اختر من أربع، ونقصت قيمة الجولة نقطتين')
+                  }} className={`${btn} bg-[#7C3AED] text-white !py-2`}>🎯 اختر من أربع (مساعدة أخيرة)</button>
                   <button type="button" disabled={hints >= 3} onClick={() => setHints(hints + 1)} className={`${btn} bg-[#FFC800] text-[#0B1E4B] !py-2`}>
                     💡 تلميح ({3 - hints} باقي، ينقص نقطتين)
                   </button>
