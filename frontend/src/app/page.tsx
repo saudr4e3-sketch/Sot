@@ -93,6 +93,7 @@ export default function Home() {
   const [leaderboard, setLeaderboard] = useState<any[]>([])
   const [sessionCode, setSessionCode] = useState('')
   const [intent, setIntent] = useState('')
+  const [guestName, setGuestName] = useState('')
 
   const profileRef = useRef<HTMLDivElement>(null)
   const friendsRef = useRef<HTMLDivElement>(null)
@@ -331,30 +332,61 @@ export default function Home() {
     setShowProfile(false)
   }
 
-  // خانة تسجيل الدخول أول ما يدخل الرابط، وبعد الدخول تظهر واجهة الألعاب
+  // أول شاشة: الألعاب والضيف قبل الحساب، والحساب لحفظ النقاط والأصدقاء
   if (!loggedIn) {
+    const guest = () => {
+      const n = guestName.trim() || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
+      try { localStorage.setItem('hanka-guest', n) } catch { /* */ }
+      return n
+    }
+    const demo = (path: string) => { guest(); router.push(path) }
+    const games = [
+      { e: '💰', t: 'مزاد المحنكين', d: 'زايد على النجوم والمحاكاة تحسم', path: '/mazad', c: 'bg-[#FFC800]' },
+      { e: '🖼️', t: 'تحدي الصور', d: 'شوف صورة خصمك وخمّن صورتك', path: '/picture', c: 'bg-[#38BDF8]' },
+      { e: '🧩', t: 'تخمين الصور', d: 'ادمج الأصوات وطلّع الكلمة', path: '/takhmeen', c: 'bg-[#22C55E]' },
+      { e: '🎨', t: 'حصة الفنية', d: 'ارسم وخمّن بالتناوب', path: '/fannia', c: 'bg-[#FF4D8D]' },
+    ]
     return (
-      <main className="min-h-screen bg-[#0B1E4B] text-white flex items-center justify-center p-4" dir="rtl">
-        <div className="w-full max-w-md rounded-3xl border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] shadow-[0_8px_0_#06122E] p-6 space-y-4 -rotate-1">
-          <div className="text-center space-y-1">
+      <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
+        <div className="max-w-5xl mx-auto space-y-5 py-6">
+          <div className="text-center space-y-2">
             <p className="text-6xl">☕</p>
-            <h1 className="text-4xl font-black">جلسة حنكة</h1>
-            <p className="font-bold text-[#475569]">سجّل دخولك وتظهر لك الألعاب والبروفايل والأصدقاء</p>
+            <h1 className="text-5xl font-black">جلسة حنكة</h1>
+            <p className="font-bold text-white/85">العب الحين كضيف ضد البوت، بدون حساب ولا كلمة مرور. الحساب بس لحفظ نقاطك وأصدقائك وصدارتك.</p>
           </div>
-          {error && <p className="font-black bg-[#FF4D8D] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
-          {inviteMsg && <p className="font-black bg-[#22C55E] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
-          <input type="text" placeholder="اسم المستخدم 👤" value={player1Id} autoComplete="username" maxLength={50}
-            onChange={(e) => setPlayer1Id(e.target.value)} className="w-full text-lg font-black text-center" />
-          <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password" maxLength={64}
-            onChange={(e) => setPassword(e.target.value)} className="w-full text-lg font-black text-center"
-            onKeyDown={(e) => { if (e.key === 'Enter') handleLogin() }} />
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={handleLogin}
-              className="px-5 py-3.5 rounded-full font-black text-lg bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
-            <button type="button" onClick={handleRegister}
-              className="px-5 py-3.5 rounded-full font-black text-lg bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
+          <div className="max-w-md mx-auto flex gap-2">
+            <input type="text" placeholder="اسمك كضيف (اختياري) 👤" value={guestName} maxLength={30}
+              onChange={(e) => setGuestName(e.target.value)} className="flex-1 min-w-0 text-lg font-black text-center" />
+            <button type="button" onClick={() => demo('/mazad')}
+              className="px-5 py-3.5 rounded-full font-black text-lg bg-[#FF6B35] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب كضيف الآن 🚀</button>
           </div>
-          <p className="text-center text-xs font-bold text-[#475569]">حساب واحد ثابت لكل الألعاب: مزاد المحنكين · تحدي الصور · تخمين الصور · حصة الفنية</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {games.map((g) => (
+              <div key={g.path} className={`rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-5 text-[#0B1E4B] ${g.c}`}>
+                <p className="text-5xl">{g.e}</p>
+                <h2 className="text-3xl font-black mt-2">{g.t}</h2>
+                <p className="font-bold mt-1">{g.d}</p>
+                <button type="button" onClick={() => demo(g.path)}
+                  className="mt-4 px-5 py-3 rounded-full font-black bg-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">🤖 ديمو ضد البوت</button>
+              </div>
+            ))}
+          </div>
+          <div className="w-full max-w-md mx-auto rounded-3xl border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] shadow-[0_8px_0_#06122E] p-6 space-y-4">
+            <h2 className="text-2xl font-black text-center">عندك حساب؟ سجّل دخولك</h2>
+            {error && <p className="font-black bg-[#FF4D8D] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
+            {inviteMsg && <p className="font-black bg-[#22C55E] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
+            <input type="text" placeholder="اسم المستخدم 👤" value={player1Id} autoComplete="username" maxLength={50}
+              onChange={(e) => setPlayer1Id(e.target.value)} className="w-full text-lg font-black text-center" />
+            <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password" maxLength={64}
+              onChange={(e) => setPassword(e.target.value)} className="w-full text-lg font-black text-center"
+              onKeyDown={(e) => { if (e.key === 'Enter') handleLogin() }} />
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={handleLogin}
+                className="px-5 py-3.5 rounded-full font-black text-lg bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
+              <button type="button" onClick={handleRegister}
+                className="px-5 py-3.5 rounded-full font-black text-lg bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
+            </div>
+          </div>
         </div>
       </main>
     )

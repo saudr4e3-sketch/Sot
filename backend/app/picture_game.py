@@ -330,6 +330,34 @@ _RAW5 = [
     ("مرجان", ["شعاب مرجانية"], "🪸", "nature big", "ملون تحت البحر وبيت للأسماك", "طبيعة", 3, "وردي"),
 ]
 
+# بنك موسمي أصلي: رمضان / يوم وطني / كأس عالم / تصنيفات جديدة
+_RAW6 = [
+    ("هلال رمضان", ["هلال", "هلال الشهر"], "🌙", "nature big", "يظهر ببداية الشهر الفضيل", "رمضان", 1, "أصفر"),
+    ("مدفع الإفطار", ["مدفع رمضان"], "💥", "place big", "يُطلق عند المغرب برمضان", "رمضان", 2, "أسود"),
+    ("مسحراتي", ["المسحراتي"], "🥁", "person", "يدور قبل الفجر يصحي الناس للسحور", "رمضان", 3, None),
+    ("سحور", ["وجبة السحور"], "🍽️", "edible home", "آخر أكلة قبل الفجر برمضان", "رمضان", 1, None),
+    ("إفطار جماعي", ["فطور جماعي", "مائدة إفطار"], "🌅", "edible home big", "سفرة طويلة عند أذان المغرب", "رمضان", 2, None),
+    ("قطايف", ["قطايف رمضان"], "🥟", "edible home", "حلا رمضاني محشي مكسرات أو قشطة", "رمضان", 2, "ذهبي"),
+    ("جلاب", ["شراب جلاب"], "🧃", "edible home", "مشروب رمضاني بني بالصنوبر", "رمضان", 3, "بني"),
+    ("علم السعودية", ["العلم السعودي", "راية التوحيد"], "🇸🇦", "place big", "أخضر ويرفرف باليوم الوطني", "يوم وطني", 1, "أخضر"),
+    ("عرضة سعودية", ["العرضة", "عرضة نجدية"], "⚔️", "person big", "رقصة السيوف والطبول بالمناسبات الوطنية", "يوم وطني", 2, None),
+    ("ألعاب نارية وطنية", ["ألعاب نارية"], "🎆", "nature big", "تضيء سماء المدن بالاحتفالات", "يوم وطني", 1, None),
+    ("سيفان ونخلة", ["شعار السعودية"], "🌴", "place", "شعار المملكة الرسمي", "يوم وطني", 2, "أخضر"),
+    ("طائرة استعراضية", ["استعراض جوي"], "✈️", "vehicle big nature", "ترسم ألوان العلم بالسماء باليوم الوطني", "يوم وطني", 2, None),
+    ("كأس ذهبي", ["كأس البطولة", "الكأس الذهبية"], "🏆", "home", "يرفعه بطل العالم بعد النهائي", "كأس عالم", 1, "ذهبي"),
+    ("حكم مباراة", ["الحكم", "حكم كرة"], "🟥", "person", "يصفّر ويوزع البطاقات بالملعب", "كأس عالم", 1, None),
+    ("ركلات ترجيح", ["ضربات جزاء", "ركلات جزاء"], "🥅", "place big", "تحسم التعادل بعد الأشواط الإضافية", "كأس عالم", 2, None),
+    ("مشجع منتخب", ["مشجع", "جمهور المنتخب"], "📣", "person big", "يهتف ويلبس ألوان منتخبه بالمدرجات", "كأس عالم", 1, None),
+    ("فار التحكيم", ["تقنية الفار", "VAR"], "📺", "home big", "يعيد اللقطة للحكم قبل القرار", "كأس عالم", 3, None),
+    ("خيمة برية", ["خيمة البر", "بيت شعر بري"], "⛺", "nature home big", "تنصب بالبر للكشتة والشتاء", "كشتة", 1, None),
+    ("نار الحطب", ["شبة نار", "نار كشتة"], "🔥", "nature home", "حولها القهوة والسوالف بالبر", "كشتة", 1, "برتقالي"),
+    ("كرسي كشتة", ["كرسي بري"], "🪑", "home nature", "ينطوى ويؤخذ للبر", "كشتة", 2, None),
+    ("مكتبة عامة", ["مكتبة"], "📚", "place big home", "رفوف كتب وهدوء للمذاكرة", "مدينة", 1, None),
+    ("محطة قطار", ["محطة"], "🚉", "place big vehicle", "ينتظر فيها المسافرون القطار", "مدينة", 2, None),
+    ("سوق شعبي", ["سوق تراثي"], "🧺", "place big home", "دكاكين قديمة وبضائع تراثية", "مدينة", 2, None),
+    ("منطاد هوائي", ["منطاد"], "🎈", "vehicle big nature", "يطير ببطء بسلة تحت بالون ضخم", "مغامرة", 2, None),
+]
+
 # ألوان غالبة لعناصر قديمة معروفة اللون، عشان الحكم ما يخمن
 _COLORS = {
     "قطة": None, "أسد": "ذهبي", "نمر": "برتقالي", "بقرة": "أبيض", "جمل": "بني",
@@ -370,7 +398,7 @@ def _build_bank():
     """فحص وعزل قبل اللعب: مكرر أو ناقص أو صفة مجهولة ما يدخل البنك أبدًا."""
     bank, quarantine, seen = [], [], set()
     rows = [(n, a, e, f, at, h, None, None, _COLORS.get(n)) for n, a, e, f, at, h in (_RAW + _RAW2 + _RAW3)]
-    rows += [(n, a, e, "emoji:" + e, at, h, c, d, col) for n, a, e, at, h, c, d, col in (_RAW4 + _RAW5)]
+    rows += [(n, a, e, "emoji:" + e, at, h, c, d, col) for n, a, e, at, h, c, d, col in (_RAW4 + _RAW5 + _RAW6)]
     for name, aliases, emoji, file, attrs, hint, cat, diff, color in rows:
         attr_set = set((attrs or "").split())
         reason = None
@@ -441,6 +469,22 @@ def guess_matches(guess: str, item) -> bool:
         if len(np_) >= 4 and _edit_dist(gp, np_, cap) <= cap:
             return True
     return False
+
+
+def guess_feedback(guess: str, item) -> str:
+    """ليش رفض الحكم، دون كشف الصورة: قرّبت أو بعيد أو تصنيف ثاني."""
+    g = _norm(guess)
+    names = [_norm(item["name"])] + [_norm(a) for a in item["aliases"]]
+    near = any((_edit_dist(g, n, 2) <= 2 and g[:1] == n[:1]) or (len(g) >= 2 and g[:2] == n[:2])
+               or g in n or n in g for n in names if n)
+    known = next((b for b in BANK if guess_matches(guess, b) and b["id"] != item["id"]), None)
+    if near:
+        return "🔥 قرّبت! تخمينك حول الجواب إملائيًا أو صوتيًا، عدّل حرف أو جرّب مرادف."
+    if known and known["cat"] == item["cat"]:
+        return f"🔥 قرّبت بالتصنيف! اللي قلته من نفس عالم الصورة ({item['cat']}) بس مو هي."
+    if known:
+        return f"لا، اللي قلته من تصنيف «{known['cat']}» والصورة من عالم ثاني، غيّر الاتجاه."
+    return "لا، تخمينك بعيد عن الجواب. اسأل عن الصفات: حي؟ يؤكل؟ بالبيت؟ كبير؟"
 
 
 # ---------- الحكم الذكي: فهم أسئلة حرة عربي/عامي + تخمين قريب ----------
@@ -811,8 +855,9 @@ async def answer(code: str, req: AnswerReq):
     _msg(room, "answer", name, "إي ✅" if req.answer else "لا ❌")
     if req.answer != truth:
         _msg(room, "referee", "الحكم ⚖️",
-             f"⚠️ يا {name}، راجع إجابتك: جوابك ما يطابق الصورة اللي عند خصمك. "
-             "الصح بينحسب، ولا نكشف الصورة.")
+             f"⚠️ يا {name}، راجع إجابتك: سُئلت «{pending['text']}» وقلت "
+             f"{'إي' if req.answer else 'لا'}، والصح حسب صفات الصورة "
+             f"{'إي' if truth else 'لا'}. الصح بينحسب، ولا نكشف الصورة نفسها.")
     if pending["asker"] == BOT:
         room["bot_known"][pending["key"]] = truth
     room["pending"] = None
@@ -843,7 +888,8 @@ async def guess(code: str, req: GuessReq):
         _msg(room, "referee", "الحكم ⚖️", f"✅ صح يا {name}! قربت وجبتها.")
         _finish(room, name)
     else:
-        _msg(room, "referee", "الحكم ⚖️", f"لا يا {name}، مو {text}. الدور لخصمك.")
+        _msg(room, "referee", "الحكم ⚖️",
+             f"لا يا {name}، مو «{text}». {guess_feedback(text, room['pictures'][name])} الدور لخصمك.")
         room["turn"] = _other(room, name)
         _bot_turn(room)
     return {"success": True, "data": state_for(room, name)}
@@ -867,8 +913,9 @@ async def chat(code: str, req: ChatReq):
         _msg(room, "answer", name, "إي ✅" if said_yes else "لا ❌")
         if said_yes != truth:
             _msg(room, "referee", "الحكم ⚖️",
-                 f"⚠️ يا {name}، راجع إجابتك: جوابك ما يطابق الصورة اللي عند خصمك. "
-                 "الصح بينحسب، ولا نكشف الصورة.")
+                 f"⚠️ يا {name}، راجع إجابتك: سُئلت «{pending['text']}» وقلت "
+                 f"{'إي' if said_yes else 'لا'}، والصح حسب صفات الصورة "
+                 f"{'إي' if truth else 'لا'}. الصح بينحسب، ولا نكشف الصورة نفسها.")
         if pending["asker"] == BOT and not pending["key"].startswith("color:"):
             room["bot_known"][pending["key"]] = (pending["key"] in room["pictures"][name]["attrs"])
         room["pending"] = None
