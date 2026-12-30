@@ -1418,8 +1418,17 @@ def _acct_key(username):
 def _hash_pw(password, salt_hex):
     return _hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 200_000).hex()
 
+def _clean_friends(friends, me=""):
+    out = []
+    for x in (friends or []):
+        n = str(x).strip()[:50]
+        if n and n != me and n not in out:
+            out.append(n)
+    return out[:100]
+
 def _public_profile(acct):
-    return {"username": acct["username"], "club": acct.get("club"), "friends": acct.get("friends", [])}
+    return {"username": acct["username"], "club": acct.get("club"),
+            "friends": _clean_friends(acct.get("friends", []), acct["username"])}
 
 @app.post("/auth/register", tags=["Auth"])
 @app.post("/api/auth/register", tags=["Auth"])
@@ -1433,7 +1442,8 @@ async def auth_register(req: AuthRequest):
     token = _secrets.token_hex(24)
     acct = {"username": username, "salt": salt, "pw_hash": _hash_pw(req.password, salt),
             "token_hash": _hashlib.sha256(token.encode()).hexdigest(),
-            "club": req.club, "friends": req.friends or []}
+            "club": req.club, "friends": _clean_friends(req.friends, username),
+            "created_at": __import__("time").time(), "last_login": __import__("time").time()}
     await storage.save(_acct_key(username), acct)
     PRESENCE[username] = __import__("time").time()
     return {"success": True, "data": {**_public_profile(acct), "token": token}}
@@ -1446,9 +1456,20 @@ async def auth_login(req: AuthRequest):
         raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غلط")
     token = _secrets.token_hex(24)
     acct["token_hash"] = _hashlib.sha256(token.encode()).hexdigest()
+    acct["last_login"] = __import__("time").time()
     await storage.save(_acct_key(req.username), acct)
     PRESENCE[acct["username"]] = __import__("time").time()
     return {"success": True, "data": {**_public_profile(acct), "token": token}}
+
+@app.post("/auth/session", tags=["Auth"])
+@app.post("/api/auth/session", tags=["Auth"])
+async def auth_session(req: TokenRequest):
+    """استعادة الجلسة: حساب واحد ثابت يغطي الألعاب الثلاث، الاسم والشعار والأصدقاء يرجعون."""
+    acct = await storage.load(_acct_key(req.username))
+    if not acct or not _hmac.compare_digest(_hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
+        raise HTTPException(status_code=401, detail="الجلسة منتهية، سجّل دخولك من جديد")
+    PRESENCE[acct["username"]] = __import__("time").time()
+    return {"success": True, "data": _public_profile(acct)}
 
 @app.post("/auth/profile", tags=["Auth"])
 @app.post("/api/auth/profile", tags=["Auth"])
@@ -1459,7 +1480,7 @@ async def auth_profile(req: TokenRequest):
     if req.club is not None:
         acct["club"] = req.club
     if req.friends is not None:
-        acct["friends"] = [str(x)[:50] for x in req.friends][:100]
+        acct["friends"] = _clean_friends(req.friends, acct["username"])
     await storage.save(_acct_key(req.username), acct)
     PRESENCE[acct["username"]] = __import__("time").time()
     return {"success": True, "data": _public_profile(acct)}
