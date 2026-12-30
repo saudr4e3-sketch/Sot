@@ -144,3 +144,24 @@ class GuestAndSeasonal(unittest.TestCase):
         lamp = next(b for b in BANK if b["name"] == "مصباح")
         self.assertIn("قرّبت", guess_feedback("مصباححح", lamp))
         self.assertIn("تصنيف", guess_feedback("سيارة", lamp))
+
+
+class ImposterGame(unittest.TestCase):
+    def test_bot_room_flow_and_secret_hiding(self):
+        import asyncio
+        from app.imposter_game import CreateReq, TextReq, clue, create, revenge, vote
+        st = asyncio.run(create(CreateReq(name="مختبر", with_bots=True)))["data"]
+        self.assertEqual(len(st["players"]), 4)
+        self.assertIn(st["my_role"], ("imposter", "honest"))
+        self.assertTrue(st["my_word"] and st["cat"])
+        self.assertIsNone(st["secret_word"])
+        st = asyncio.run(clue(st["code"], TextReq(name="مختبر", text="تلميح عام")))["data"]
+        self.assertEqual(st["phase"], "vote")
+        self.assertEqual(st["votes"], {})  # تصويت سري قبل الكشف
+        target = next(p for p in st["players"] if p != "مختبر")
+        st = asyncio.run(vote(st["code"], TextReq(name="مختبر", text=target)))["data"]
+        self.assertIn(st["phase"], ("result", "imposter_guess"))
+        if st["phase"] == "result":
+            st = asyncio.run(revenge(st["code"], __import__("app.imposter_game", fromlist=["NameReq"]).NameReq(name="مختبر")))["data"]
+            self.assertEqual(st["round"], 2)
+            self.assertEqual(st["phase"], "clue")
