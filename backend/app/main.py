@@ -120,6 +120,13 @@ except Exception:
             print("FATAL: auction module not found. System cannot start.")
             sys.exit(1)
 
+# تطبيق إصلاح دور البوت غير الحاجب صراحة عند بدء التشغيل (idempotent، والملف باقٍ)
+try:
+    from app.game.auction_monkeypatch import apply_patch as _apply_bot_patch
+    _apply_bot_patch(OSMDualBattle)
+except Exception as _patch_error:
+    logging.getLogger("main").warning("auction monkeypatch not applied: %s", _patch_error)
+
 # ==================== إعداد التسجيل المتقدم ====================
 LOG_FORMAT = (
     "%(asctime)s | %(levelname)-8s | %(name)-30s | "
