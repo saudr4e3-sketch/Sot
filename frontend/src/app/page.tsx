@@ -475,11 +475,14 @@ export default function Home() {
                 </button>
 
                 {showProfile && (
-                  <div className="absolute right-0 mt-3 w-72 bg-dark-bg-alt border border-dark-card rounded-2xl shadow-2xl shadow-black/40 overflow-hidden z-50">
+                  <div className="absolute left-0 sm:right-0 sm:left-auto mt-3 w-[92vw] max-w-md max-h-[85vh] overflow-y-auto bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 z-50">
                     <div className="bg-gradient-to-br from-accent-terracotta/20 to-transparent p-5 border-b border-dark-card">
                       <div className="flex items-center gap-3">
-                        <div className="w-14 h-14 rounded-full flex items-center justify-center font-bold text-lg bg-gradient-to-br from-accent-terracotta to-[#7a3b2e] text-white border-2 border-accent-terracotta shadow-lg shadow-accent-terracotta/30">
-                          {getInitials(player1Id)}
+                        <div className="w-14 h-14 rounded-full flex items-center justify-center font-bold text-lg bg-gradient-to-br from-accent-terracotta to-[#7a3b2e] text-white border-2 border-accent-terracotta shadow-lg shadow-accent-terracotta/30 overflow-hidden">
+                          {club?.logo
+                            ? <img src={club.logo} alt={club.name} className="w-12 h-12 object-contain rounded-full bg-white p-0.5"
+                                onError={(e: any) => { e.currentTarget.style.display = 'none' }} />
+                            : getInitials(player1Id)}
                         </div>
                         <div>
                           <p className="font-bold text-text-primary leading-tight">
@@ -507,6 +510,56 @@ export default function Home() {
                         <span className="text-text-primary font-semibold">
                           {profile?.stats ? Object.values(profile.stats).reduce((a: number, st: any) => a + (st?.points || 0), 0) + ' نقطة' : '—'}
                         </span>
+                      </div>
+                      {/* الشعار والاسم والإحصاءات من البروفايل فقط */}
+                      <div className="space-y-3 pt-1">
+                        <p className="text-xs text-text-secondary font-bold">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'}</p>
+                        <button type="button" onClick={() => setShowClubs((v) => !v)}
+                          className="w-full py-2.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">
+                          {showClubs ? 'سكّر الشعارات' : '🛡️ اختر شعار فريقك'}
+                        </button>
+                        {showClubs && (
+                          <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">
+                            {CLUBS.map((c) => (
+                              <button key={c.name} type="button" title={c.name} onClick={() => pickClub(c)}
+                                className={`rounded-2xl p-1.5 bg-white border-[3px] active:scale-95 transition ${club?.name === c.name ? 'border-[#FFC800] ring-4 ring-[#FFC800]/50' : 'border-[#06122E]'}`}>
+                                <img src={c.logo} alt={c.name} loading="lazy" className="w-full h-11 object-contain"
+                                  onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
+                                <span className="block text-[9px] font-black text-[#0B1E4B] leading-tight truncate">{c.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {profile && (
+                          <>
+                            <div className="flex gap-2">
+                              <input type="text" value={displayName} maxLength={50} placeholder="اسم العرض"
+                                onChange={(e) => setDisplayName(e.target.value)} className="flex-1 min-w-0" />
+                              <button type="button" onClick={saveDisplayName}
+                                className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">احفظ الاسم</button>
+                            </div>
+                            <p className="text-xs text-text-secondary font-bold">
+                              اسم المستخدم @{profile.username} ثابت للدخول
+                              {profile.created_at ? <> · انضممت {new Date(profile.created_at * 1000).toLocaleDateString('ar-SA')}</> : null}
+                              {profile.last_login ? <> · آخر دخول {new Date(profile.last_login * 1000).toLocaleDateString('ar-SA')}</> : null}
+                              <> · أصدقاؤك {friends.length}</>
+                            </p>
+                            <div className="grid grid-cols-2 gap-2 text-center">
+                              {([['mazad', '🔨 مزاد المحنكين'], ['picture', '🖼️ تحدي الصور'], ['takhmeen', '🧩 تخمين الصور'], ['fannia', '🎨 حصة الفنية']] as const).map(([g, label]) => {
+                                const st = profile.stats?.[g] || { played: 0, wins: 0, points: 0 }
+                                return (
+                                  <div key={g} className="rounded-2xl bg-white border-[3px] border-[#06122E] p-2 text-[#0B1E4B]">
+                                    <p className="font-black text-sm">{label}</p>
+                                    <p className="text-xs font-bold">لعب {st.played} · فوز {st.wins} · نقاط {st.points}</p>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </>
+                        )}
+                        {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
+                        <button type="button" onClick={() => { handleLogout(); setShowProfile(false) }}
+                          className="w-full py-2.5 rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
                       </div>
                       <button
                         type="button"
@@ -621,91 +674,6 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      {/* حسابك وبروفايلك باختصار: شعار، اسم عرض، إحصائيات حقيقية */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="rounded-3xl border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-4 sm:p-5 space-y-3">
-          <h2 className="font-black text-xl">👤 حسابك في جلسة حنكة</h2>
-          {error && <p className="font-black bg-[#FF4D8D] text-white rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
-          {/* تسجيل دخول بسيط + شعار فريقك أفاتار */}
-              <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  {club?.logo
-                    ? <img src={club.logo} alt={club.name} className="w-14 h-14 object-contain rounded-2xl bg-white p-1"
-                        onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(club.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
-                    : <div className="w-14 h-14 rounded-2xl bg-dark-card flex items-center justify-center text-2xl">🛡️</div>}
-                  <div className="flex-1">
-                    <p className="font-black">{loggedIn ? `أهلًا ${player1Id || 'يا بطل'} 👋` : 'سجّل دخولك ببساطة'}</p>
-                    <p className="text-xs text-text-secondary">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'} · حسابك ثابت وبياناتك ترجع لك من أي جهاز</p>
-                  </div>
-                </div>
-                {!loggedIn && (
-                  <input type="text" placeholder="اسم المستخدم 👤" value={player1Id} autoComplete="username"
-                    onChange={(e) => setPlayer1Id(e.target.value)} className="w-full" maxLength={50} />
-                )}
-                {!loggedIn && (
-                  <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password"
-                    onChange={(e) => setPassword(e.target.value)} className="w-full" maxLength={64} />
-                )}
-                {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setShowClubs((v) => !v)}
-                    className="flex-1 py-2.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">
-                    {showClubs ? 'سكّر الشعارات' : '🛡️ اختر شعار فريقك'}
-                  </button>
-                  {loggedIn
-                    ? <button type="button" onClick={handleLogout} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
-                    : <>
-                        <button type="button" onClick={handleLogin} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
-                        <button type="button" onClick={handleRegister} className="px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
-                      </>}
-                </div>
-                {showClubs && (
-                  <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">
-                    {CLUBS.map((c) => (
-                      <button key={c.name} type="button" title={c.name} onClick={() => pickClub(c)}
-                        className={`rounded-2xl p-1.5 bg-white border-[3px] active:scale-95 transition ${club?.name === c.name ? 'border-[#FFC800] ring-4 ring-[#FFC800]/50' : 'border-[#06122E]'}`}>
-                        <img src={c.logo} alt={c.name} loading="lazy" className="w-full h-11 object-contain"
-                          onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
-                        <span className="block text-[9px] font-black text-[#0B1E4B] leading-tight truncate">{c.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {loggedIn && profile && (
-                <div className="rounded-2xl bg-dark-bg-alt border border-dark-card p-4 space-y-3">
-                  <p className="font-black text-lg">👤 بروفايلك يا {profile.display_name || player1Id}</p>
-                  <div className="flex gap-2">
-                    <input type="text" value={displayName} maxLength={50} placeholder="اسم العرض"
-                      onChange={(e) => setDisplayName(e.target.value)} className="flex-1 min-w-0" />
-                    <button type="button" onClick={saveDisplayName}
-                      className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">احفظ الاسم</button>
-                  </div>
-                  <p className="text-xs text-text-secondary font-bold">
-                    اسم المستخدم @{profile.username} ثابت للدخول · الشعار من زر «اختر شعار فريقك» فوق
-                    {profile.created_at ? <> · انضممت {new Date(profile.created_at * 1000).toLocaleDateString('ar-SA')}</> : null}
-                    {profile.last_login ? <> · آخر دخول {new Date(profile.last_login * 1000).toLocaleDateString('ar-SA')}</> : null}
-                    <> · أصدقاؤك {friends.length}</>
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    {([['mazad', '🔨 مزاد المحنكين'], ['picture', '🖼️ تحدي الصور'], ['takhmeen', '🧩 تخمين الصور'], ['fannia', '🎨 حصة الفنية']] as const).map(([g, label]) => {
-                      const st = profile.stats?.[g] || { played: 0, wins: 0, points: 0 }
-                      return (
-                        <div key={g} className="rounded-2xl bg-white border-[3px] border-[#06122E] p-2 text-[#0B1E4B]">
-                          <p className="font-black text-sm">{label}</p>
-                          <p className="text-xs font-bold">لعب {st.played} · فوز {st.wins} · نقاط {st.points}</p>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <p className="text-[11px] text-text-secondary font-bold">بياناتك تنحفظ بحسابك على التخزين الدائم وترجع لك من أي جهاز.</p>
-                </div>
-              )}
-
-                      </div>
-      </section>
 
       {/* Footer with Developer Signature */}
       <footer className="bg-dark-bg border-t border-dark-card py-8">
