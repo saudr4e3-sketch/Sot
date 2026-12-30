@@ -14,6 +14,7 @@ export default function HessaFannia() {
   const [joinCode, setJoinCode] = useState('')
   const [state, setState] = useState<any>(null)
   const [error, setError] = useState('')
+  const [offline, setOffline] = useState(false)
   const [guess, setGuess] = useState('')
   const [color, setColor] = useState(COLORS[0])
   const [width, setWidth] = useState(4)
@@ -24,6 +25,7 @@ export default function HessaFannia() {
   const pointsRef = useRef<{ x: number; y: number }[]>([])
   const reportedRef = useRef('')
   const code = state?.code
+  useEffect(() => { try { if (code) localStorage.setItem('fannia-room', code) } catch { /* */ } }, [code])
   const me = name.trim()
   const isDrawer = state && state.drawer === me
 
@@ -36,6 +38,13 @@ export default function HessaFannia() {
       if (f) setFriends(JSON.parse(f))
       const c = new URLSearchParams(window.location.search).get('code')
       if (c) setJoinCode(c.toUpperCase())
+
+      const savedRoom = localStorage.getItem('fannia-room')
+      if (savedRoom && saved && !c) {
+        fetch(`${API_BASE}/fannia/${savedRoom}/state?name=${encodeURIComponent(saved)}`)
+          .then((r) => r.json().then((j) => { if (r.ok && j?.data && !j.data.finished) setState(j.data); else localStorage.removeItem('fannia-room') }))
+          .catch(() => { /* الخادم يصحى، الكود محفوظ للمحاولة الجاية */ })
+      }
     } catch { /* */ }
   }, [])
 
@@ -62,8 +71,9 @@ export default function HessaFannia() {
       try {
         const r = await fetch(`${API_BASE}/fannia/${code}/state?name=${encodeURIComponent(me)}`)
         const j = await r.json().catch(() => null)
-        if (r.ok && j?.data) setState(j.data)
-      } catch { /* */ }
+        if (r.ok && j?.data) { setState(j.data); setOffline(false) }
+        else if (r.status >= 500) setOffline(true)
+      } catch { setOffline(true) /* نحتفظ بآخر حالة ونعيد المحاولة تلقائيًا */ }
     }, 1200)
     return () => clearInterval(t)
   }, [code, me])
@@ -165,6 +175,7 @@ export default function HessaFannia() {
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] !px-4 !py-2`}>☕ جلسة حنكة</Link>
         </div>
         <p className="font-bold text-white/85">الرسام تجيه أربع كلمات يختار وحدة ويرسمها، وإذا ما عجبته يبدّلها بأربع بديلة فرصة أخيرة. خويك يكتب التقريبي ويكفي!</p>
+        {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
         {error && <p className="font-black bg-[#FF4D8D] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{error}</p>}
         {inviteMsg && <p className="font-black bg-[#22C55E] rounded-2xl px-4 py-2 border-[3px] border-[#06122E]">{inviteMsg}</p>}
 

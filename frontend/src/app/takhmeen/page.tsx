@@ -69,6 +69,30 @@ const PUZZLES: Puzzle[] = [
   { parts: ['🥩', '🔥'], answer: 'لحم مشوي', aliases: ['مشاوي', 'شواء'], cat: 'أكل', hint2: 'على الفحم مع الخبز' },
   { parts: ['🚗', '⛽'], answer: 'محطة بنزين', aliases: ['محطة', 'بنزين'], cat: 'سفر', hint2: 'توقف تعبّي قبل الطريق' },
   { parts: ['✈️', '🧳'], answer: 'سفر بالطائرة', aliases: ['سفر', 'رحلة طيران'], cat: 'سفر', hint2: 'شنطة وبوابة إقلاع' },
+  { parts: ['🌙', '⭐'], answer: 'ليلة مقمرة', aliases: ['قمر ونجوم'], cat: 'طبيعة', hint2: 'سماء صافية بالليل' },
+  { parts: ['🐫', '🌵'], answer: 'هجن السباق', aliases: ['سباق هجن', 'هجن'], cat: 'سعودي', hint2: 'رياضة تراثية سريعة بالصحراء' },
+  { parts: ['☕', '🌴'], answer: 'ضيافة عربية', aliases: ['قهوة وتمر'], cat: 'ضيافة', hint2: 'أول ما يقدم للضيف' },
+  { parts: ['🍚', '🥩'], answer: 'رز ولحم', aliases: ['كبسة لحم', 'مندي لحم'], cat: 'أكل سعودي', hint2: 'غداء الجمعة عند كثير' },
+  { parts: ['⚽', '🏆'], answer: 'بطولة كورة', aliases: ['دوري', 'كأس'], cat: 'رياضة', hint2: 'فرق تتنافس على لقب' },
+  { parts: ['🏃', '🏅'], answer: 'سباق جري', aliases: ['ماراثون'], cat: 'رياضة', hint2: 'الأسرع يوصل أول' },
+  { parts: ['📱', '🔋'], answer: 'شحن الجوال', aliases: ['شاحن'], cat: 'تقنية', hint2: 'إذا فضت البطارية' },
+  { parts: ['💻', '🖱️'], answer: 'كمبيوتر مكتبي', aliases: ['حاسب'], cat: 'تقنية', hint2: 'شاشة وفأرة على المكتب' },
+  { parts: ['🎮', '📺'], answer: 'لعبة فيديو', aliases: ['قيمنق', 'بلايستيشن'], cat: 'تقنية', hint2: 'يد تحكم وشاشة' },
+  { parts: ['🏫', '📚'], answer: 'مكتبة المدرسة', aliases: ['مكتبة'], cat: 'مدرسة', hint2: 'كتب وهدوء بين الحصص' },
+  { parts: ['✏️', '📓'], answer: 'واجب مدرسي', aliases: ['واجب'], cat: 'مدرسة', hint2: 'تحله قبل بكرة' },
+  { parts: ['🩺', '💊'], answer: 'وصفة طبية', aliases: ['روشتة'], cat: 'صحة', hint2: 'يكتبها الطبيب للصيدلية' },
+  { parts: ['🦷', '🪥'], answer: 'تنظيف الأسنان', aliases: ['فرشاة أسنان'], cat: 'صحة', hint2: 'مرتين باليوم' },
+  { parts: ['🚗', '🛣️'], answer: 'رحلة برية', aliases: ['سفر بالسيارة', 'كشتة'], cat: 'سفر', hint2: 'طريق طويل وأغانٍ' },
+  { parts: ['⛺', '🔥'], answer: 'كشتة بر', aliases: ['تخييم', 'مخيم'], cat: 'سعودي', hint2: 'خيمة ونار وشاي' },
+  { parts: ['🌧️', '☂️'], answer: 'يوم ممطر', aliases: ['مطر'], cat: 'طقس', hint2: 'خذ مظلتك معك' },
+  { parts: ['☀️', '🕶️'], answer: 'يوم مشمس', aliases: ['شمس'], cat: 'طقس', hint2: 'نظارة ووهج' },
+  { parts: ['🐝', '🍯'], answer: 'عسل طبيعي', aliases: ['عسل'], cat: 'أكل', hint2: 'من الخلية مباشرة' },
+  { parts: ['🍓', '🥛'], answer: 'عصير فراولة', aliases: ['سموذي فراولة'], cat: 'مشروب', hint2: 'وردي وبارد' },
+  { parts: ['🍋', '🧊'], answer: 'ليموناضة', aliases: ['عصير ليمون'], cat: 'مشروب', hint2: 'حامض ومنعش بالصيف' },
+  { parts: ['👑', '💎'], answer: 'تاج الملك', aliases: ['تاج'], cat: 'أغراض', hint2: 'يلبسه صاحب العرش' },
+  { parts: ['🔦', '🌑'], answer: 'كشاف الليل', aliases: ['كشاف', 'مصباح يدوي'], cat: 'أغراض', hint2: 'ينور لك بالظلام' },
+  { parts: ['🎣', '🐟'], answer: 'صيد السمك', aliases: ['صيد'], cat: 'طبيعة', hint2: 'صنارة وانتظار على الشاطئ' },
+  { parts: ['🏖️', '🏊'], answer: 'سباحة البحر', aliases: ['سباحة'], cat: 'طبيعة', hint2: 'موج وملح وشمس' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -161,9 +185,20 @@ export default function Takhmeen() {
       for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1));[a[i], a[j]] = [a[j], a[i]] }
       picked = a.slice(0, 10)
     } else {
-      picked = []
-      while (picked.length < 10) picked.push(...shuffled(pool))
-      picked = picked.slice(0, 10)
+      // منع التكرار: ألغاز ما لعبتها مؤخرًا أولًا، وبدون تكرار داخل الجلسة
+      let seen: string[] = []
+      try { seen = JSON.parse(localStorage.getItem('takhmeen-seen') || '[]') } catch { /* */ }
+      const fresh = shuffled(pool.filter((x) => !seen.includes(x.answer)))
+      const rest = shuffled(pool.filter((x) => seen.includes(x.answer)))
+      picked = [...fresh, ...rest].slice(0, 10)
+      if (picked.length < 10) {
+        const extra = shuffled(PUZZLES.filter((x) => !picked.includes(x)))
+        picked = [...picked, ...extra].slice(0, 10)
+      }
+      try {
+        const nextSeen = [...seen, ...picked.map((x) => x.answer)].slice(-40)
+        localStorage.setItem('takhmeen-seen', JSON.stringify(nextSeen))
+      } catch { /* */ }
     }
     setDaily(isDaily)
     setMode(m); setOrder(picked); setRound(0)

@@ -41,6 +41,7 @@ export default function PictureChallenge() {
   const [joinCode, setJoinCode] = useState('')
   const [state, setState] = useState<any>(null)
   const [error, setError] = useState('')
+  const [offline, setOffline] = useState(false)
   const [chatText, setChatText] = useState('')
   const [guessText, setGuessText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,6 +51,7 @@ export default function PictureChallenge() {
   const reportedRef = useRef('')
   const chatRef = useRef<HTMLDivElement>(null)
   const code = state?.code
+  useEffect(() => { try { if (code) localStorage.setItem('picture-room', code) } catch { /* */ } }, [code])
 
   useEffect(() => {
     try {
@@ -62,6 +64,13 @@ export default function PictureChallenge() {
       const q = new URLSearchParams(window.location.search)
       const c = q.get('code')
       if (c) setJoinCode(c.toUpperCase())
+
+      const savedRoom = localStorage.getItem('picture-room')
+      if (savedRoom && saved && !c) {
+        fetch(`${API_BASE}/picture/${savedRoom}/state?name=${encodeURIComponent(saved)}`)
+          .then((r) => r.json().then((j) => { if (r.ok && j?.data && !j.data.finished) setState(j.data); else localStorage.removeItem('picture-room') }))
+          .catch(() => { /* الخادم يصحى، الكود محفوظ للمحاولة الجاية */ })
+      }
     } catch { /* */ }
   }, [])
 
@@ -88,8 +97,9 @@ export default function PictureChallenge() {
       try {
         const r = await fetch(`${API_BASE}/picture/${code}/state?name=${encodeURIComponent(name.trim())}`)
         const j = await r.json().catch(() => null)
-        if (r.ok && j?.data) setState(j.data)
-      } catch { /* */ }
+        if (r.ok && j?.data) { setState(j.data); setOffline(false) }
+        else if (r.status >= 500) setOffline(true)
+      } catch { setOffline(true) /* نحتفظ بآخر حالة ونعيد المحاولة تلقائيًا */ }
     }, 2000)
     return () => clearInterval(t)
   }, [code, name])
@@ -171,6 +181,7 @@ export default function PictureChallenge() {
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
 
+        {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
         {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black">{error}</p>}
         {micMsg && <p className="rounded-2xl bg-[#22C55E] border-[3px] border-[#06122E] px-4 py-2 font-black">{micMsg}</p>}
 
