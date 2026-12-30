@@ -67,12 +67,20 @@ export default function GamePage() {
       const resp = await fetch(`${API_BASE}/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1 }),
+        body: JSON.stringify({ player_id: player1, vs_bot: ['Goat_Bot','Bot_AI'].includes(player2), session_id: `${player1}-${player2}` }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data?.detail || 'فشل إنشاء الجلسة');
       const sid = data?.data?.session_id || data?.session_id || data?.data?.sessionId || data?.sessionId;
       setSessionId(sid);
+      if (sid && player2 && !['Goat_Bot','Bot_AI'].includes(player2)) {
+        await fetch(`${API_BASE}/session/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid, player_id: player2 }) }).catch(() => null);
+      }
+      if (sid) {
+        await fetch(`${API_BASE}/session/${sid}/start`, { method: 'POST' }).catch(() => null);
+        const sr = await fetch(`${API_BASE}/session/${sid}/state`).catch(() => null);
+        if (sr) { const sj = await sr.json().catch(() => null); if (sj) setGameState(sj?.data || sj); }
+      }
       setLoading(false);
       return sid;
     } catch (err: any) {
@@ -81,7 +89,7 @@ export default function GamePage() {
       setLoading(false);
       return null;
     }
-  }, [API_BASE, player1]);
+  }, [API_BASE, player1, player2]);
 
   useEffect(() => {
     if (!player1) {
@@ -259,7 +267,7 @@ export default function GamePage() {
       await fetch(`${API_BASE}/session/${sessionId}/skip`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1 }),
+        body: JSON.stringify({ player_id: player1, vs_bot: ['Goat_Bot','Bot_AI'].includes(player2), session_id: `${player1}-${player2}` }),
       });
       const stateResp = await fetch(`${API_BASE}/session/${sessionId}/state`);
       const stateJson = await stateResp.json();
@@ -297,7 +305,7 @@ export default function GamePage() {
   const highest = Number(gameState?.highest_bid ?? gameState?.current_bid ?? 0);
   const highestBidder = gameState?.highest_bidder ?? null;
   const currentTurn = gameState?.current_turn || player1;
-  const isMyTurn = currentTurn === player1;
+  const isMyTurn = gameState?.status === 'active' && highestBidder !== player1;
   const card = gameState?.current_card;
   const auctionCardState = gameState?.status === 'finished' || card?.sold ? 'sold' : highestBidder ? (highestBidder === player1 ? 'leading' : 'outbid') : null;
   const timerPercent = (secondsLeft / 30) * 100;
@@ -346,12 +354,12 @@ export default function GamePage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-zinc-900/50 border border-zinc-800/60 p-4 rounded-2xl">
                 <span className="text-xs text-zinc-500 block mb-1">تقييم الفريق (OVR)</span>
-                <span className="text-3xl font-black text-emerald-400">{gameState?.teams?.player1?.total_power ?? '—'}</span>
+                <span className="text-3xl font-black text-emerald-400">{'مخفية حتى المحاكاة'}</span>
               </div>
               <div className="bg-zinc-900/50 border border-zinc-800/60 p-4 rounded-2xl">
                 <span className="text-xs text-zinc-500 block mb-1">الميزانية المتاحة</span>
                 <span className="text-3xl font-black text-amber-400">
-                  {gameState?.bot_info?.remaining_budget ? formatMoney(gameState.bot_info.remaining_budget) : '100M'}
+                  {formatMoney(gameState?.players?.[player1]?.budget ?? 150)}
                 </span>
               </div>
             </div>
@@ -415,8 +423,11 @@ export default function GamePage() {
                 <div className={`relative w-64 h-96 rounded-3xl bg-gradient-to-tr from-amber-600 via-yellow-200 to-amber-700 p-1 shadow-[0_20px_40px_rgba(0,0,0,0.8)] transform hover:scale-105 transition-transform duration-300 ${auctionCardState === 'leading' ? 'bid-leading' : auctionCardState === 'outbid' ? 'bid-outbid' : ''}`}>
                   {auctionCardState === 'sold' && <div className="sold-stamp">بيع!</div>}
                   <div className="absolute -bottom-4 -left-4 z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-amber-950 shadow-xl" aria-label={`السعر الحالي ${highest}`}><span className="text-[9px] font-black leading-none">السعر</span><span className="text-base font-black leading-tight">{formatMoney(highest)}</span></div>
-                  <div className="w-full h-full rounded-[1.3rem] bg-zinc-950/50 border border-amber-200/30 flex items-center justify-center text-2xl font-black text-white/90">
-                    {card?.name || 'CARD'}
+                  <div className="w-full h-full rounded-[1.3rem] bg-zinc-950/50 border border-amber-200/30 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                    {card?.image ? <img src={card.image} alt={card?.name || ''} className="w-32 h-32 rounded-full border-4 border-amber-200/70 object-cover bg-zinc-900" /> : null}
+                    <div className="text-2xl font-black text-white/95 leading-tight">{card?.name || 'بانتظار بدء المزاد'}</div>
+                    {card?.position ? <div className="text-sm font-bold text-amber-300">{card.position}{card?.club ? ` · ${card.club}` : ''}</div> : null}
+                    <div className="text-xs text-zinc-400">القوة مخفية حتى مباراة المحاكاة</div>
                   </div>
                 </div>
               </div>
@@ -473,6 +484,18 @@ export default function GamePage() {
                   </button>
                 </div>
 
+                {gameState?.status === 'finished' && !gameState?.match_result && (
+                  <button onClick={async () => { const r = await fetch(`${API_BASE}/session/${sessionId}/match`, { method: 'POST' }); const j = await r.json().catch(() => null); if (j) setGameState((s: any) => ({ ...s, match_result: j?.data?.match_result || j?.data })); }} className="w-full py-3 rounded-xl font-black bg-amber-400 hover:bg-amber-300 text-black">⚽ مباراة المحاكاة النهائية (تظهر القوة)</button>
+                )}
+                {gameState?.match_result && (
+                  <div className="text-sm bg-zinc-950/60 border border-amber-800/50 p-3 rounded-xl text-center space-y-1">
+                    <div className="font-black text-amber-300">النتيجة: {Object.entries(gameState.match_result).filter(([k]) => !['winner','weights','ovr','tactic','squads'].includes(k)).map(([k,v]) => `${k} ${v}`).join(' - ')}</div>
+                    <div className="text-zinc-300">قوة الفريق: {Object.entries(gameState.match_result.ovr || {}).map(([k,v]) => `${k}: ${v}`).join(' · ')}</div>
+                    {Object.entries(gameState.match_result.squads || {}).map(([pid, squad]: any) => (
+                      <div key={pid} className="text-xs text-zinc-400">{pid}: {(squad || []).map((c: any) => `${c.name} (${c.ovr ?? c.rating ?? '—'})`).join('، ')}</div>
+                    ))}
+                  </div>
+                )}
                 {error && <div className="text-xs text-rose-400 bg-rose-950/30 border border-rose-800/40 p-2.5 rounded-xl text-center">{error}</div>}
               </div>
             </div>
