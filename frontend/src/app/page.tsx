@@ -139,6 +139,8 @@ const LIVE_STATS = [
   { label: 'مباراة الآن', value: 341, icon: <Flame size={18} className="text-accent-terracotta" /> },
 ]
 
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+
 export default function Home() {
   const router = useRouter()
   const [player1Id, setPlayer1Id] = useState('')
@@ -149,6 +151,15 @@ export default function Home() {
   const [club, setClub] = useState<any>(null)
   const [loggedIn, setLoggedIn] = useState(false)
   const [showClubs, setShowClubs] = useState(false)
+  const [password, setPassword] = useState('')
+  const [authToken, setAuthToken] = useState('')
+  const [friends, setFriends] = useState<string[]>([])
+  const [friendInput, setFriendInput] = useState('')
+  const [online, setOnline] = useState<Record<string, boolean>>({})
+  const [chatFriend, setChatFriend] = useState('')
+  const [chatMsgs, setChatMsgs] = useState<any[]>([])
+  const [chatText, setChatText] = useState('')
+  const [inviteMsg, setInviteMsg] = useState('')
 
   const profileRef = useRef<HTMLDivElement>(null)
 
@@ -165,6 +176,15 @@ export default function Home() {
       const savedClub = localStorage.getItem('mzad-club')
       if (savedClub) setClub(JSON.parse(savedClub))
       if (localStorage.getItem('mzad-user')) setLoggedIn(true)
+      const savedFriends = localStorage.getItem('mzad-friends')
+      if (savedFriends) setFriends(JSON.parse(savedFriends))
+      const savedToken = localStorage.getItem('mzad-token')
+      if (savedToken) setAuthToken(savedToken)
+      const invite = new URLSearchParams(window.location.search).get('friend')
+      if (invite) {
+        setFriendInput(invite)
+        setInviteMsg(`وصلتك دعوة صداقة من ${invite} 👋 سجّل دخولك وأضفه من قائمة الأصدقاء`)
+      }
     } catch { /* التخزين اختياري */ }
   }, [])
 
@@ -209,23 +229,119 @@ export default function Home() {
     router.push(`/game/${encodeURIComponent(player1Id.trim())}/Goat_Bot?difficulty=${botDifficulty}`)
   }
 
+  const syncProfile = async (clubVal: any, friendsVal: string[], tokenVal = authToken, nameVal = player1Id) => {
+    if (!tokenVal || !nameVal.trim()) return
+    try {
+      await fetch(`${API_BASE}/auth/profile`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: nameVal.trim(), token: tokenVal, club: clubVal, friends: friendsVal }),
+      })
+    } catch { /* */ }
+  }
   const pickClub = (c: any) => {
     setClub(c)
     try { localStorage.setItem('mzad-club', JSON.stringify(c)) } catch { /* */ }
+    syncProfile(c, friends)
   }
-  const handleLogin = () => {
-    if (!player1Id.trim()) { setError('اكتب اسمك أول عشان تسجل دخولك'); return }
+  const authCall = async (mode: 'login' | 'register') => {
+    if (!player1Id.trim()) { setError('اكتب اسم المستخدم أول'); return }
+    if (password.length < 4) { setError('كلمة المرور 4 أحرف على الأقل'); return }
     setError('')
     try {
-      localStorage.setItem('mzad-user', JSON.stringify({ name: player1Id.trim(), club }))
-      localStorage.setItem('mazad-player-name', player1Id.trim())
-      if (club) localStorage.setItem('mzad-club', JSON.stringify(club))
-    } catch { /* */ }
-    setLoggedIn(true)
+      const r = await fetch(`${API_BASE}/auth/${mode}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: player1Id.trim(), password, club, friends }),
+      })
+      const j = await r.json().catch(() => null)
+      if (!r.ok) throw new Error(j?.detail || 'فشل تسجيل الدخول')
+      const d = j.data
+      setAuthToken(d.token); setLoggedIn(true); setPassword('')
+      if (d.club) setClub(d.club)
+      if (Array.isArray(d.friends)) setFriends(d.friends)
+      try {
+        localStorage.setItem('mzad-user', JSON.stringify({ name: d.username, club: d.club }))
+        localStorage.setItem('mzad-token', d.token)
+        localStorage.setItem('mazad-player-name', d.username)
+        if (d.club) localStorage.setItem('mzad-club', JSON.stringify(d.club))
+        localStorage.setItem('mzad-friends', JSON.stringify(d.friends || []))
+      } catch { /* */ }
+      setInviteMsg(mode === 'register' ? 'تم إنشاء حسابك ✅ بياناتك تنحفظ وترجع لك من أي جهاز' : 'أهلًا بعودتك 👋 رجعت بياناتك وشعارك وأصدقاؤك')
+    } catch (e: any) { setError(e?.message || 'فشل تسجيل الدخول') }
   }
+  const handleLogin = () => authCall('login')
+  const handleRegister = () => authCall('register')
   const handleLogout = () => {
-    try { localStorage.removeItem('mzad-user') } catch { /* */ }
-    setLoggedIn(false)
+    try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
+    setLoggedIn(false); setAuthToken('')
+  }
+  // الأصدقاء: إضافة، دعوة، حضور، محادثة
+  const addFriend = () => {
+    const name = friendInput.trim()
+    if (!name || name === player1Id.trim() || friends.includes(name)) return
+    const next = [...friends, name]
+    setFriends(next); setFriendInput('')
+    try { localStorage.setItem('mzad-friends', JSON.stringify(next)) } catch { /* */ }
+    syncProfile(club, next)
+  }
+  const removeFriend = (name: string) => {
+    const next = friends.filter((x) => x !== name)
+    setFriends(next)
+    try { localStorage.setItem('mzad-friends', JSON.stringify(next)) } catch { /* */ }
+    syncProfile(club, next)
+    if (chatFriend === name) setChatFriend('')
+  }
+  const inviteLink = () => `${window.location.origin}/?friend=${encodeURIComponent(player1Id.trim())}`
+  const copyInvite = async () => {
+    if (!player1Id.trim()) { setError('سجّل دخولك أول عشان ترسل دعوة'); return }
+    try { await navigator.clipboard.writeText(inviteLink()); setInviteMsg('اننسخ رابط دعوتك 📩 ارسله لخويك') }
+    catch { setInviteMsg(`رابط دعوتك: ${inviteLink()}`) }
+  }
+  useEffect(() => {
+    if (!loggedIn || !player1Id.trim()) return
+    const beat = () => fetch(`${API_BASE}/presence`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: player1Id.trim() }),
+    }).catch(() => null)
+    beat()
+    const t = setInterval(beat, 20000)
+    return () => clearInterval(t)
+  }, [loggedIn, player1Id])
+  useEffect(() => {
+    if (!friends.length) return
+    const check = async () => {
+      try {
+        const r = await fetch(`${API_BASE}/presence?names=${encodeURIComponent(friends.join(','))}`)
+        const j = await r.json(); setOnline(j?.data || {})
+      } catch { /* */ }
+    }
+    check()
+    const t = setInterval(check, 15000)
+    return () => clearInterval(t)
+  }, [friends])
+  useEffect(() => {
+    if (!chatFriend || !player1Id.trim()) return
+    const load = async () => {
+      try {
+        const r = await fetch(`${API_BASE}/chat?me=${encodeURIComponent(player1Id.trim())}&friend=${encodeURIComponent(chatFriend)}`)
+        const j = await r.json(); setChatMsgs(j?.data || [])
+      } catch { /* */ }
+    }
+    load()
+    const t = setInterval(load, 4000)
+    return () => clearInterval(t)
+  }, [chatFriend, player1Id])
+  const sendChat = async () => {
+    const text = chatText.trim()
+    if (!text || !chatFriend) return
+    setChatText('')
+    try {
+      await fetch(`${API_BASE}/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: player1Id.trim(), recipient: chatFriend, text }),
+      })
+      const r = await fetch(`${API_BASE}/chat?me=${encodeURIComponent(player1Id.trim())}&friend=${encodeURIComponent(chatFriend)}`)
+      const j = await r.json(); setChatMsgs(j?.data || [])
+    } catch { /* */ }
   }
 
   const handleResetProfile = () => {
@@ -478,9 +594,14 @@ export default function Home() {
                     : <div className="w-14 h-14 rounded-2xl bg-dark-card flex items-center justify-center text-2xl">🛡️</div>}
                   <div className="flex-1">
                     <p className="font-black">{loggedIn ? `أهلًا ${player1Id || 'يا بطل'} 👋` : 'سجّل دخولك ببساطة'}</p>
-                    <p className="text-xs text-text-secondary">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'} · ينحفظ بجهازك بس، بدون كلمة مرور</p>
+                    <p className="text-xs text-text-secondary">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'} · حسابك ثابت وبياناتك ترجع لك من أي جهاز</p>
                   </div>
                 </div>
+                {!loggedIn && (
+                  <input type="password" placeholder="كلمة المرور 🔑" value={password} autoComplete="current-password"
+                    onChange={(e) => setPassword(e.target.value)} className="w-full" maxLength={64} />
+                )}
+                {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setShowClubs((v) => !v)}
                     className="flex-1 py-2.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">
@@ -488,7 +609,52 @@ export default function Home() {
                   </button>
                   {loggedIn
                     ? <button type="button" onClick={handleLogout} className="px-5 py-2.5 rounded-full font-black bg-white text-[#BE185D] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">خروج</button>
-                    : <button type="button" onClick={handleLogin} className="px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>}
+                    : <>
+                        <button type="button" onClick={handleLogin} className="px-5 py-2.5 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">دخول ✅</button>
+                        <button type="button" onClick={handleRegister} className="px-5 py-2.5 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">حساب جديد</button>
+                      </>}
+                </div>
+                {/* الأصدقاء: دعوة، اتصال، محادثة خاصة */}
+                <div className="border-t border-dark-card pt-3 space-y-2">
+                  <p className="font-black">👥 أصدقاؤك</p>
+                  <div className="flex gap-2">
+                    <input type="text" placeholder="اسم صديقك" value={friendInput} maxLength={50}
+                      onChange={(e) => setFriendInput(e.target.value)} className="flex-1" />
+                    <button type="button" onClick={addFriend} className="px-4 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">أضف</button>
+                    <button type="button" onClick={copyInvite} className="px-4 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">📩 دعوة</button>
+                  </div>
+                  {friends.length === 0 && <p className="text-xs text-text-secondary font-bold">ما عندك أصدقاء بعد، أضف خويك أو ارسل له رابط الدعوة</p>}
+                  {friends.map((name) => (
+                    <div key={name} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 border-[3px] border-[#06122E]">
+                      <span className={`w-3 h-3 rounded-full ${online[name] ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      <span className="flex-1 font-black text-[#0B1E4B] truncate">{name}</span>
+                      <span className="text-[11px] font-black text-[#475569]">{online[name] ? 'متصل 🟢' : 'غير متصل'}</span>
+                      <button type="button" onClick={() => setChatFriend(chatFriend === name ? '' : name)}
+                        className="px-3 py-1.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-2 border-[#06122E] active:scale-95">💬 محادثة</button>
+                      <button type="button" onClick={() => { setPlayer2Id(name); setInviteMsg(`جاهز تتحدى ${name}؟ اضغط ادخل المزاد 🔨`) }}
+                        className="px-3 py-1.5 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95">⚔️ تحدَّه</button>
+                      <button type="button" onClick={() => removeFriend(name)} className="font-black text-[#BE185D] px-1" aria-label={`حذف ${name}`}>✕</button>
+                    </div>
+                  ))}
+                  {chatFriend && (
+                    <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 space-y-2">
+                      <p className="font-black text-[#0B1E4B]">💬 محادثتك مع {chatFriend}</p>
+                      <div className="max-h-48 overflow-y-auto space-y-1.5">
+                        {chatMsgs.length === 0 && <p className="text-xs font-bold text-[#475569]">ابدأ المحادثة، قول هلا 👋</p>}
+                        {chatMsgs.map((m: any, i: number) => (
+                          <p key={i} className={`font-bold text-sm rounded-2xl px-3 py-1.5 w-fit max-w-[85%] ${m.from === player1Id.trim() ? 'bg-[#22C55E] text-white mr-auto' : 'bg-[#E2E8F0] text-[#0B1E4B]'}`}>
+                            {m.text}
+                          </p>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <input type="text" placeholder="اكتب رسالتك…" value={chatText} maxLength={300}
+                          onChange={(e) => setChatText(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') sendChat() }} className="flex-1" />
+                        <button type="button" onClick={sendChat} className="px-4 py-2 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">ارسال</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 {showClubs && (
                   <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">

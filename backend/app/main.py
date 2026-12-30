@@ -1326,6 +1326,126 @@ async def send_emoji(session_id: str, req: EmojiRequest):
     return {"success": True, "data": reaction}
 
 
+# ==================== الأصدقاء: حضور ومحادثة خاصة ====================
+# ذاكرة مؤقتة بالاسم فقط، بدون كلمات مرور أو بيانات حساسة
+PRESENCE = {}
+CHAT_MESSAGES = []
+
+class PresenceRequest(BaseModel):
+    name: str = Field(..., description="اسم اللاعب")
+
+class ChatRequest(BaseModel):
+    sender: str = Field(..., description="المرسل")
+    recipient: str = Field(..., description="المستقبل")
+    text: str = Field(..., description="نص الرسالة")
+
+@app.post("/presence", tags=["Friends"])
+@app.post("/api/presence", tags=["Friends"])
+async def heartbeat(req: PresenceRequest):
+    import time as _t
+    PRESENCE[req.name.strip()] = _t.time()
+    return {"success": True}
+
+@app.get("/presence", tags=["Friends"])
+@app.get("/api/presence", tags=["Friends"])
+async def presence(names: str = ""):
+    import time as _t
+    now = _t.time()
+    wanted = [n.strip() for n in names.split(",") if n.strip()]
+    return {"success": True, "data": {n: (now - PRESENCE.get(n, 0) < 45) for n in wanted}}
+
+@app.post("/chat", tags=["Friends"])
+@app.post("/api/chat", tags=["Friends"])
+async def send_chat(req: ChatRequest):
+    import time as _t
+    text = req.text.strip()[:300]
+    if not text or not req.sender.strip() or not req.recipient.strip():
+        raise HTTPException(status_code=400, detail="رسالة ناقصة")
+    msg = {"from": req.sender.strip(), "to": req.recipient.strip(), "text": text, "ts": _t.time()}
+    CHAT_MESSAGES.append(msg)
+    del CHAT_MESSAGES[:-500]
+    PRESENCE[req.sender.strip()] = _t.time()
+    return {"success": True, "data": msg}
+
+@app.get("/chat", tags=["Friends"])
+@app.get("/api/chat", tags=["Friends"])
+async def get_chat(me: str = "", friend: str = ""):
+    msgs = [m for m in CHAT_MESSAGES
+            if (m["from"] == me and m["to"] == friend) or (m["from"] == friend and m["to"] == me)]
+    return {"success": True, "data": msgs[-50:]}
+
+
+# ==================== حساب ثابت: اسم مستخدم وكلمة مرور مشفرة ====================
+# كلمة المرور لا تُخزن نصًا أبدًا: PBKDF2-HMAC-SHA256 بملح عشوائي
+import hashlib as _hashlib
+import hmac as _hmac
+import secrets as _secrets
+
+class AuthRequest(BaseModel):
+    username: str = Field(..., description="اسم المستخدم")
+    password: str = Field(..., description="كلمة المرور")
+    club: Optional[dict] = None
+    friends: Optional[list] = None
+
+class TokenRequest(BaseModel):
+    username: str
+    token: str
+    club: Optional[dict] = None
+    friends: Optional[list] = None
+
+def _acct_key(username):
+    return "ACCT-" + username.strip().upper()
+
+def _hash_pw(password, salt_hex):
+    return _hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 200_000).hex()
+
+def _public_profile(acct):
+    return {"username": acct["username"], "club": acct.get("club"), "friends": acct.get("friends", [])}
+
+@app.post("/auth/register", tags=["Auth"])
+@app.post("/api/auth/register", tags=["Auth"])
+async def auth_register(req: AuthRequest):
+    username = req.username.strip()
+    if len(username) < 2 or len(req.password) < 4:
+        raise HTTPException(status_code=400, detail="اسم المستخدم حرفين على الأقل وكلمة المرور 4 على الأقل")
+    if await storage.load(_acct_key(username)):
+        raise HTTPException(status_code=409, detail="اسم المستخدم مأخوذ، سجّل دخولك أو غيّر الاسم")
+    salt = _secrets.token_hex(16)
+    token = _secrets.token_hex(24)
+    acct = {"username": username, "salt": salt, "pw_hash": _hash_pw(req.password, salt),
+            "token_hash": _hashlib.sha256(token.encode()).hexdigest(),
+            "club": req.club, "friends": req.friends or []}
+    await storage.save(_acct_key(username), acct)
+    PRESENCE[username] = __import__("time").time()
+    return {"success": True, "data": {**_public_profile(acct), "token": token}}
+
+@app.post("/auth/login", tags=["Auth"])
+@app.post("/api/auth/login", tags=["Auth"])
+async def auth_login(req: AuthRequest):
+    acct = await storage.load(_acct_key(req.username))
+    if not acct or not _hmac.compare_digest(_hash_pw(req.password, acct["salt"]), acct["pw_hash"]):
+        raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غلط")
+    token = _secrets.token_hex(24)
+    acct["token_hash"] = _hashlib.sha256(token.encode()).hexdigest()
+    await storage.save(_acct_key(req.username), acct)
+    PRESENCE[acct["username"]] = __import__("time").time()
+    return {"success": True, "data": {**_public_profile(acct), "token": token}}
+
+@app.post("/auth/profile", tags=["Auth"])
+@app.post("/api/auth/profile", tags=["Auth"])
+async def auth_profile(req: TokenRequest):
+    acct = await storage.load(_acct_key(req.username))
+    if not acct or not _hmac.compare_digest(_hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
+        raise HTTPException(status_code=401, detail="الجلسة منتهية، سجّل دخولك من جديد")
+    if req.club is not None:
+        acct["club"] = req.club
+    if req.friends is not None:
+        acct["friends"] = [str(x)[:50] for x in req.friends][:100]
+    await storage.save(_acct_key(req.username), acct)
+    PRESENCE[acct["username"]] = __import__("time").time()
+    return {"success": True, "data": _public_profile(acct)}
+
+
 @app.get("/session/{session_id}/state", tags=["Auction"])
 @app.get("/api/session/{session_id}/state", tags=["Auction"])
 async def get_state(session_id: str):
