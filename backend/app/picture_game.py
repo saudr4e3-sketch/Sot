@@ -1,10 +1,11 @@
 """لعبة «تحدي الصور»: لاعبان، كل واحد يرى صورة خصمه ويخمن صورته هو.
 
-الحكم قواعد داخل اللعبة (لا خدمة خارجية): يعرف اسم كل صورة وبدائلها
-القريبة وصفاتها وتلميحها، يقبل التخمين القريب، ويراقب إجابات نعم/لا
-على الأسئلة السريعة القابلة للفحص من الصفات فينبّه من أخطأ أن يراجع
-إجابته دون كشف الصورة. حدوده: لا يفهم كل سؤال حر، فقط الأسئلة السريعة
-المهيكلة والتخمينات.
+الحكم قواعد ذكية داخل اللعبة (لا خدمة خارجية ولا مفاتيح): يفهم الأسئلة
+الحرة بالعربي/العامي ويربطها بصفات الصورة (كلمات مفتاحية ونفي)، يقبل
+التخمين القريب بمرادفات وتقارب إملائي/صوتي، ويراقب إجابات نعم/لا فينبّه
+من كذب أن يراجع إجابته دون كشف الصورة. البوت يضيّق المرشحين من الإجابات
+ويختار السؤال الأكثر تفريقًا ويخمّن بثقة محسوبة. حدوده الفعلية: فهمه
+قواعدي بالكلمات المفتاحية، لا يفهم كل صياغة حرة أو تلميح غير مباشر.
 """
 import random
 import re
@@ -245,8 +246,74 @@ def guess_matches(guess: str, item) -> bool:
     names = [_norm(item["name"])] + [_norm(a) for a in item["aliases"]]
     if g in names:
         return True
-    # تخمين قريب: يحتوي الاسم أو يحتويه الاسم (بحد أدنى حرفين)
-    return any(len(n) >= 2 and (n in g or g in n) for n in names)
+    if any(len(n) >= 2 and (n in g or g in n) for n in names):
+        return True
+    # تقارب إملائي/صوتي: خطأ حرف لحرف أو حرفين للكلمات الطويلة، وتقارب نطق
+    gp = _phonetic(guess)
+    for n in names:
+        cap = 1 if len(n) < 7 else 2
+        if len(n) >= 4 and _edit_dist(g, n, cap) <= cap:
+            return True
+        np_ = _phonetic(n)
+        if len(np_) >= 4 and _edit_dist(gp, np_, cap) <= cap:
+            return True
+    return False
+
+
+# ---------- الحكم الذكي: فهم أسئلة حرة عربي/عامي + تخمين قريب ----------
+_ATTR_WORDS = {
+    "alive": ["حي", "يتحرك", "يتنفس", "يمشي", "يطير", "يسبح", "روح", "حيوان", "طير", "طائر", "انسان", "إنسان", "بشر"],
+    "edible": ["يؤكل", "ينوكل", "يناكل", "ياكل", "أكل", "اكل", "طعام", "يشرب", "ينشرب", "مشروب", "فاكهة", "فاكهه", "خضار", "حلا", "وجبة", "وجبه"],
+    "home": ["بيت", "منزل", "داخل", "غرفة", "غرفه", "مطبخ", "مجلس", "يلبس", "تلبس", "لبس", "أثاث", "اثاث"],
+    "big": ["كبير", "كبيره", "ضخم", "عملاق", "طويل", "واسع", "ثقيل"],
+    "nature": ["طبيعة", "طبيعه", "برا", "خارج", "بر", "صحراء", "بحر", "سماء", "شجرة", "شجره", "نبات"],
+    "vehicle": ["وسيلة نقل", "وسيله نقل", "سيارة", "سياره", "مركبة", "مركبه", "يمشي على", "يطير ب", "ركوب", "تنقل", "عجلات", "كفرات"],
+    "person": ["شخص", "شخصية", "شخصيه", "مشهور", "ممثل", "لاعب", "مغني", "انسان", "إنسان", "بشر", "رجل", "امرأة", "امراه"],
+    "place": ["مكان", "معلم", "مدينة", "مدينه", "برج", "مبنى", "مبني", "دولة", "دوله", "موقع"],
+}
+_SMALL_WORDS = ["صغير", "صغيره", "خفيف", "قصير"]
+_NEG_WORDS = ["مو", "ما هو", "ماهو", "ليس", "غير", "مش", "لا يوجد", "مب"]
+_YES_WORDS = {"اي", "إي", "ايه", "نعم", "صح", "ايوا", "ايوه", "yes", "✅"}
+_NO_WORDS = {"لا", "لأ", "كلا", "no", "❌"}
+
+def parse_free_question(text: str):
+    """يربط سؤالًا حرًا بصفة قابلة للفحص. يرجع (key, negated) أو None."""
+    t = _norm(text)
+    if not t:
+        return None
+    # صغير = عكس كبير
+    if any(w in t for w in _SMALL_WORDS):
+        return ("big", True)
+    best, best_len = None, 0
+    for key, words in _ATTR_WORDS.items():
+        for w in words:
+            if w in t and len(w) > best_len:
+                best, best_len = key, len(w)
+    if not best:
+        return None
+    negated = any(n in t for n in _NEG_WORDS)
+    return (best, negated)
+
+def _phonetic(s: str) -> str:
+    s = _norm(s)
+    for a, b in [("ص", "س"), ("ض", "د"), ("ط", "ت"), ("ذ", "ز"), ("ث", "س"),
+                 ("ق", "ك"), ("غ", "ك"), ("ح", "ه"), ("ع", "ا")]:
+        s = s.replace(a, b)
+    s = re.sub(r"\bال", "", s)
+    return re.sub(r"(.)\1+", r"\1", s).strip()
+
+def _edit_dist(a: str, b: str, cap: int = 2) -> int:
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+        if min(prev) > cap:
+            return cap + 1
+    return prev[-1]
 
 
 class CreateReq(BaseModel):
@@ -378,14 +445,23 @@ def _bot_candidates(room):
 
 
 def _bot_turn(room):
-    """البوت يسأل أو يخمن بعد دور اللاعب، بتصفية المرشحين من إجاباته."""
+    """البوت يضيّق المرشحين من إجابات الخصم، يختار السؤال الأكثر تفريقًا،
+    ويخمّن بثقة محسوبة من عدد المرشحين المتبقين وكلمات التلميح."""
     if room["finished"] or not room["vs_bot"] or room["turn"] != BOT or room["pending"]:
         return
     cands = _bot_candidates(room)
-    # يخمن إذا ضاقت الخيارات أو قربت النهاية
-    if cands and (len(cands) <= 2 or room["questions_done"] >= 12):
-        pick = random.choice(cands)
-        _msg(room, "guess", BOT, f"أخمن إن صورتي: {pick['name']}")
+    if not cands:
+        room["turn"] = _other(room, BOT)
+        return
+    # ترتيب بالتلميح إذا ظهر: تشابه كلمات تلميح البوت مع تلميحات المرشحين
+    if room["hint_shown"]:
+        hint_words = set(_norm(room["pictures"][BOT]["hint"]).split())
+        cands = sorted(cands, key=lambda it: -len(hint_words & set(_norm(it["hint"]).split())))
+    confidence = round(100 / len(cands))
+    late = room["questions_done"] >= 12
+    if len(cands) <= 1 or (len(cands) <= 3 and late) or (room["hint_shown"] and len(cands) <= 2):
+        pick = cands[0] if room["hint_shown"] else random.choice(cands)
+        _msg(room, "guess", BOT, f"أخمن بثقة {confidence}% إن صورتي: {pick['name']}")
         if guess_matches(pick["name"], room["pictures"][BOT]):
             _finish(room, BOT)
         else:
@@ -395,9 +471,21 @@ def _bot_turn(room):
         return
     remaining = [q for q in QUICK_QUESTIONS if q["key"] not in room["bot_asked"]]
     if not remaining:
-        room["turn"] = _other(room, BOT)
+        # خلصت الأسئلة المفرّقة: خمّن الأقرب بثقته المحسوبة
+        pick = cands[0]
+        _msg(room, "guess", BOT, f"أخمن بثقة {confidence}% إن صورتي: {pick['name']}")
+        if guess_matches(pick["name"], room["pictures"][BOT]):
+            _finish(room, BOT)
+        else:
+            _msg(room, "referee", "الحكم ⚖️", f"لا يا {BOT}، مو {pick['name']}. كمّلوا.")
+            room["bot_known"][f"not_{pick['id']}"] = True
+            room["turn"] = _other(room, BOT)
         return
-    q = random.choice(remaining)
+    # السؤال الأكثر تفريقًا: يقسم المرشحين أقرب ما يكون للنصف
+    def split_score(q):
+        yes = sum(1 for it in cands if q["key"] in it["attrs"])
+        return abs(len(cands) - 2 * yes)
+    q = min(remaining, key=split_score)
     room["bot_asked"].append(q["key"])
     room["pending"] = {"asker": BOT, "target": _other(room, BOT), "key": q["key"], "text": q["text"]}
     _msg(room, "question", BOT, q["text"])
@@ -529,5 +617,51 @@ async def chat(code: str, req: ChatReq):
     text = req.text.strip()
     if not name or not text:
         raise HTTPException(status_code=400, detail="رسالة ناقصة")
+    pending = room["pending"]
+    # جواب نعم/لا بالشات على سؤال منتظر: الحكم يفحص الصدق
+    if pending and pending["target"] == name and _norm(text) in (_YES_WORDS | _NO_WORDS):
+        said_yes = _norm(text) in _YES_WORDS
+        truth = pending["key"] in room["pictures"][name]["attrs"]
+        if pending.get("negated"):
+            truth = not truth
+        _msg(room, "answer", name, "إي ✅" if said_yes else "لا ❌")
+        if said_yes != truth:
+            _msg(room, "referee", "الحكم ⚖️",
+                 f"⚠️ يا {name}، راجع إجابتك: جوابك ما يطابق الصورة اللي عند خصمك. "
+                 "الصح بينحسب، ولا نكشف الصورة.")
+        if pending["asker"] == BOT:
+            room["bot_known"][pending["key"]] = (pending["key"] in room["pictures"][name]["attrs"])
+        room["pending"] = None
+        room["questions_done"] += 1
+        room["turn"] = name
+        _maybe_hint_or_finish(room)
+        return {"success": True, "data": state_for(room, name)}
+    # سؤال حر بدورك: الحكم يربطه بصفة ويحوّله لسؤال رسمي
+    if (name in room["players"] and len(room["players"]) == 2 and not pending
+            and not room["finished"] and room["turn"] == name
+            and ("؟" in text or "?" in text or text.startswith(("هل", "وش", "ايش", "إيش")))):
+        parsed = parse_free_question(text)
+        if parsed:
+            key, negated = parsed
+            target = _other(room, name)
+            _msg(room, "question", name, text)
+            if target == BOT:
+                truth = key in room["pictures"][BOT]["attrs"]
+                if negated:
+                    truth = not truth
+                _msg(room, "answer", BOT, "إي ✅" if truth else "لا ❌")
+                room["questions_done"] += 1
+                room["turn"] = BOT
+                _maybe_hint_or_finish(room)
+                _bot_turn(room)
+            else:
+                room["pending"] = {"asker": name, "target": target, "key": key,
+                                   "text": text, "negated": negated}
+            return {"success": True, "data": state_for(room, name)}
+        _msg(room, "chat", name, text[:300])
+        _msg(room, "referee", "الحكم ⚖️",
+             "ما قدرت أربط سؤالك بصفة أفحصها 🤔 جرّب: هل هو حي؟ يؤكل؟ في البيت؟ "
+             "كبير؟ من الطبيعة؟ وسيلة نقل؟ شخص مشهور؟ مكان معروف؟ أو استخدم الأسئلة السريعة.")
+        return {"success": True, "data": state_for(room, name)}
     _msg(room, "chat", name, text[:300])
     return {"success": True, "data": state_for(room, name)}
