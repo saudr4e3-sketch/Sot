@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
+import { awardSessionOnce } from '@/lib/feedback'
 import PictureDecode from '@/components/PictureDecode'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
@@ -28,7 +29,7 @@ function PictureCard({ pic, title, hidden, className = '' }: { pic: any; title: 
       ) : (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={pic.image} alt={pic.name} onError={() => setFailed(true)}
+          <img src={pic.image} alt="صورة اللعبة" loading="lazy" decoding="async" onError={() => setFailed(true)}
             className="h-64 sm:h-80 w-full object-cover rounded-2xl border-[3px] border-[#06122E]" />
           <p className="font-black text-xl mt-2">{pic.emoji} {pic.name}</p>
         </>
@@ -82,15 +83,17 @@ export default function PictureChallenge() {
   const call = async (path: string, body?: any) => {
     setBusy(true); setError('')
     try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 15000)
       const r = await fetch(`${API_BASE}${path}`, body ? {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      } : undefined)
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal,
+      } : { signal: ctrl.signal }).finally(() => clearTimeout(timer))
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (!r.ok) throw new Error(j?.detail || j?.error?.message || 'صار خطأ، جرّب مرة ثانية')
       if (j?.data) setState(j.data)
       return j?.data
     } catch (e: any) {
-      setError(e?.message === 'Failed to fetch' ? 'الخادم يصحى… انتظر شوي وجرّب مرة ثانية ⏳' : (e?.message || 'صار خطأ'))
+      setError(e?.name === 'AbortError' ? 'الاتصال بطيء، ما علقت اللعبة: جرّب مرة ثانية' : e?.message === 'Failed to fetch' ? 'تعذر الاتصال بالخادم، جرّب مرة ثانية' : (e?.message || 'صار خطأ'))
       return null
     } finally { setBusy(false) }
   }
@@ -116,6 +119,7 @@ export default function PictureChallenge() {
   useEffect(() => {
     if (!state?.finished || !state?.code || reportedRef.current === state.code) return
     reportedRef.current = state.code
+    awardSessionOnce('picture:' + state.code, Math.max(1, Math.min(50, state.winner === name.trim() ? 10 : 0 || 1)))
     try {
       const token = localStorage.getItem('mzad-token')
       if (name.trim() && token && state.players?.includes(name.trim())) {
@@ -152,7 +156,7 @@ export default function PictureChallenge() {
   }
   const join = (spectator: boolean) => {
     if (needName()) return
-    if (!joinCode.trim()) { setError('اكتب كود الغرفة'); return }
+    if (joinCode.trim().length !== 5) { setError('كود الغرفة ٥ رموز، تأكد منه وجرّب ثانية'); return }
     call('/picture/join', { code: joinCode.trim().toUpperCase(), name: name.trim(), spectator })
   }
   const copyLink = async (spectator: boolean) => {
@@ -193,8 +197,9 @@ export default function PictureChallenge() {
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
 
-        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">👁️ كشف تدريجي وتخمين متزامن: كل كشف يقلل نقاط الجولة</p><div className="flex justify-center gap-2 flex-wrap">{[0,1,2,3].map(i=><button key={i} type="button" onClick={()=>setReveal(i)} className={`${btn} ${reveal===i?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{i===0?'مخفي':`كشف ${i}`}</button>)}</div><div className="mx-auto max-w-sm rounded-3xl bg-white text-[#160f2e] p-4 font-black" style={{filter:`blur(${Math.max(0,12-reveal*4)}px)`}}>صورة الجولة تتضح تدريجيًا 🖼️</div></section>
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">👁️ كشف تدريجي وتخمين متزامن: كل كشف يقلل نقاط الجولة</p><div className="flex justify-center gap-2 flex-wrap">{[0,1,2,3].map(i=><button key={i} type="button" onClick={()=>{setReveal(i); if(state?.code) call(`/picture/${state.code}/reveal`,{name:name.trim(),level:i})}} className={`${btn} ${reveal===i?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{i===0?'مخفي':`كشف ${i}`}</button>)}</div><div className="mx-auto max-w-sm rounded-3xl bg-white text-[#160f2e] p-4 font-black" style={{filter:`blur(${Math.max(0,12-reveal*4)}px)`}}>صورة الجولة تتضح تدريجيًا{state?.reveal_points!=null?` · نقاط الكشف الآن ${state.reveal_points}`:''}</div></section>
         {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
+        {busy && <p role="status" className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">جاري الاتصال وتجهيز الغرفة…</p>}
         {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black">{error}</p>}
         {micMsg && <p className="rounded-2xl bg-[#22C55E] border-[3px] border-[#06122E] px-4 py-2 font-black">{micMsg}</p>}
 
@@ -229,7 +234,7 @@ export default function PictureChallenge() {
               </button>
             </div>
             <div className="flex gap-2 pt-1">
-              <input type="text" value={joinCode} maxLength={8} placeholder="كود الغرفة"
+              <input type="text" value={joinCode} maxLength={5} placeholder="كود الغرفة (٥ رموز)"
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())} className="flex-1 min-w-0 text-[#0B1E4B] font-black text-center tracking-widest" />
               <button type="button" disabled={busy} onClick={() => join(false)} className={`${btn} bg-[#FF4D8D] text-white`}>ادخل لاعب</button>
               <button type="button" disabled={busy} onClick={() => join(true)} className={`${btn} bg-white text-[#0B1E4B]`}>👀 مشاهد</button>

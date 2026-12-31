@@ -247,3 +247,13 @@ button{min-height:44px}button:focus-visible,a:focus-visible,input:focus-visible{
 .aziz-cup{width:26px;height:30px;background:linear-gradient(#ffe27a,#f2b705);clip-path:polygon(8% 0,92% 0,78% 100%,22% 100%)}
 .hanka-reduced .aziz-pick,.hanka-reduced .aziz-flip,.hanka-reduced .aziz-shake,.hanka-reduced .aziz-win,.hanka-reduced .aziz-confetti,.hanka-reduced .hanka-pop,.hanka-reduced .hanka-flash{animation:none!important}
 @media(prefers-reduced-motion:reduce){.aziz-pick,.aziz-flip,.aziz-shake,.aziz-win,.aziz-confetti{animation:none}}
+
+/* Playtest audit fixes: contrast, floating chrome clearance, QR placeholder */
+button,input,select,textarea{color:#17233B}
+input::placeholder,textarea::placeholder{color:#5b6478;opacity:1}
+body{padding-bottom:84px}
+.hanka-contrast button,.hanka-contrast a{border-width:3px}
+.hanka-contrast{filter:contrast(1.28) saturate(1.05)}
+.hanka-reduced *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+.qr-frame{background:repeating-conic-gradient(#e8e2d4 0 25%,#fff8e8 0 50%) 0 0/18px 18px}
+img{max-width:100%}

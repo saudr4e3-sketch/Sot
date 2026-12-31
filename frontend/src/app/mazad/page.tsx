@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 
 // بدء «مزاد المحنكين» داخل اللعبة: الاسم من الحساب، واللعب مع شخص بدعوة من الأصدقاء.
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 

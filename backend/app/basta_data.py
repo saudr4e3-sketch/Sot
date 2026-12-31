@@ -34,7 +34,13 @@ def _edit(a, b, cap=2):
     return prev[-1]
 
 
-def matches(guess, answer, aliases=()):
+def matches(guess, answer, aliases=(), strict=False):
+    """مطابقة عربية متسامحة مع الهمزات/التاء/«ال».
+
+    strict=True (لوحة فيود): التسامح الإملائي بحرف واحد للكلمات الطويلة
+    فقط، حتى لا تُقبل إجابة مختلفة قريبة الشكل (الأحياء ≠ الإحصاء،
+    طقس ≠ سفر). الأرقام لا تُقبل إلا مطابقة تامة.
+    """
     g = norm(guess)
     if not g:
         return False
@@ -42,9 +48,25 @@ def matches(guess, answer, aliases=()):
         c = norm(cand)
         if g == c or g.replace(" ", "") == c.replace(" ", ""):
             return True
-        if len(c) >= 5 and _edit(g, c) <= 1:
+        if re.findall(r"\d+", g) != re.findall(r"\d+", c):
+            continue  # ٢٠ دولة ليست ٢٢ دولة مهما تقارب الشكل
+        if len(c) >= (8 if strict else 5) and _edit(g, c) <= 1:
             return True
     return False
+
+
+# فئات مكررة المعنى تُوحَّد عند بناء البنوك دون حذف أي سؤال:
+# أكلات/أكل/أكل بحري ← طعام، لبس ← ملابس، تراث/سعودي ← تراث سعودي.
+CATEGORY_ALIASES = {
+    "أكلات": "طعام", "أكل": "طعام", "اكل": "طعام", "أكل بحري": "طعام",
+    "اكل بحري": "طعام", "لبس": "ملابس", "تراث": "تراث سعودي",
+    "سعودي": "تراث سعودي",
+}
+
+
+def canonical_category(cat):
+    cat = (cat or "").strip()
+    return CATEGORY_ALIASES.get(cat, cat)
 
 
 def first_letter(answer):
@@ -368,7 +390,7 @@ def _build_huroof():
             quarantine.append({"raw": line, "reason": "جواب مكرر"}); continue
         seen.add(key)
         items.append({"id": f"h{len(items)}", "letter": first_letter(a), "question": q,
-                      "answer": a, "aliases": aliases, "cat": cat, "diff": int(diff),
+                      "answer": a, "aliases": aliases, "cat": canonical_category(cat), "diff": int(diff),
                       "hints": [hint, f"يبدأ بحرف {first_letter(a)} وعدد حروفه {len(norm(a).replace(' ', ''))}"],
                       "explain": f"الجواب: {a}", "source": "curated"})
     # أسئلة محددة لا قوالب: تلميح الصورة المميز لكل كلمة، ويدوي للناقص
@@ -402,7 +424,7 @@ def _build_huroof():
         clue = _specific.get(a) or _pic_hints.get(a) or _CAT_CLUE.get(cat, "شيء معروف")
         items.append({"id": f"h{len(items)}", "letter": first_letter(a),
                       "question": f"{clue}، وش هو؟",
-                      "answer": a, "aliases": list(w["alts"]), "cat": cat, "diff": w["diff"],
+                      "answer": a, "aliases": list(w["alts"]), "cat": canonical_category(cat), "diff": w["diff"],
                       "hints": [_CAT_CLUE.get(cat, "معروف عندنا"),
                                 f"يبدأ بحرف {first_letter(a)} وعدد حروفه {len(norm(a))}"],
                       "explain": f"الجواب: {a}", "source": "bank"})
@@ -534,7 +556,7 @@ def _build_shankara():
             quarantine.append({"raw": line, "reason": "مكرر أو ناقص"}); continue
         seen.add(norm(q))
         items.append({"id": f"s{len(items)}", "question": q, "answer": a, "aliases": [],
-                      "decoys": decoys, "cat": cat, "diff": int(diff), "explain": explain})
+                      "decoys": decoys, "cat": canonical_category(cat), "diff": int(diff), "explain": explain})
     return items, quarantine
 
 
@@ -636,7 +658,7 @@ def _build_feud():
         answers = [{"text": a, "aliases": al, "points": pts[i], "rank": i + 1}
                    for i, (a, al) in enumerate(parsed)]
         assert sum(pts) == 100
-        items.append({"id": f"f{len(items)}", "question": q, "cat": cat, "diff": 1,
+        items.append({"id": f"f{len(items)}", "question": q, "cat": canonical_category(cat), "diff": 1,
                       "answers": answers, "source": "editorial_estimate"})
     return items, quarantine
 

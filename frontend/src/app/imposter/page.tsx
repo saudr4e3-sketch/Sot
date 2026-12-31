@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
 import FriendInviteButtons from '@/components/FriendInviteButtons'
+import { awardSessionOnce } from '@/lib/feedback'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 
@@ -20,8 +21,9 @@ export default function Imposter() {
   const [showSecret, setShowSecret] = useState(false)
   // شاشة وحدة
   const [local, setLocal] = useState<any>(null)
-  const [localNames, setLocalNames] = useState('سعود، مشاري، عبدالرحيم، ضيف')
+  const [localNames, setLocalNames] = useState('لاعب ١، لاعب ٢، لاعب ٣، لاعب ٤')
   const me = name.trim()
+  useEffect(()=>{ if(state?.phase==='result'&&state?.code) awardSessionOnce('imposter:'+state.code+':'+(state.round||''),10) },[state?.phase,state?.code,state?.round])
 
   useEffect(() => {
     try {
@@ -129,14 +131,14 @@ export default function Imposter() {
                   className={`${btn} bg-[#FFC800] text-[#0B1E4B] text-lg`}>👥 أنشئ غرفة لخوياك</button>
               </div>
               <div className="flex gap-2">
-                <input type="text" placeholder="كود الغرفة 🔑" value={joinCode} maxLength={8}
+                <input type="text" placeholder="كود الغرفة (٥ رموز)" value={joinCode} maxLength={5}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())} className="flex-1 min-w-0 text-lg font-black text-center" />
                 <button type="button" onClick={() => !needName() && call('/imposter/join', { code: joinCode, name: me })}
                   className={`${btn} bg-[#38BDF8] text-[#0B1E4B]`}>ادخل</button>
               </div>
             </section>
             <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3 text-center`}>
-              <p className="font-black text-lg">📱 شاشة وحدة: مرّروا الجوال بينكم</p>
+              <p className="font-black text-lg">شاشة وحدة: مرّروا الجوال بينكم</p><p className="font-bold text-sm">العدد: ٣ إلى ٨ لاعبين، والافتراضي ضد البوتات ٤ (أنت + ٣ بوتات)</p>
               <input type="text" value={localNames} maxLength={120}
                 onChange={(e) => setLocalNames(e.target.value)} className="w-full text-lg font-black text-center" />
               <button type="button" onClick={startLocal} className={`${btn} bg-[#FF4D8D] text-white text-lg w-full`}>ابدأ شاشة وحدة</button>

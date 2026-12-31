@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
+import { awardSessionOnce } from '@/lib/feedback'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 const MEM_WORDS = ['بيت','قطة','سيارة','شمس','جمل','مدرسة','قهوة','سمكة','نخلة','طائرة','كتاب','مفتاح','وردة','حصان','مسجد','دراجة']
@@ -61,7 +62,7 @@ export default function HessaFannia() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       } : undefined)
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (!r.ok) throw new Error(j?.detail || j?.error?.message || 'صار خطأ، جرّب مرة ثانية')
       if (j?.data) setState(j.data)
       return j?.data
     } catch (e: any) {
@@ -108,6 +109,7 @@ export default function HessaFannia() {
   useEffect(() => {
     if (!state?.finished || !state?.code || reportedRef.current === state.code) return
     reportedRef.current = state.code
+    awardSessionOnce('fannia:' + state.code, Math.max(1, Math.min(50, state.scores?.[me] || 0 || 1)))
     try {
       const token = localStorage.getItem('mzad-token')
       if (me && token && state.players?.includes(me)) {
@@ -236,13 +238,13 @@ export default function HessaFannia() {
               <button type="button" onClick={startMem} className={`${btn} bg-[#7C3AED] text-white`}>🧠 ارسم وتذكّر (فردي)</button>
             </div>
             <div className="flex gap-2">
-              <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="كود الغرفة" maxLength={8} className="flex-1 min-w-0" />
+              <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="كود الغرفة (٥ رموز)" maxLength={5} className="flex-1 min-w-0" />
               <button type="button" onClick={join} className={`${btn} bg-[#FF4D8D] text-white`}>ادخل</button>
             </div>
           </div>
         )}
 
-        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">🖼️ معرض الرسوم وتصويت الجمهور</p><div className="flex justify-center gap-2 flex-wrap">{['أوضح رسمة','أضحك رسمة','أجمل رسمة'].map(v=><button key={v} type="button" onClick={()=>setGalleryVote(v)} className={`${btn} ${galleryVote===v?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{v}</button>)}</div>{galleryVote&&<p className="font-black">صوتك: {galleryVote} 🏆</p>}</section>
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black text-white">معرض الرسوم وتصويت الجمهور</p>{state?.gallery?.length ? state.gallery.map((e:any)=>(<div key={e.round} className="bg-white text-[#160f2e] rounded-2xl p-3"><p className="font-black">جولة {e.round}: {e.word} · رسم {e.drawer}</p><div className="flex justify-center gap-2 flex-wrap mt-2">{(state.gallery_categories||['أوضح رسمة','أضحك رسمة','أجمل رسمة']).map((v:string)=><button key={v} type="button" onClick={()=>{setGalleryVote(v); if(state?.code&&me) call(`/fannia/${state.code}/gallery-vote`,{name:me,round:e.round,category:v})}} className={`${btn} ${state.my_gallery_votes?.[v]===e.round?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{v} ({e.votes?.[v]||0})</button>)}</div></div>)) : <p className="font-bold text-white/85">المعرض يمتلئ بعد أول جولة رسم، وبعدها صوّت لأوضح وأضحك وأجمل رسمة.</p>}{galleryVote&&<p className="font-black text-white">صوتك: {galleryVote}</p>}</section>
         {mem && !state && (
           <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
             {mem.phase === 'draw' ? (<>
@@ -349,7 +351,7 @@ export default function HessaFannia() {
                           className={`${btn} !px-3 !py-1.5 ${width === w ? 'bg-[#22C55E] text-white' : 'bg-white text-[#0B1E4B]'}`}>{w}</button>
                       ))}
                       <button type="button" onClick={() => call(`/fannia/${code}/undo`, { name: me })} className={`${btn} !px-3 !py-2 bg-white text-[#0B1E4B]`}>↩️ تراجع</button>
-                      <button type="button" onClick={() => call(`/fannia/${code}/clear`, { name: me })} className={`${btn} !px-3 !py-2 bg-[#FF4D8D] text-white`}>🗑️ مسح الكل</button>
+                      <button type="button" onClick={() => { if (window.confirm('تمسح الرسم كله؟ ما تقدر ترجعه')) call(`/fannia/${code}/clear`, { name: me }) }} className={`${btn} !px-3 !py-2 bg-[#FF4D8D] text-white`}>🗑️ مسح الكل</button>
                     </div>
                   </>
                 )}

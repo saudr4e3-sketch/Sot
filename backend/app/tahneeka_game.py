@@ -4,6 +4,8 @@
 إجابة مميزة مضاعفة بموضع متغير، دور 30 ثانية وجولة بحد 10 دقائق،
 مساعدتا تلميح وإجابتين مرة واحدة لكل فريق.
 """
+import datetime
+import hashlib
 import random
 import string
 import time
@@ -19,6 +21,7 @@ ROOMS = _load_rooms("tahneeka")
 TURN_SECONDS = 30
 ROUND_CAP = 600
 POINTS = [100, 200, 300, 400, 500, 600]  # معكوسة: الأشهر أرخص والأندر أغلى
+BOT = "البوت ⭐"
 
 # بنك أصلي: سؤال + أكبر 6 إجابات مرتبة من الأشهر للأندر
 _BANK = {
@@ -113,6 +116,7 @@ class CreateIn(BaseModel):
     team_name: str = Field(default="فريق ١", max_length=24)
     icon: str = Field(default="🦅", max_length=8)
     color: str = Field(default="#0E7C7B", max_length=9)
+    vs_bot: bool = False
 
 
 class JoinIn(BaseModel):
@@ -152,7 +156,8 @@ def _new_round(room):
                  "revealed": [False] * 6, "featured": random.randrange(6),
                  "turn": room["round"] % 2, "deadline": time.time() + TURN_SECONDS,
                  "round_started": time.time(), "round_scores": [0, 0],
-                 "double_guess": False, "last": "", "guesses": []}
+                 "double_guess": False, "attempts_left": 1, "last": "", "guesses": [],
+                 "bot_due": (time.time() + 2) if room.get("vs_bot") and room["round"] % 2 == 1 else None}
     room["phase"] = "playing"
 
 
@@ -163,16 +168,71 @@ def _finish_round(room):
     room["phase"] = "reveal"
 
 
+def _bot_team(room):
+    return 1 if room.get("vs_bot") else None
+
+
+def _apply_guess(room, team, name, text):
+    """تطبيق تخمين واحد. يرجع idx الصح أو None. إجابتان = محاولتان بنفس الدور."""
+    g = room["g"]
+    idx = next((i for i, a in enumerate(g["answers"])
+                if not g["revealed"][i] and _matches(text, a, [])), None)
+    if idx is not None:
+        pts = POINTS[idx] * (2 if idx == g["featured"] else 1)
+        g["revealed"][idx] = True
+        g["round_scores"][team] += pts
+        room["scores"][team] += pts
+        g["guesses"].append({"name": name, "team": team, "text": text, "ok": True, "points": pts})
+        g["last"] = f"✅ {g['answers'][idx]} +{pts}" + (" ⭐ إجابة مميزة مضاعفة!" if idx == g["featured"] else "")
+    else:
+        g["guesses"].append({"name": name, "team": team, "text": text, "ok": False, "points": 0})
+        g["last"] = "❌ مو من أكبر 6"
+    g["attempts_left"] = g.get("attempts_left", 1) - 1
+    if all(g["revealed"]):
+        g["double_guess"] = False
+        _finish_round(room)
+    elif g["attempts_left"] > 0:
+        # لسه عند الفريق محاولة ثانية: الدور والحقل يبقون له، ما ينعطل
+        g["double_guess"] = False
+        g["deadline"] = time.time() + TURN_SECONDS
+        g["last"] += " · عندكم محاولة ثانية ✌️"
+        g["bot_due"] = time.time() + 2 if _bot_team(room) == team else None
+    else:
+        g["attempts_left"] = 1
+        g["double_guess"] = False
+        g["turn"] = 1 - team
+        g["deadline"] = time.time() + TURN_SECONDS
+        g["bot_due"] = time.time() + 2 if _bot_team(room) == g["turn"] else None
+    return idx
+
+
+def _bot_guess(room):
+    g = room["g"]
+    hidden = [i for i, r in enumerate(g["revealed"]) if not r]
+    if hidden and random.random() < 0.85:
+        # يميل للإجابات الأشهر (أرخص) مثل لاعب طبيعي
+        idx = random.choices(hidden, weights=[len(hidden) - k for k in range(len(hidden))])[0]
+        text = g["answers"][idx]
+    else:
+        text = "محاولة من البوت"
+    _apply_guess(room, 1, BOT, text)
+
+
 def _advance(room):
     if room["phase"] != "playing":
         return
     g = room["g"]
     if all(g["revealed"]) or time.time() - g["round_started"] >= ROUND_CAP:
         _finish_round(room)
+    elif _bot_team(room) == g["turn"] and g.get("bot_due") and time.time() >= g["bot_due"]:
+        _bot_guess(room)
+        _save()
     elif time.time() >= g["deadline"]:
         g["turn"] = 1 - g["turn"]
         g["double_guess"] = False
+        g["attempts_left"] = 1
         g["deadline"] = time.time() + TURN_SECONDS
+        g["bot_due"] = time.time() + 2 if _bot_team(room) == g["turn"] else None
         g["last"] = "انتهى وقت الدور، انتقل للفريق الثاني ⏱️"
 
 
@@ -184,14 +244,17 @@ def state(room, name=""):
             "round": room["round"] + 1, "rounds_total": 5,
             "categories": room["categories"], "all_categories": CATEGORIES,
             "history": room["history"], "winner": room.get("winner"),
-            "lifelines": room["lifelines"]}
+            "lifelines": room["lifelines"], "vs_bot": bool(room.get("vs_bot")),
+            "team_counts": [sum(1 for p in room["players"] if p["team"] == t) for t in (0, 1)],
+            "can_start": all(any(p["team"] == t for p in room["players"]) for t in (0, 1))}
     if g and room["phase"] in ("playing", "reveal"):
         reveal_all = room["phase"] == "reveal"
         data["g"] = {"cat": g["cat"], "question": g["question"], "turn": g["turn"],
                      "seconds_left": max(0, round(g["deadline"] - time.time())) if room["phase"] == "playing" else 0,
                      "round_seconds_left": max(0, round(ROUND_CAP - (time.time() - g["round_started"]))),
                      "round_scores": g["round_scores"], "last": g["last"],
-                     "double_guess": g["double_guess"],
+                     "double_guess": g["double_guess"], "attempts_left": g.get("attempts_left", 1),
+                     "input_enabled": room["phase"] == "playing",
                      "answers": [{"text": a if (g["revealed"][i] or reveal_all) else None,
                                   "points": POINTS[i], "revealed": g["revealed"][i],
                                   "featured": i == g["featured"] and (g["revealed"][i] or reveal_all)}
@@ -220,7 +283,8 @@ async def tahneeka_create(body: CreateIn):
         _err("اكتب اسمك أول")
     code = _code()
     room = {"code": code, "host": name,
-            "players": [{"name": name, "team": 0}],
+            "players": [{"name": name, "team": 0}] + ([{"name": BOT, "team": 1}] if body.vs_bot else []),
+            "vs_bot": bool(body.vs_bot),
             "teams": [{"name": body.team_name.strip() or "فريق ١", "icon": body.icon, "color": body.color},
                       {"name": "فريق ٢", "icon": "🐪", "color": "#C05621"}],
             "scores": [0, 0], "phase": "lobby", "round": 0, "categories": [],
@@ -265,6 +329,11 @@ async def tahneeka_start(code: str, body: StartIn):
     room = _room(code)
     if body.name.strip() != room["host"]:
         raise HTTPException(403, "المضيف بس يبدأ")
+    if room["phase"] not in ("lobby", "finished"):
+        _err("اللعبة شغالة أصلًا")
+    for t in (0, 1):
+        if not any(p["team"] == t for p in room["players"]):
+            _err(f"ما يبدأ بفريق واحد: {room['teams'][t]['name']} فاضي، يحتاج لاعب أو فعّل البوت")
     cats = [c for c in body.categories if c in _BANK]
     cats = list(dict.fromkeys(cats))
     if len(cats) != 5:
@@ -294,6 +363,40 @@ def _my_team(room, name):
     return player["team"]
 
 
+
+def _daily():
+    """تحدي اليوم ثابت بتاريخ السعودية: نفس السؤال للكل طول اليوم."""
+    day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).date().isoformat()
+    seed = int(hashlib.sha256(day.encode()).hexdigest()[:8], 16)
+    rng = random.Random(seed)
+    cat = rng.choice(CATEGORIES)
+    question, answers = rng.choice(_BANK[cat])
+    return day, cat, question, answers
+
+
+@router.get("/tahneeka/daily")
+@router.get("/api/tahneeka/daily")
+async def tahneeka_daily():
+    day, cat, question, answers = _daily()
+    return {"success": True, "data": {"date": day, "cat": cat, "question": question,
+            "answers_count": len(answers), "points": POINTS}}
+
+
+@router.post("/tahneeka/daily/guess")
+@router.post("/api/tahneeka/daily/guess")
+async def tahneeka_daily_guess(body: GuessIn):
+    day, cat, question, answers = _daily()
+    text = body.text.strip()
+    if not text:
+        _err("اكتب إجابة لتحدي اليوم أول")
+    idx = next((i for i, a in enumerate(answers) if _matches(text, a, [])), None)
+    if idx is None:
+        return {"success": True, "data": {"date": day, "correct": False, "points": 0,
+                "message": f"«{text}» مو من أكبر 6 لهالسؤال، جرّب إجابة أشهر"}}
+    return {"success": True, "data": {"date": day, "correct": True, "points": POINTS[idx],
+            "answer": answers[idx], "message": f"✅ {answers[idx]} +{POINTS[idx]}"}}
+
+
 @router.post("/tahneeka/{code}/guess")
 @router.post("/api/tahneeka/{code}/guess")
 async def tahneeka_guess(code: str, body: GuessIn):
@@ -307,33 +410,9 @@ async def tahneeka_guess(code: str, body: GuessIn):
     if team != g["turn"]:
         _err("مو دور فريقك")
     text = body.text.strip()
-    idx = next((i for i, a in enumerate(g["answers"])
-                if not g["revealed"][i] and _matches(text, a, [])), None)
-    if idx is not None:
-        pts = POINTS[idx] * (2 if idx == g["featured"] else 1)
-        g["revealed"][idx] = True
-        g["round_scores"][team] += pts
-        room["scores"][team] += pts
-        g["guesses"].append({"name": name, "team": team, "text": text, "ok": True, "points": pts})
-        g["last"] = f"✅ {g['answers'][idx]} +{pts}" + (" ⭐ إجابة مميزة مضاعفة!" if idx == g["featured"] else "")
-        if g["double_guess"]:
-            g["double_guess"] = False
-            g["deadline"] = time.time() + TURN_SECONDS
-        else:
-            g["turn"] = 1 - team
-            g["deadline"] = time.time() + TURN_SECONDS
-        if all(g["revealed"]):
-            _finish_round(room)
-    else:
-        g["guesses"].append({"name": name, "team": team, "text": text, "ok": False, "points": 0})
-        g["last"] = "❌ مو من أكبر 6، الدور للفريق الثاني"
-        if g["double_guess"]:
-            g["double_guess"] = False
-            g["deadline"] = time.time() + TURN_SECONDS
-            g["last"] = "❌ أول محاولة من الإجابتين، عندك محاولة ثانية"
-        else:
-            g["turn"] = 1 - team
-            g["deadline"] = time.time() + TURN_SECONDS
+    if not text:
+        _err("اكتب إجابة أول، الدور ما يضيع على فراغ")
+    idx = _apply_guess(room, team, name, text)
     _save()
     return {"success": True, "data": {**state(room, name), "correct": idx is not None}}
 
@@ -352,7 +431,9 @@ async def tahneeka_lifeline(code: str, body: GuessIn):
     if team != g["turn"]:
         _err("مو دور فريقك")
     kind = body.text.strip()
-    if kind not in ("hint", "double") or not room["lifelines"][team].get(kind):
+    if kind not in ("hint", "double"):
+        _err("مساعدة غير معروفة: hint أو double")
+    if not room["lifelines"][team].get(kind):
         _err("المساعدة مستخدمة خلاص")
     room["lifelines"][team][kind] = False
     if kind == "hint":
@@ -361,8 +442,9 @@ async def tahneeka_lifeline(code: str, body: GuessIn):
         g["last"] = f"💡 تلميح: إجابة تبدأ بحرف «{g['answers'][idx][0]}» وقيمتها {POINTS[idx]}"
     else:
         g["double_guess"] = True
+        g["attempts_left"] = 2
         g["deadline"] = time.time() + TURN_SECONDS
-        g["last"] = "✌️ إجابتين: محاولتان متتاليتان لفريقك"
+        g["last"] = "✌️ إجابتين: محاولتان متتاليتان لفريقك، اكتب الأولى"
     _save()
     return {"success": True, "data": state(room, name)}
 
