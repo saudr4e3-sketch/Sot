@@ -24,20 +24,30 @@ function lastSeen(f: any) {
   return 'غير متصل'
 }
 
+const cacheKey = (me: string, friend: string) => `sot-chat:${me.toLowerCase()}:${friend.toLowerCase()}`
+function readCache(me: string, friend: string) {
+  try { return JSON.parse(localStorage.getItem(cacheKey(me, friend)) || 'null') } catch { return null }
+}
+function writeCache(me: string, friend: string, state: any) {
+  try { localStorage.setItem(cacheKey(me, friend), JSON.stringify({ ...state, messages: (state.messages || []).slice(-60) })) } catch {}
+}
+
 export default function FriendChat({ me, token, friend, onClose, onBlock, onInvite, onChallenge, onPrivacy }: {
   me: string; token: string; friend: any; onClose: () => void
   onBlock: (name: string) => void; onInvite: (name: string) => void
   onChallenge: (name: string) => void; onPrivacy: () => void
 }) {
-  const [state, setState] = useState<any>(null)
+  const [state, setState] = useState<any>(() => readCache(me, friend.username))
   const [text, setText] = useState('')
   const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
   const [menu, setMenu] = useState(false)
   const [showKeyboard, setShowKeyboard] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const typingTimer = useRef<any>(null)
+  const typingSent = useRef(0)
+  const stateRef = useRef<any>(state)
+  stateRef.current = state
   const f = state?.friend || friend
   const msgs: any[] = state?.messages || []
 
@@ -50,17 +60,48 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
     if (!r.ok) throw new Error(j?.error?.message || j?.detail || 'تعذر فتح المحادثة')
     return j.data
   }
+  const applyState = (next: any) => {
+    // ادمج الرسائل التفاؤلية المعلّقة حتى يؤكدها الخادم، بلا تكرار
+    const pending = (stateRef.current?.messages || []).filter((m: any) => m.pending &&
+      !(next.messages || []).some((x: any) => x.client_id && x.client_id === m.client_id))
+    const merged = { ...next, messages: [...(next.messages || []), ...pending] }
+    setState(merged); writeCache(me, friend.username, merged)
+  }
   const load = async () => {
-    try { setState(await call('/friends/chat/state')); setError('') }
-    catch (e: any) { setError(e?.message || 'تعذر فتح المحادثة') }
+    try { applyState(await call('/friends/chat/state')); setError('') }
+    catch (e: any) { if (!stateRef.current) setError(e?.message || 'تعذر فتح المحادثة') }
+  }
+  const stream = async (signal: AbortSignal) => {
+    const r = await fetch(`${API_BASE}/friends/chat/stream`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ username: me, token, friend: friend.username }),
+    })
+    if (!r.ok || !r.body) throw new Error('stream')
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      let i
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
+        const line = chunk.split('\n').find((l) => l.startsWith('data: '))
+        if (line) { try { applyState(JSON.parse(line.slice(6))); setError('') } catch {} }
+      }
+    }
+    throw new Error('stream-ended')
   }
   useEffect(() => {
     load()
-    const t = setInterval(load, 2500)
+    const ctrl = new AbortController()
+    let alive = true
+    ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; await new Promise((r) => setTimeout(r, 3000)) } } })()
+    const t = setInterval(load, 15000)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
+      alive = false; ctrl.abort()
       clearInterval(t); document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
       call('/friends/chat/typing', { typing: false }).catch(() => {})
@@ -73,22 +114,35 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
 
   const pingTyping = (v: string) => {
     setText(v)
-    call('/friends/chat/typing', { typing: !!v.trim() }).catch(() => {})
+    const now = Date.now()
+    if (v.trim() && now - typingSent.current > 2000) {
+      typingSent.current = now
+      call('/friends/chat/typing', { typing: true }).catch(() => {})
+    }
     clearTimeout(typingTimer.current)
-    typingTimer.current = setTimeout(() => call('/friends/chat/typing', { typing: false }).catch(() => {}), 3500)
+    typingTimer.current = setTimeout(() => { typingSent.current = 0; call('/friends/chat/typing', { typing: false }).catch(() => {}) }, 3500)
   }
   const send = async () => {
     const body = text.trim()
-    if (!body || sending) return
-    setSending(true); setText('')
+    if (!body) return
+    setText(''); inputRef.current?.focus()
+    const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    const optimistic = { id: clientId, client_id: clientId, from: me, to: friend.username,
+      text: body, ts: Date.now() / 1000, pending: true }
+    setState((cur: any) => ({ ...(cur || { friend }), messages: [...(cur?.messages || []), optimistic] }))
     try {
-      setState(await call('/friends/chat/send', { text: body }))
+      const data = await call('/friends/chat/send', { text: body, client_id: clientId })
+      const saved = data?.message
+      if (saved) setState((cur: any) => {
+        const msgs = (cur?.messages || []).map((m: any) => m.client_id === clientId ? saved : m)
+        const next = { ...cur, messages: msgs }; writeCache(me, friend.username, next); return next
+      })
       setError('')
-      inputRef.current?.focus()
     } catch (e: any) {
-      setText(body); setError(e?.message || 'ما انرسلت الرسالة، جرّب مرة ثانية')
+      setState((cur: any) => ({ ...cur, messages: (cur?.messages || []).map((m: any) =>
+        m.client_id === clientId ? { ...m, pending: false, failed: true } : m) }))
+      setError(e?.message || 'ما انرسلت الرسالة، جرّب مرة ثانية')
     }
-    setSending(false)
   }
 
   let lastDay = ''
@@ -159,8 +213,9 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
                     <p className="mt-1 flex items-center justify-end gap-1 text-[11px] font-bold text-[#64748B]" dir="ltr">
                       <span>{timeLabel(m.ts)}</span>
                       {mine && (
-                        <span aria-label={m.read_at ? 'قُرئت' : 'وصلت'} className={m.read_at ? 'text-[#53BDEB] tracking-[-3px]' : 'tracking-[-3px]'}>
-                          {m.read_at ? '✓✓' : '✓'}
+                        <span aria-label={m.failed ? 'ما انرسلت' : m.pending ? 'تنرسل' : m.read_at ? 'قُرئت' : 'وصلت'}
+                          className={m.failed ? 'text-red-600' : m.read_at ? 'text-[#53BDEB] tracking-[-3px]' : 'tracking-[-3px]'}>
+                          {m.failed ? '!' : m.pending ? '◷' : m.read_at ? '✓✓' : '✓'}
                         </span>
                       )}
                     </p>
@@ -185,9 +240,9 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
               onChange={(e) => pingTyping(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
               className="flex-1 min-w-0 max-h-32 resize-none rounded-[26px] border-2 border-[#CBD5E1] bg-white px-4 py-3 font-bold text-[#111827] outline-none focus:border-[#075E54]" />
-            <button type="button" onClick={send} disabled={!text.trim() || sending} aria-label="إرسال الرسالة"
+            <button type="button" onClick={send} disabled={!text.trim()} aria-label="إرسال الرسالة"
               className="w-12 h-12 shrink-0 rounded-full bg-[#075E54] text-white font-black text-xl shadow-md active:scale-95 disabled:opacity-40">
-              {sending ? '…' : '➤'}
+              {'➤'}
             </button>
           </div>
           {showKeyboard && <ArabicKeyboard value={text} onChange={pingTyping} onSubmit={send} initialMode="text" />}
