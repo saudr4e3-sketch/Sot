@@ -9,9 +9,33 @@ const btn = 'px-5 py-3 min-h-[48px] rounded-full font-black border-2 shadow-[0_4
 const card = 'rounded-[18px] border-2 shadow-[0_4px_0_#17233B] p-4'
 
 const GAMES: any = {
-  huroof: { t: 'حروف بسطة', e: '🔤', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
+  huroof: { t: 'حروف مع سعود', e: '🔤', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
   shankara: { t: 'شنكرة بسطة', e: '🎭', d: 'اكتب جواباً غلطاً مقنعاً وشنكر الشلة', c: '#FF6B4A' },
   feud: { t: 'فيود بسطة', e: '🏆', d: 'أشهب الإجابات، ثلاث غلطات وسرقة البنك', c: '#6C5CE7' },
+}
+
+
+// سؤال يُكتب حرفًا حرفًا مع إيقاف وتخطي، بروح شريط سؤال حروف
+function Typewriter({ text }: { text: string }) {
+  const [n, setN] = useState(0)
+  const [paused, setPaused] = useState(false)
+  useEffect(() => { setN(0); setPaused(false) }, [text])
+  useEffect(() => {
+    if (paused || n >= text.length) return
+    const t = setInterval(() => setN((v) => Math.min(text.length, v + 1)), 24)
+    return () => clearInterval(t)
+  }, [paused, n, text])
+  return (
+    <span className="inline-flex items-center gap-2 flex-wrap justify-center">
+      <span>{text.slice(0, n)}<span className="text-[#B45309]">{text.slice(Math.max(0, n - 3), n)}</span>{n < text.length ? '▌' : ''}</span>
+      {n < text.length && (
+        <>
+          <button type="button" onClick={() => setPaused(!paused)} className="text-sm px-3 py-1 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>{paused ? '▶️ كمّل' : '⏸️ إيقاف'}</button>
+          <button type="button" onClick={() => setN(text.length)} className="text-sm px-3 py-1 rounded-full font-black border-2 bg-[#F2B705]" style={{ borderColor: INK }}>⏭️ تخطي</button>
+        </>
+      )}
+    </span>
+  )
 }
 
 export default function Basta() {
@@ -101,7 +125,7 @@ export default function Basta() {
         <header className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-4xl sm:text-5xl font-black tracking-tight">🧺 بسطة</h1>
-            <p className="font-bold opacity-80">حروف وشنكرة وفيود — جمعة وحدة، شاشة وحدة، وضحك كثير</p>
+            <p className="font-bold opacity-80">حروف مع سعود وشنكرة وفيود — جمعة وحدة، شاشة وحدة، وضحك كثير</p>
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>
         </header>
@@ -204,60 +228,147 @@ export default function Basta() {
             )}
 
             {state.game === 'huroof' && g && state.phase !== 'lobby' && (
-              <section className="space-y-3">
-                <div className="grid grid-cols-2 gap-3 text-center">
-                  {[0, 1].map((t) => (
-                    <div key={t} className={`${card} ${g.turn === t && state.phase === 'playing' ? 'ring-4 ring-[#F2B705]' : ''}`}
-                      style={{ background: t ? '#FF6B4A' : '#0E7C7B', borderColor: INK, color: '#fff' }}>
-                      <p className="text-2xl font-black">{t ? '🟠 فريق ٢' : '🟢 فريق ١'} — فوز {g.wins?.[t] ?? g.wins?.[String(t)] ?? 0}</p>
-                      <p className="text-sm font-bold">{t ? 'وصّل اليمين باليسار' : 'وصّل الأعلى بالأسفل'}</p>
-                    </div>
-                  ))}
-                </div>
-                {g.last && <p className="text-center font-black text-lg">{g.last}</p>}
-                <div className="mx-auto" style={{ maxWidth: 520 }}>
-                  {Array.from({ length: g.size }).map((_, r) => (
-                    <div key={r} className="flex justify-center" style={{ marginTop: r ? -14 : 0, marginRight: r % 2 ? 34 : 0 }}>
-                      {Array.from({ length: g.size }).map((__, c) => {
-                        const i = r * g.size + c
-                        const owner = g.owners[i]
-                        return (
-                          <button key={i} type="button" disabled={owner !== null || g.phase !== 'pick'}
-                            onClick={() => act('pick', { cell: i, team: state.mode === 'device' ? g.turn : myTeam })}
-                            className="font-black text-2xl sm:text-3xl transition-transform hover:scale-105 disabled:cursor-default"
-                            style={{
-                              width: 68, height: 76, margin: '0 1px',
-                              clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
-                              background: owner === 0 ? '#0E7C7B' : owner === 1 ? '#FF6B4A' : g.cell === i ? '#F2B705' : '#fff',
-                              color: owner === null ? INK : '#fff',
-                            }}>{g.letters[i]}</button>
-                        )
-                      })}
-                    </div>
-                  ))}
-                </div>
-                {g.phase === 'answer' && g.question && (
-                  <div className={`${card} bg-white text-center space-y-3`} style={{ borderColor: INK }}>
-                    <p className="font-black opacity-70">{g.question.cat} · صعوبة {g.question.diff} · دور فريق {g.answering + 1} 🔔</p>
-                    <p className="text-2xl sm:text-3xl font-black">{g.question.question}</p>
-                    <p className="font-bold">💡 {g.question.hints?.[0]}</p>
-                    {view === 'host' && g.question.answer && <p className="font-black bg-[#FFF6E9] rounded-full py-1">الجواب عندك يا مقدّم: {g.question.answer}</p>}
-                    <div className="flex gap-2 max-w-md mx-auto">
-                      <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="جوابك يبدأ بحرف الخلية"
-                        onKeyDown={(e) => { if (e.key === 'Enter') { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') } }}
-                        className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
-                      <button type="button" onClick={() => { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') }}
-                        className={`${btn} bg-[#0E7C7B] text-white`} style={{ borderColor: INK }}>جاوب</button>
-                    </div>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => act('swap')} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🔄 بدّل السؤال</button>
-                      {view === 'host' && <>
-                        <button type="button" onClick={() => act('judge', { correct: true })} className="px-3 py-2 rounded-full font-black border-2 bg-[#0E7C7B] text-white" style={{ borderColor: INK }}>✅ صح</button>
-                        <button type="button" onClick={() => act('judge', { correct: false })} className="px-3 py-2 rounded-full font-black border-2 bg-[#FF6B4A] text-white" style={{ borderColor: INK }}>❌ غلط</button>
-                      </>}
-                    </div>
+              <section className="space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B]"
+                style={{ background: 'radial-gradient(circle at 20% 20%, rgba(255,255,255,.08) 2px, transparent 3px) 0 0/28px 28px, #4A1420', borderColor: INK }}>
+                <h2 className="text-center text-3xl sm:text-4xl font-black text-[#FFF6E9]">🔤 حروف مع سعود</h2>
+                <div className="grid grid-cols-1 lg:grid-cols-[58fr_42fr] gap-4 items-start">
+                  {/* بطاقة السؤال الكحلية يميناً، واللوح يبقى ظاهراً يساراً */}
+                  <div className="rounded-[22px] border-[3px] p-5 text-center space-y-4 shadow-[0_6px_0_#17233B] min-h-[420px] flex flex-col justify-center"
+                    style={{ background: '#17233B', borderColor: INK }}>
+                    {(g.phase === 'answer' || g.phase === 'reveal') && g.question ? (
+                      <>
+                        <div className="mx-auto w-28 h-32 grid place-items-center"
+                          style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#F2B705' }}>
+                          <span className="text-6xl font-black" style={{ color: INK }}>{g.letters[g.cell]}</span>
+                        </div>
+                        <p className="font-black text-[#F2B705]">{g.question.cat} · صعوبة {g.question.diff} · دور فريق {g.answering + 1}</p>
+                        <p className="text-3xl sm:text-4xl font-black leading-relaxed text-[#FFF6E9]"><Typewriter text={g.question.question} /></p>
+                        <p className="font-bold text-white/85">💡 {g.question.hints?.[0]}</p>
+                        {g.last && <p className="rounded-2xl bg-[#FF6B4A] text-white font-black px-4 py-2 border-[3px]" style={{ borderColor: INK }}>{g.last}</p>}
+                        {g.phase === 'reveal' ? (
+                          <>
+                            <p className="rounded-2xl bg-[#22C55E] text-white font-black text-3xl px-4 py-3 border-[3px]" style={{ borderColor: INK }}>
+                              الجواب: {g.question.answer}
+                            </p>
+                            {(view === 'host' || state.mode === 'device') && (
+                              <div className="flex flex-wrap justify-center gap-2">
+                                <button type="button" onClick={() => act('grant', { team: 0 })} className={`${btn} text-white`} style={{ background: '#0E7C7B', borderColor: INK }}>امنحها لفريق ١ 🟢</button>
+                                <button type="button" onClick={() => act('grant', { team: 1 })} className={`${btn} text-white`} style={{ background: '#FF6B4A', borderColor: INK }}>امنحها لفريق ٢ 🟠</button>
+                                <button type="button" onClick={() => act('grant', { team: null })} className={`${btn} bg-white`} style={{ borderColor: INK }}>تخطي ⏭️</button>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" disabled={!!g.buzz}
+                              onClick={() => act('buzz', { team: state.mode === 'device' ? g.answering : myTeam })}
+                              className="w-full max-w-md mx-auto block py-5 rounded-full font-black text-2xl text-white border-[3px] shadow-[0_6px_0_#000] active:translate-y-1 disabled:opacity-60"
+                              style={{ background: g.buzz ? '#6B7280' : (state.mode === 'device' ? g.answering : myTeam) ? '#FF6B4A' : '#0E7C7B', borderColor: INK }}>
+                              {g.buzz ? `🔔 انقفل الجرس على ${g.buzz.name} · فريق ${g.buzz.team + 1}` : '🔔 اضغط الجرس أول!'}
+                            </button>
+                            {view === 'host' && g.question.answer && <p className="font-black bg-white rounded-full py-1">الجواب عندك يا مقدّم: {g.question.answer}</p>}
+                            <div className="flex gap-2 max-w-md mx-auto w-full">
+                              <input type="text" value={text} onChange={(e) => setText(e.target.value)}
+                                placeholder={`جواب فريق ${g.answering + 1} يبدأ بحرف ${g.letters[g.cell]}`}
+                                onKeyDown={(e) => { if (e.key === 'Enter') { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') } }}
+                                className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
+                              <button type="button" onClick={() => { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') }}
+                                className={`${btn} bg-[#0E7C7B] text-white`} style={{ borderColor: INK }}>جاوب</button>
+                            </div>
+                            {(view === 'host' || state.mode === 'device') && (
+                              <button type="button" onClick={() => act('reveal')}
+                                className="w-full max-w-md mx-auto block py-4 rounded-full font-black text-xl border-[3px] shadow-[0_5px_0_#000] active:translate-y-1"
+                                style={{ background: '#F2B705', borderColor: INK, color: INK }}>👀 اكشف الجواب</button>
+                            )}
+                            <div className="flex flex-wrap justify-center gap-2">
+                              <button type="button" onClick={() => act('swap')} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🔄 بدّل السؤال</button>
+                              {(view === 'host' || state.mode === 'device') && <>
+                                <button type="button" onClick={() => act('judge', { correct: true })} className="px-3 py-2 rounded-full font-black border-2 bg-[#0E7C7B] text-white" style={{ borderColor: INK }}>✅ صح</button>
+                                <button type="button" onClick={() => act('judge', { correct: false })} className="px-3 py-2 rounded-full font-black border-2 bg-[#FF6B4A] text-white" style={{ borderColor: INK }}>❌ غلط</button>
+                              </>}
+                            </div>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-7xl">🔤</p>
+                        <p className="text-3xl font-black text-[#FFF6E9]">دور فريق {g.turn + 1} يختار خلية</p>
+                        <p className="font-bold text-white/85">اختر حرفاً من اللوح، والسؤال يظهر هنا واللوح يبقى قدامك. وصّل حافتيك قبل خصمك!</p>
+                        {g.last && <p className="rounded-2xl bg-[#FF6B4A] text-white font-black px-4 py-2 border-[3px]" style={{ borderColor: INK }}>{g.last}</p>}
+                      </>
+                    )}
                   </div>
-                )}
+
+                  {/* اللوح يساراً محاطاً بسداسيات حافة بلوني الفريقين */}
+                  <div className="space-y-3">
+                    <div className="relative px-4 py-3 overflow-x-auto">
+                      <div className="flex justify-center gap-1 mb-1" aria-hidden="true">
+                        {Array.from({ length: g.size }).map((_, i) => (
+                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#0E7C7B' }} />
+                        ))}
+                      </div>
+                      <div className="absolute top-10 bottom-10 right-0 flex flex-col justify-center gap-1" aria-hidden="true">
+                        {Array.from({ length: g.size }).map((_, i) => (
+                          <span key={i} className="inline-block w-7 h-8" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#FF6B4A' }} />
+                        ))}
+                      </div>
+                      <div className="absolute top-10 bottom-10 left-0 flex flex-col justify-center gap-1" aria-hidden="true">
+                        {Array.from({ length: g.size }).map((_, i) => (
+                          <span key={i} className="inline-block w-7 h-8" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#FF6B4A' }} />
+                        ))}
+                      </div>
+                      <div>
+                        {Array.from({ length: g.size }).map((_, r) => (
+                          <div key={r} className="flex justify-center" style={{ marginTop: r ? -11 : 0, marginRight: r % 2 ? 26 : 0 }}>
+                            {Array.from({ length: g.size }).map((__, c) => {
+                              const i = r * g.size + c
+                              const owner = g.owners[i]
+                              return (
+                                <span key={i} className="inline-grid place-items-center" style={{
+                                  width: 54, height: 61, margin: '0 1px', background: INK,
+                                  clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
+                                }}>
+                                  <button type="button" disabled={owner !== null || g.phase !== 'pick'}
+                                    onClick={() => act('pick', { cell: i, team: state.mode === 'device' ? g.turn : myTeam })}
+                                    className={`font-black text-2xl transition-transform hover:scale-105 disabled:cursor-default ${g.cell === i ? 'animate-pulse' : ''}`}
+                                    style={{
+                                      width: 48, height: 55,
+                                      clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
+                                      background: owner === 0 ? '#0E7C7B' : owner === 1 ? '#FF6B4A' : g.cell === i ? '#F2B705' : '#FFF6E9',
+                                      color: owner === null ? INK : '#fff',
+                                    }}>{g.letters[i]}</button>
+                                </span>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex justify-center gap-1 mt-1" aria-hidden="true">
+                        {Array.from({ length: g.size }).map((_, i) => (
+                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#0E7C7B' }} />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-center gap-4">
+                      {[0, 1].map((t) => (
+                        <div key={t} className={`w-28 h-32 grid place-items-center text-center text-white ${g.turn === t && state.phase === 'playing' ? 'drop-shadow-[0_0_10px_#F2B705]' : ''}`}
+                          style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: t ? '#FF6B4A' : '#0E7C7B' }}>
+                          <div>
+                            <p className="text-4xl font-black leading-none">{g.owners.filter((o: any) => o === t).length}</p>
+                            <p className="font-black text-sm mt-1">{t ? '🟠 فريق ٢' : '🟢 فريق ١'}</p>
+                            <p className="text-xs font-bold">فوز {g.wins?.[t] ?? g.wins?.[String(t)] ?? 0}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-center">
+                      <span className="inline-block rounded-full bg-[#F2B705] font-black px-4 py-1.5 border-[3px]" style={{ borderColor: INK, color: INK }}>
+                        خلايا محسومة {g.owners.filter((o: any) => o !== null).length}/{g.owners.length}
+                      </span>
+                    </p>
+                  </div>
+                </div>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => act('power', { kind: 'shuffle', team: state.mode === 'device' ? g.turn : myTeam })}
                     className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🌀 خربطة الحروف (مرة)</button>
@@ -411,7 +522,7 @@ export default function Basta() {
               )}
             </section>
             <p className="text-center text-sm font-bold opacity-70">
-              بنوك بسطة الحالية: حروف {state.bank_counts?.huroof} سؤال · شنكرة {state.bank_counts?.shankara} · فيود {state.bank_counts?.feud} لوحة
+              بنوك بسطة الحالية: حروف مع سعود {state.bank_counts?.huroof} سؤال · شنكرة {state.bank_counts?.shankara} · فيود {state.bank_counts?.feud} لوحة
             </p>
           </>
         )}

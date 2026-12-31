@@ -346,10 +346,10 @@ export default function Home() {
       { e: '🧩', t: 'تخمين الصور', d: 'ادمج الأصوات وطلّع الكلمة', path: '/takhmeen', c: 'bg-[#22C55E]' },
       { e: '🎨', t: 'حصة الفنية', d: 'ارسم وخمّن بالتناوب', path: '/fannia', c: 'bg-[#FF4D8D]' },
       { e: '🕵️', t: 'مين المحتال؟', d: 'الكل يعرف الكلمة إلا واحد', path: '/imposter', c: 'bg-[#7C3AED] text-white' },
-      { e: '🧺', t: 'بسطة: حروف وشنكرة وفيود', d: 'ألعاب الجمعات والرمضان بثلاثتها', path: '/basta', c: 'bg-[#0E7C7B] text-white' },
+      { e: '🧺', t: 'بسطة: حروف مع سعود وشنكرة وفيود', d: 'ألعاب الجمعات والرمضان بثلاثتها', path: '/basta', c: 'bg-[#0E7C7B] text-white' },
     ]
     return (
-      <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
+      <main className="min-h-screen text-white p-4" dir="rtl" style={{ background: 'linear-gradient(45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), linear-gradient(-45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), #0B2A6B', backgroundSize: '44px 44px' }}>
         <div className="max-w-5xl mx-auto space-y-5 py-6">
           <div className="text-center space-y-2">
             <p className="text-6xl">☕</p>
@@ -363,8 +363,8 @@ export default function Home() {
               className="px-5 py-3.5 rounded-full font-black text-lg bg-[#FF6B35] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب كضيف الآن 🚀</button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {games.map((g) => (
-              <div key={g.path} className={`rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-5 text-[#0B1E4B] ${g.c}`}>
+            {games.map((g, gi) => (
+              <div key={g.path} className={`${gi % 2 ? 'rotate-1' : '-rotate-1'} hover:rotate-0 transition-transform rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-5 text-[#0B1E4B] ${g.c}`}>
                 <p className="text-5xl">{g.e}</p>
                 <h2 className="text-3xl font-black mt-2">{g.t}</h2>
                 <p className="font-bold mt-1">{g.d}</p>
@@ -395,7 +395,7 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-dark-bg">
+    <main className="min-h-screen" style={{ background: 'linear-gradient(45deg, rgba(56,189,248,.12) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.12) 75%), linear-gradient(-45deg, rgba(56,189,248,.12) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.12) 75%), #0B2A6B', backgroundSize: '44px 44px' }}>
       {/* Header */}
       <header className="bg-dark-bg-alt border-b border-dark-card sticky top-0 z-50 backdrop-blur supports-[backdrop-filter]:bg-dark-bg-alt/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -688,7 +688,7 @@ export default function Home() {
             <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFF6E9] text-[#17233B] shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
               <p className="text-4xl mb-2">🧺🔤🎭🏆</p>
               <h3 className="text-2xl font-black">بسطة</h3>
-              <p className="font-bold mt-1">حروف وشنكرة وفيود: ألعاب الجمعات ورمضان، شاشة عرض وجوالات وبوتات.</p>
+              <p className="font-bold mt-1">حروف مع سعود وشنكرة وفيود: ألعاب الجمعات ورمضان، شاشة عرض وجوالات وبوتات.</p>
               <p className="text-xs font-black opacity-80 mt-1">٣ ألعاب · ضيف أو شلة أو جهاز واحد · كود وباركود</p>
               <button type="button" onClick={() => router.push('/basta')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#0E7C7B] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">افتح بسطة</button>

@@ -8,18 +8,18 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.on
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 
-function PictureCard({ pic, title, hidden }: { pic: any; title: string; hidden?: boolean }) {
+function PictureCard({ pic, title, hidden, className = '' }: { pic: any; title: string; hidden?: boolean; className?: string }) {
   const [failed, setFailed] = useState(false)
   return (
-    <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center`}>
+    <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center ${className}`}>
       <p className="font-black mb-2">{title}</p>
       {hidden || !pic ? (
-        <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-[#0B1E4B] text-white">
+        <div className="h-64 sm:h-80 flex flex-col items-center justify-center rounded-2xl bg-[#0B1E4B] text-white border-[3px] border-[#06122E]">
           <span className="text-6xl">❓</span>
           <span className="font-black mt-2">صورتك مخفية عنك 🙈</span>
         </div>
       ) : failed ? (
-        <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-[#FFC800]">
+        <div className="h-64 sm:h-80 flex flex-col items-center justify-center rounded-2xl bg-[#FFC800] border-[3px] border-[#06122E]">
           <span className="text-7xl">{pic.emoji}</span>
           <span className="font-black mt-2 text-xl">{pic.name}</span>
         </div>
@@ -27,7 +27,7 @@ function PictureCard({ pic, title, hidden }: { pic: any; title: string; hidden?:
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={pic.image} alt={pic.name} onError={() => setFailed(true)}
-            className="h-44 w-full object-cover rounded-2xl border-[3px] border-[#06122E]" />
+            className="h-64 sm:h-80 w-full object-cover rounded-2xl border-[3px] border-[#06122E]" />
           <p className="font-black text-xl mt-2">{pic.emoji} {pic.name}</p>
         </>
       )}
@@ -171,8 +171,8 @@ export default function PictureChallenge() {
   const mustAnswer = state?.pending?.target === name.trim()
 
   return (
-    <main className="min-h-screen bg-dark-bg text-white px-4 py-6">
-      <div className="max-w-3xl mx-auto space-y-4">
+    <main className="min-h-screen text-white px-4 py-6" style={{ background: 'radial-gradient(circle at 15% 10%, rgba(255,255,255,.09) 2px, transparent 3px) 0 0/30px 30px, #232A5E' }}>
+      <div className="max-w-6xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl sm:text-4xl font-black">🖼️ تحدي الصور</h1>
@@ -225,6 +225,11 @@ export default function PictureChallenge() {
 
         {state && (
           <>
+            <section className="relative grid grid-cols-2 text-center font-black rounded-3xl border-[3px] border-[#06122E] overflow-hidden shadow-[0_6px_0_#06122E]">
+              <div className="p-3 bg-[#FF4D8D] text-white truncate">{state.players[0] || 'أنت'}</div>
+              <div className="p-3 bg-[#38BDF8] text-[#0B1E4B] truncate">{state.players[1] || 'خصمك'}</div>
+              <span className="absolute top-1/2 right-1/2 translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-1 shadow-[0_4px_0_#06122E]">🖼️ {Math.min(state.questions_done + 1, state.questions_total)}/{state.questions_total}</span>
+            </section>
             <section className={`${card} bg-[#12275A]`}>
               <div className="flex flex-wrap items-center gap-2 justify-between">
                 <p className="font-black text-lg">
@@ -261,7 +266,7 @@ export default function PictureChallenge() {
               )}
             </section>
 
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <section className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
               {state.reveal ? (
                 state.players.map((p: string) => (
                   <PictureCard key={p} pic={state.reveal[p]} title={`صورة ${p}`} />
@@ -272,8 +277,8 @@ export default function PictureChallenge() {
                 ))
               ) : (
                 <>
-                  <PictureCard pic={state.opponent_picture} title={state.opponent ? `صورة ${state.opponent} — جاوب عنها بصدق` : 'صورة خصمك'} />
-                  <PictureCard pic={null} hidden title="صورتك أنت" />
+                  <PictureCard className="lg:col-span-3" pic={state.opponent_picture} title={state.opponent ? `صورة ${state.opponent} — جاوب عنها بصدق` : 'صورة خصمك'} />
+                  <PictureCard className="lg:col-span-2" pic={null} hidden title="صورتك أنت" />
                 </>
               )}
             </section>

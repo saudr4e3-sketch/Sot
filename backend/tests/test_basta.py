@@ -67,6 +67,29 @@ class BastaGames(unittest.TestCase):
         run(basta_state(code, "سعود"))
         self.assertIn(room["g"]["phase"], ("pick", "answer"))
 
+    def test_huroof_buzz_reveal_grant_skip(self):
+        data = self._create("huroof", mode="device")
+        code = data["code"]
+        cell = next(i for i, o in enumerate(data["g"]["owners"]) if o is None)
+        data = self._act(code, "pick", {"cell": cell, "team": 0})
+        data = self._act(code, "buzz", {"team": 1})
+        self.assertEqual(data["g"]["buzz"]["team"], 1)
+        self.assertEqual(data["g"]["answering"], 1)
+        with self.assertRaises(Exception):
+            self._act(code, "buzz", {"team": 0})
+        data = self._act(code, "reveal")
+        self.assertEqual(data["g"]["phase"], "reveal")
+        self.assertTrue(data["g"]["question"]["answer"])
+        data = self._act(code, "grant", {"team": 1})
+        self.assertEqual(data["g"]["owners"][cell], 1)
+        self.assertEqual(data["g"]["phase"], "pick")
+        cell2 = next(i for i, o in enumerate(data["g"]["owners"]) if o is None)
+        data = self._act(code, "pick", {"cell": cell2, "team": data["g"]["turn"]})
+        data = self._act(code, "reveal")
+        data = self._act(code, "grant", {"team": None})
+        self.assertIsNone(data["g"]["owners"][cell2])
+        self.assertEqual(data["g"]["phase"], "pick")
+
     def test_shankara_bot_round(self):
         data = self._create("shankara")
         code = data["code"]
