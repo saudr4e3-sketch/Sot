@@ -19,7 +19,11 @@ def norm(text):
                  ("٨", "8"), ("٩", "9")):
         t = t.replace(a, b)
     t = re.sub(r"[^\w\s]", " ", t)
-    return " ".join(w[2:] if w.startswith("ال") and len(w) > 3 else w for w in t.split())
+    return " ".join(t.split())
+
+def _variants(t):
+    yield t
+    yield " ".join(w[2:] if w.startswith("ال") and len(w) > 4 else w for w in t.split())
 
 
 def _edit(a, b, cap=2):
@@ -46,7 +50,7 @@ def matches(guess, answer, aliases=(), strict=False):
         return False
     for cand in [answer] + list(aliases or []):
         c = norm(cand)
-        if g == c or g.replace(" ", "") == c.replace(" ", ""):
+        if any(gv == cv or gv.replace(" ", "") == cv.replace(" ", "") for gv in _variants(g) for cv in _variants(c)):
             return True
         if re.findall(r"\d+", g) != re.findall(r"\d+", c):
             continue  # ٢٠ دولة ليست ٢٢ دولة مهما تقارب الشكل
@@ -71,6 +75,7 @@ def canonical_category(cat):
 
 def first_letter(answer):
     n = norm(answer)
+    if n.startswith("ال") and len(n) > 4: n = n[2:]
     return n[0] if n else ""
 
 
