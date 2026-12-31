@@ -164,3 +164,46 @@ class RoomStoreCodec(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FriendChatFlow(unittest.TestCase):
+    def setUp(self):
+        self.old = main.storage
+        main.storage = FakeStorage()
+        main.PRESENCE.clear(); main.CHAT_MESSAGES.clear(); main.CHAT_TYPING.clear()
+    def tearDown(self):
+        main.storage = self.old
+    def _register(self, name):
+        return run(main.auth_register(main.AuthRequest(username=name, password="pass1234")))["data"]
+    def test_durable_history_read_typing_notification_block(self):
+        a = self._register("chata"); b = self._register("chatb"); c = self._register("chatc")
+        # غير صديق ممنوع
+        with self.assertRaises(Exception):
+            run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="هلا")))
+        run(main.friends_request(main.FriendTargetRequest(username="chata", token=a["token"], target="chatb")))
+        sb = run(main.friends_state(main.TokenRequest(username="chatb", token=b["token"])))["data"]
+        run(main.friends_respond(main.FriendRespondRequest(username="chatb", token=b["token"], request_id=sb["incoming_requests"][0]["id"], accept=True)))
+        run(main.friend_chat_typing(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", typing=True)))
+        st = run(main.friend_chat_state(main.FriendChatRequest(username="chatb", token=b["token"], friend="chata")))["data"]
+        self.assertTrue(st["typing"]); self.assertTrue(st["friend"]["online"])
+        sent = run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="هلا مشاري")))["data"]
+        self.assertIsNotNone(sent["messages"][-1]["delivered_at"]); self.assertIsNone(sent["messages"][-1]["read_at"])
+        sb = run(main.friends_state(main.TokenRequest(username="chatb", token=b["token"])))["data"]
+        self.assertEqual(sb["chat_unread"], 1); self.assertEqual(sb["friends"][0]["unread_chat"], 1)
+        self.assertEqual(sb["notifications"][0]["action_url"], "/?chat=chata")
+        opened = run(main.friend_chat_state(main.FriendChatRequest(username="chatb", token=b["token"], friend="chata")))["data"]
+        self.assertIsNotNone(opened["messages"][-1]["read_at"])
+        # تاريخ دائم من التخزين وصح قراءة يرجع للمرسل
+        again = run(main.friend_chat_state(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb")))["data"]
+        self.assertEqual(again["messages"][-1]["text"], "هلا مشاري")
+        self.assertIsNotNone(again["messages"][-1]["read_at"])
+        sb = run(main.friends_state(main.TokenRequest(username="chatb", token=b["token"])))["data"]
+        self.assertEqual(sb["chat_unread"], 0)
+        # خصوصية آخر ظهور
+        run(main.friends_privacy(main.PrivacyRequest(username="chatb", token=b["token"], who_can_add="everyone", show_presence=False)))
+        st = run(main.friend_chat_state(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb")))["data"]
+        self.assertFalse(st["friend"]["online"]); self.assertIsNone(st["friend"]["last_seen"])
+        # حظر يوقف المراسلة
+        run(main.friends_block(main.FriendTargetRequest(username="chatb", token=b["token"], target="chata")))
+        with self.assertRaises(Exception):
+            run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="بعد الحظر")))

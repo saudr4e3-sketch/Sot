@@ -1753,6 +1753,15 @@ class NotificationsReadRequest(BaseModel):
 async def _social_state(acct):
     me = acct["username"]
     friends = [await _friend_view(f, me) for f in _clean_friends(acct.get("friends", []), me)]
+    chat_unread = 0
+    for f in friends:
+        thread = await _load_chat_thread(me, f["username"])
+        f["unread_chat"] = sum(1 for m in thread.get("messages", [])
+                               if m.get("to") == me and not m.get("read_at"))
+        last = thread.get("messages", [])[-1] if thread.get("messages") else None
+        f["last_message"] = ({"text": last.get("text", "")[:80], "ts": last.get("ts"),
+                              "from": last.get("from")} if last else None)
+        chat_unread += f["unread_chat"]
     incoming = [r for r in acct.get("friend_requests_in", []) if r.get("status") == "pending"]
     outgoing = [r for r in acct.get("friend_requests_out", []) if r.get("status") == "pending"]
     blocked = [await _friend_view(b, me) for b in acct.get("blocked", [])]
@@ -1760,7 +1769,8 @@ async def _social_state(acct):
     return {"player_id": acct.get("player_id"), "friends": friends,
             "incoming_requests": incoming, "outgoing_requests": outgoing,
             "blocked": blocked, "privacy": _privacy(acct), "notifications": notes,
-            "unread": sum(1 for n in acct.get("notifications", []) if not n.get("read"))}
+            "unread": sum(1 for n in acct.get("notifications", []) if not n.get("read")),
+            "chat_unread": chat_unread}
 
 @app.post("/friends/state", tags=["Friends"])
 @app.post("/api/friends/state", tags=["Friends"])
@@ -1989,6 +1999,110 @@ async def notifications_read(req: NotificationsReadRequest):
     await _save_acct(me)
     return {"success": True, "data": await _social_state(me)}
 
+
+
+# ==================== دردشة صديق كاملة: تاريخ دائم وقراءة وكتابة ====================
+CHAT_TYPING = {}
+
+class FriendChatRequest(BaseModel):
+    username: str
+    token: str
+    friend: str
+    text: Optional[str] = None
+    typing: bool = False
+
+def _chat_key(a, b):
+    pair = sorted([str(a).strip().upper(), str(b).strip().upper()])
+    return "CHAT-" + _hashlib.sha256("|".join(pair).encode()).hexdigest()[:40]
+
+async def _load_chat_thread(a, b):
+    thread = await storage.load(_chat_key(a, b))
+    if not isinstance(thread, dict) or not isinstance(thread.get("messages"), list):
+        # ترحيل رسائل الذاكرة القديمة لهذا الزوج عند أول فتح
+        legacy = [dict(m) for m in CHAT_MESSAGES
+                  if {m.get("from"), m.get("to")} == {a, b}]
+        for m in legacy:
+            m.setdefault("id", _secrets.token_hex(6))
+            m.setdefault("delivered_at", m.get("ts"))
+            m.setdefault("read_at", None)
+        thread = {"users": sorted([a, b]), "messages": legacy[-300:]}
+    return thread
+
+async def _chat_pair(req):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.friend)
+    if not target:
+        raise HTTPException(status_code=404, detail="ما لقينا صديقك")
+    if target["username"] == me["username"]:
+        raise HTTPException(status_code=400, detail="ما تراسل نفسك")
+    if target["username"] in (me.get("blocked") or []):
+        raise HTTPException(status_code=403, detail="أنت حاظره، فك الحظر عشان تراسله")
+    if me["username"] in (target.get("blocked") or []):
+        raise HTTPException(status_code=403, detail="ما تقدر تراسل هذا اللاعب")
+    if target["username"] not in _clean_friends(me.get("friends", []), me["username"]):
+        raise HTTPException(status_code=403, detail="الدردشة للأصدقاء بس، أضفه أول")
+    return me, target
+
+async def _chat_state(me, target, mark_read=True):
+    thread = await _load_chat_thread(me["username"], target["username"])
+    now = time.time(); changed = False
+    for m in thread["messages"]:
+        if m.get("to") == me["username"] and not m.get("read_at"):
+            if mark_read:
+                m["read_at"] = now; changed = True
+        if m.get("from") == me["username"] and not m.get("delivered_at"):
+            m["delivered_at"] = m.get("ts") or now; changed = True
+    if changed:
+        await storage.save(_chat_key(me["username"], target["username"]), thread)
+    if mark_read:
+        notes_changed = False
+        for n in me.get("notifications", []):
+            if n.get("type") == "chat" and (n.get("data") or {}).get("from") == target["username"] and not n.get("read"):
+                n["read"] = True; notes_changed = True
+        if notes_changed:
+            await _save_acct(me)
+    view = await _friend_view(target["username"], me["username"])
+    typing_until = float(CHAT_TYPING.get((target["username"], me["username"]), 0))
+    return {"friend": view, "messages": thread["messages"][-200:],
+            "typing": typing_until > now,
+            "privacy": _privacy(me), "blocked": False}
+
+@app.post("/friends/chat/state", tags=["Friends"])
+@app.post("/api/friends/chat/state", tags=["Friends"])
+async def friend_chat_state(req: FriendChatRequest):
+    me, target = await _chat_pair(req)
+    return {"success": True, "data": await _chat_state(me, target)}
+
+@app.post("/friends/chat/send", tags=["Friends"])
+@app.post("/api/friends/chat/send", tags=["Friends"])
+async def friend_chat_send(req: FriendChatRequest):
+    me, target = await _chat_pair(req)
+    text = (req.text or "").strip()[:1000]
+    if not text:
+        raise HTTPException(status_code=400, detail="اكتب رسالة أول")
+    thread = await _load_chat_thread(me["username"], target["username"])
+    now = time.time()
+    msg = {"id": _secrets.token_hex(8), "from": me["username"], "to": target["username"],
+           "text": text, "ts": now, "delivered_at": now, "read_at": None}
+    thread["messages"] = (thread["messages"] + [msg])[-300:]
+    await storage.save(_chat_key(me["username"], target["username"]), thread)
+    CHAT_TYPING.pop((me["username"], target["username"]), None)
+    _notify(target, "chat", f"رسالة من {me.get('display_name') or me['username']} 💬",
+            text[:160], f"/?chat={target['username']}", {"from": me["username"]})
+    # إشعار المستقبل يفتح محادثته مع المرسل لا مع نفسه
+    target["notifications"][-1]["action_url"] = f"/?chat={me['username']}"
+    await _save_acct(target)
+    return {"success": True, "data": await _chat_state(me, target, mark_read=False)}
+
+@app.post("/friends/chat/typing", tags=["Friends"])
+@app.post("/api/friends/chat/typing", tags=["Friends"])
+async def friend_chat_typing(req: FriendChatRequest):
+    me, target = await _chat_pair(req)
+    if req.typing:
+        CHAT_TYPING[(me["username"], target["username"])] = time.time() + 4
+    else:
+        CHAT_TYPING.pop((me["username"], target["username"]), None)
+    return {"success": True, "data": {"typing": bool(req.typing)}}
 
 @app.get("/leaderboard", tags=["Auth"])
 @app.get("/api/leaderboard", tags=["Auth"])
