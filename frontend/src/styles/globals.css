@@ -224,3 +224,26 @@ button{min-height:44px}button:focus-visible,a:focus-visible,input:focus-visible{
 .hanka-pop{animation:hanka-pop .28s ease both}.hanka-flash{animation:hanka-flash .45s ease 2}
 .hanka-staged>*{animation:hanka-pop .35s ease both}.hanka-staged>*:nth-child(2){animation-delay:.18s}.hanka-staged>*:nth-child(3){animation-delay:.36s}.hanka-staged>*:nth-child(4){animation-delay:.54s}.hanka-staged>*:nth-child(5){animation-delay:.72s}.hanka-staged>*:nth-child(6){animation-delay:.9s}
 @media(prefers-reduced-motion:reduce){.hanka-pop,.hanka-flash,.hanka-staged>*{animation:none}}
+
+/* Aziz-spirit hex studio (original CSS/assets) */
+.aziz-stage{background:radial-gradient(circle at 12% 8%,rgba(255,201,60,.20),transparent 26%),radial-gradient(circle at 88% 90%,rgba(34,197,94,.16),transparent 28%),linear-gradient(135deg,#1d0b3d,#34146e 55%,#1d0b3d)}
+.aziz-hexbg{position:relative;overflow:hidden}
+.aziz-hexbg:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(30deg,transparent 46%,#fff 47%,#fff 49%,transparent 50%),linear-gradient(150deg,transparent 46%,#fff 47%,#fff 49%,transparent 50%),linear-gradient(90deg,transparent 46%,#fff 47%,#fff 49%,transparent 50%);background-size:56px 96px}
+.aziz-hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.aziz-half-top{clip-path:polygon(0 100%,50% 0,100% 100%)}
+.aziz-half-bottom{clip-path:polygon(0 0,50% 100%,100% 0)}
+@keyframes aziz-pick{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+@keyframes aziz-flip{from{transform:rotateY(90deg) scale(.9)}to{transform:rotateY(0) scale(1)}}
+@keyframes aziz-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes aziz-glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.8) drop-shadow(0 0 12px #ffc93c)}}
+@keyframes aziz-fall{from{transform:translateY(-30px) rotate(0);opacity:1}to{transform:translateY(340px) rotate(320deg);opacity:0}}
+.aziz-pick{animation:aziz-pick .7s ease-in-out infinite}
+.aziz-flip{animation:aziz-flip .45s ease both}
+.aziz-shake{animation:aziz-shake .35s ease 2}
+.aziz-win{animation:aziz-glow .8s ease-in-out infinite}
+.aziz-confetti{position:absolute;top:0;width:18px;height:21px;pointer-events:none;animation:aziz-fall 2.6s ease-in both}
+.aziz-buzzer{border-radius:999px 999px 28px 28px;background:radial-gradient(circle at 35% 22%,#ffb3ab,#ef4444 45%,#991b1b);box-shadow:0 8px 0 #160f2e,inset 0 -10px 18px rgba(0,0,0,.35)}
+.aziz-buzzer:active{transform:translateY(5px);box-shadow:0 3px 0 #160f2e}
+.aziz-cup{width:26px;height:30px;background:linear-gradient(#ffe27a,#f2b705);clip-path:polygon(8% 0,92% 0,78% 100%,22% 100%)}
+.hanka-reduced .aziz-pick,.hanka-reduced .aziz-flip,.hanka-reduced .aziz-shake,.hanka-reduced .aziz-win,.hanka-reduced .aziz-confetti,.hanka-reduced .hanka-pop,.hanka-reduced .hanka-flash{animation:none!important}
+@media(prefers-reduced-motion:reduce){.aziz-pick,.aziz-flip,.aziz-shake,.aziz-win,.aziz-confetti{animation:none}}
