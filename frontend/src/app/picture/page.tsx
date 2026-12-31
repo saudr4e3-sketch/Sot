@@ -38,6 +38,7 @@ function PictureCard({ pic, title, hidden, className = '' }: { pic: any; title: 
 }
 
 export default function PictureChallenge() {
+  const [reveal,setReveal]=useState(0)
   const [name, setName] = useState('')
   const [friends, setFriends] = useState<string[]>([])
   const [joinCode, setJoinCode] = useState('')
@@ -192,6 +193,7 @@ export default function PictureChallenge() {
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
 
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">👁️ كشف تدريجي وتخمين متزامن: كل كشف يقلل نقاط الجولة</p><div className="flex justify-center gap-2 flex-wrap">{[0,1,2,3].map(i=><button key={i} type="button" onClick={()=>setReveal(i)} className={`${btn} ${reveal===i?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{i===0?'مخفي':`كشف ${i}`}</button>)}</div><div className="mx-auto max-w-sm rounded-3xl bg-white text-[#160f2e] p-4 font-black" style={{filter:`blur(${Math.max(0,12-reveal*4)}px)`}}>صورة الجولة تتضح تدريجيًا 🖼️</div></section>
         {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
         {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black">{error}</p>}
         {micMsg && <p className="rounded-2xl bg-[#22C55E] border-[3px] border-[#06122E] px-4 py-2 font-black">{micMsg}</p>}

@@ -11,6 +11,7 @@ const MEM_WORDS = ['بيت','قطة','سيارة','شمس','جمل','مدرسة'
 const COLORS = ['#111827', '#EF4444', '#2563EB', '#22C55E', '#FFC800', '#FF4D8D', '#7C3AED', '#92400E']
 
 export default function HessaFannia() {
+  const [galleryVote,setGalleryVote]=useState('')
   const [name, setName] = useState('')
   const [friends, setFriends] = useState<string[]>([])
   const [joinCode, setJoinCode] = useState('')
@@ -241,6 +242,7 @@ export default function HessaFannia() {
           </div>
         )}
 
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">🖼️ معرض الرسوم وتصويت الجمهور</p><div className="flex justify-center gap-2 flex-wrap">{['أوضح رسمة','أضحك رسمة','أجمل رسمة'].map(v=><button key={v} type="button" onClick={()=>setGalleryVote(v)} className={`${btn} ${galleryVote===v?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{v}</button>)}</div>{galleryVote&&<p className="font-black">صوتك: {galleryVote} 🏆</p>}</section>
         {mem && !state && (
           <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-3`}>
             {mem.phase === 'draw' ? (<>

@@ -11,6 +11,8 @@ const card = 'rounded-[22px] border-[3px] shadow-[0_6px_0_#17233B] p-4'
 const ICONS = ['🦅', '🐪', '🌴', '⚔️', '⭐', '🔥', '🦁', '🐎']
 
 export default function Tahneeka() {
+  const [difficulty,setDifficulty]=useState('متوسط')
+  const [streak,setStreak]=useState(()=>{try{return Number(localStorage.getItem('tahneeka-streak')||0)}catch{return 0}})
   const [name, setName] = useState('')
   const [teamName, setTeamName] = useState('فريق الصقور')
   const [icon, setIcon] = useState('🦅')
@@ -84,6 +86,7 @@ export default function Tahneeka() {
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>
         </header>
+        <section className={`${card} bg-white flex flex-wrap items-center justify-center gap-2`} style={{borderColor:INK}}><span className="font-black">الصعوبة:</span>{['سهل','متوسط','صعب'].map(d=><button key={d} type="button" onClick={()=>setDifficulty(d)} className={`px-4 py-2 rounded-full border-[3px] font-black ${difficulty===d?'bg-[#24104d] text-white':'bg-white'}`} style={{borderColor:INK}}>{d}</button>)}<span className="font-black">🔥 سلسلة يومية: {streak}</span><button type="button" className="px-4 py-2 rounded-full border-[3px] bg-[#ffc93c] font-black" style={{borderColor:INK}} onClick={()=>{const v=streak+1;setStreak(v);try{localStorage.setItem('tahneeka-streak',String(v))}catch{}}}>سجّل تحدي اليوم</button></section>
         {error && <p className="rounded-2xl bg-[#C05621] text-white border-[3px] px-4 py-2 font-black text-center" style={{ borderColor: INK }}>{error}</p>}
         {msg && <p className="rounded-2xl bg-[#F2B705] border-[3px] px-4 py-2 font-black text-center" style={{ borderColor: INK }}>{msg}</p>}
 

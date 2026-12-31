@@ -18,6 +18,7 @@ GAMES = ("huroof", "shankara", "feud")
 BOT_NAMES = ["بوت بسطة 🤖", "بوت فطين 🤖", "بوت نبيه 🤖", "بوت شكاك 🤖", "بوت هادي 🤖"]
 LETTERS_EASY = list("ابتجحدرسشصطعفقكلمنهوي")
 LETTERS_ALL = list("ابتثجحخدذرزسشصضطظعغفقكلمنهوي")
+LETTERS_CLASSIC = LETTERS_ALL
 
 
 def _code():
@@ -49,21 +50,21 @@ def _snapshot(room):
 # ================================================================ حروف
 def _huroof_new(room):
     size = room["settings"].get("size", 5)
-    pool = LETTERS_EASY if room["settings"].get("difficulty", 1) <= 1 else LETTERS_ALL
+    pool = LETTERS_CLASSIC if room["settings"].get("classic", True) else (LETTERS_EASY if room["settings"].get("difficulty", 1) <= 1 else LETTERS_ALL)
     # تكرار حروف أقل: عينة بلا إعادة أولًا ثم إكمال عند الحاجة
     letters = random.sample(pool, min(len(pool), size * size))
     while len(letters) < size * size:
         letters.append(random.choice([c for c in pool if letters.count(c) < 2] or pool))
     random.shuffle(letters)
     jokers = sorted(random.sample(range(size * size),
-                                  min(int(room["settings"].get("jokers", 2)), size * size)))
+                                  min(int(room["settings"].get("jokers", 0)), size * size)))
     room["g"] = {"size": size, "letters": letters, "owners": [None] * (size * size),
                  "turn": 0, "phase": "pick", "cell": None, "question": None,
                  "answering": None, "chances": 0, "deadline": None, "buzz": None,
                  "powers": {0: {"erase": True, "shuffle": True}, 1: {"erase": True, "shuffle": True}},
                  "wins": room["g"].get("wins", {0: 0, 1: 0}) if room.get("g") else {0: 0, 1: 0},
                  "jokers": jokers, "numbers": list(range(1, size * size + 1)),
-                 "last": "", "bot_at": None}
+                 "last": "", "bot_at": None, "winning_path": [], "question_started": None}
     room["phase"] = "playing"
 
 
@@ -78,15 +79,19 @@ def _huroof_win(g, team):
     size = g["size"]
     starts = [i for i in range(size * size) if g["owners"][i] == team and
               (i < size if team == 0 else i % size == 0)]
-    seen, stack = set(), list(starts)
+    parent = {i: None for i in starts}
+    stack = list(starts)
     while stack:
         i = stack.pop()
-        if i in seen:
-            continue
-        seen.add(i)
         if (team == 0 and i >= size * (size - 1)) or (team == 1 and i % size == size - 1):
+            path=[]
+            while i is not None:
+                path.append(i); i=parent[i]
+            g["winning_path"]=path[::-1]
             return True
-        stack += [j for j in _neighbors(i, size) if g["owners"][j] == team and j not in seen]
+        for j in _neighbors(i, size):
+            if g["owners"][j] == team and j not in parent:
+                parent[j]=i; stack.append(j)
     return False
 
 
@@ -127,7 +132,7 @@ def _huroof_pick(room, team, cell):
             g["letters"][cell] = random.choice(LETTERS_EASY)
             q = _huroof_question(room, g["letters"][cell])
     g.update(cell=cell, question=q, answering=team, chances=0, phase="answer", hint_level=0,
-             deadline=time.time() + 20, last="", buzz=None)
+             deadline=time.time() + 20, last="", buzz=None, question_started=time.time())
     _maybe_bot(room)
 
 
@@ -156,7 +161,7 @@ def _huroof_buzz(room, name, team):
     if g.get("buzz"):
         _err(f"الجرس انقفل على {g['buzz']['name']} 🔔")
     g["buzz"] = {"name": name, "team": team,
-                 "at_ms": int((time.time() % 60) * 1000)}
+                 "at_ms": int((time.time() % 60) * 1000), "elapsed_ms": int(max(0,time.time()-(g.get("question_started") or time.time()))*1000)}
     g["answering"] = team
     g["deadline"] = time.time() + 20
     g["last"] = f"🔔 {name} ضغط الجرس أول، الجواب عند فريق {team + 1}"
@@ -453,6 +458,7 @@ def state_for(room, name="", view="player"):
         out["g"]["buzz"] = g.get("buzz")
         out["g"]["hint_level"] = g.get("hint_level", 0)
         out["g"]["jokers"] = g.get("jokers", [])
+        out["g"]["winning_path"] = g.get("winning_path", [])
         out["g"]["numbers"] = g.get("numbers", [])
         decided = sum(1 for o in g["owners"] if o is not None)
         out["g"]["progress"] = {"decided": decided, "total": len(g["owners"]),
@@ -535,7 +541,7 @@ async def basta_create(req: CreateReq):
     name = req.name.strip() or "ضيف بسطة"
     mode = req.mode if req.mode in ("bots", "online", "device") else "bots"
     settings = {"size": 5, "difficulty": 1, "rounds": 8, "team_names": ["فريق ١", "فريق ٢"],
-                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False, "jokers": 2, "categories": []}
+                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False, "jokers": 0, "categories": [], "classic": True}
     settings.update({k: v for k, v in (req.settings or {}).items() if k in settings})
     settings["size"] = min(6, max(4, int(settings["size"])))
     if settings.get("more_questions"):
