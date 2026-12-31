@@ -34,6 +34,13 @@ class PostgresKVStorage:
         self.url = _normalize_url(url or os.environ["DATABASE_URL"])
         self._lock = threading.Lock()
         self._conn = None
+        self._pool = None
+        try:
+            from psycopg2 import pool as _pgpool
+            # تجميعة اتصالات: طلبات الأصدقاء والشات ما تنتظر بعضها على اتصال واحد
+            self._pool = _pgpool.ThreadedConnectionPool(1, 6, self.url, connect_timeout=15)
+        except Exception as e:
+            logger.warning(f"Postgres pool unavailable, single connection: {e}")
         self._ensure_table()
 
     # ---------- اتصال ----------
@@ -45,6 +52,24 @@ class PostgresKVStorage:
 
     def _run(self, fn):
         """تنفيذ متزامن مع إعادة اتصال واحدة عند انقطاع الاتصال (نوم Neon)."""
+        if self._pool is not None:
+            conn = self._pool.getconn()
+            try:
+                conn.autocommit = True
+                result = fn(conn)
+            except Exception:
+                try:
+                    self._pool.putconn(conn, close=True)
+                except Exception:
+                    pass
+                conn = self._pool.getconn()
+                try:
+                    conn.autocommit = True
+                    return fn(conn)
+                finally:
+                    self._pool.putconn(conn)
+            self._pool.putconn(conn)
+            return result
         with self._lock:
             try:
                 return fn(self._connect())
@@ -90,6 +115,16 @@ class PostgresKVStorage:
                 row = cur.fetchone()
                 return row[0] if row else None
 
+        return self._run(_op)
+
+    def _load_many_sync(self, keys):
+        keys = [k for k in dict.fromkeys(keys or []) if k]
+        if not keys:
+            return {}
+        def _op(conn):
+            with conn.cursor() as cur:
+                cur.execute("SELECT key, data FROM kv_store WHERE key = ANY(%s)", (keys,))
+                return {r[0]: r[1] for r in cur.fetchall()}
         return self._run(_op)
 
     def _delete_sync(self, key: str) -> bool:
@@ -148,6 +183,13 @@ class PostgresKVStorage:
         except Exception as e:
             logger.error(f"Postgres load failed for {key}: {e}")
             return None
+
+    async def load_many(self, keys):
+        try:
+            return await asyncio.to_thread(self._load_many_sync, list(keys or []))
+        except Exception as e:
+            logger.error(f"Postgres load_many failed: {e}")
+            return {}
 
     async def delete(self, key: str) -> bool:
         try:
