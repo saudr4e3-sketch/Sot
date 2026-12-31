@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
+import PictureDecode from '@/components/PictureDecode'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 
@@ -49,6 +50,7 @@ export default function PictureChallenge() {
   const [listening, setListening] = useState(false)
   const [micMsg, setMicMsg] = useState('')
   const [bankInfo, setBankInfo] = useState<any>(null)
+  const [mode, setMode] = useState<'hidden' | 'decode'>('hidden')
   const reportedRef = useRef('')
   const chatRef = useRef<HTMLDivElement>(null)
   const code = state?.code
@@ -65,6 +67,7 @@ export default function PictureChallenge() {
       const q = new URLSearchParams(window.location.search)
       const c = q.get('code')
       if (c) setJoinCode(c.toUpperCase())
+      if (q.get('decode') || q.get('display')) setMode('decode')
 
       const savedRoom = localStorage.getItem('picture-room')
       if (savedRoom && saved && !c) {
@@ -194,6 +197,13 @@ export default function PictureChallenge() {
         {micMsg && <p className="rounded-2xl bg-[#22C55E] border-[3px] border-[#06122E] px-4 py-2 font-black">{micMsg}</p>}
 
         {!state && (
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => setMode('hidden')} className={`${btn} ${mode === 'hidden' ? 'bg-[#FF4D8D] text-white' : 'bg-white text-[#0B1E4B]'} text-lg`}>🙈 الصورة المخفية</button>
+            <button type="button" onClick={() => setMode('decode')} className={`${btn} ${mode === 'decode' ? 'bg-[#0E7C7B] text-white' : 'bg-white text-[#0B1E4B]'} text-lg`}>🧩 فك الصورة</button>
+          </div>
+        )}
+        {!state && mode === 'decode' && <PictureDecode name={name} />}
+        {!state && mode === 'hidden' && (
           <section className={`${card} bg-[#12275A] space-y-3`}>
             {name.trim()
               ? <p className="font-black text-lg">أهلًا {name} 👋 ادعُ صديقًا من قائمتك أو العب ضد البوت:</p>

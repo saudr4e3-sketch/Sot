@@ -897,6 +897,11 @@ try:
 except Exception as _pic_err:  # لا توقف المزاد لو تعطلت اللعبة الجديدة
     logging.getLogger("main").error("picture_game router failed: %s", _pic_err)
 try:
+    from app.picture_decode import router as picture_decode_router
+    app.include_router(picture_decode_router)
+except Exception as _dec_err:
+    logging.getLogger("main").error("picture_decode router failed: %s", _dec_err)
+try:
     from app import drawing_game as _fannia_module
     from app.drawing_game import router as fannia_router
     ROOM_MODULES["fannia"] = _fannia_module
