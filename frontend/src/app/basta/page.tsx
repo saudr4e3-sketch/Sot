@@ -51,6 +51,12 @@ export default function Basta() {
   const [view, setView] = useState('player')
   const [now, setNow] = useState(Date.now() / 1000)
   const [size, setSize] = useState(5)
+  const [teamNames, setTeamNames] = useState(['فريق ١', 'فريق ٢'])
+  const [teamColors, setTeamColors] = useState(['#0E7C7B', '#FF6B4A'])
+  const [moreQuestions, setMoreQuestions] = useState(false)
+  const [mobileBuzzer, setMobileBuzzer] = useState(true)
+  const [buzzerOnly, setBuzzerOnly] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
   const me = name.trim()
   const stateRef = useRef<any>(null)
   stateRef.current = state
@@ -64,6 +70,11 @@ export default function Basta() {
       if (q.get('code')) setJoinCode((q.get('code') || '').toUpperCase())
       if (q.get('game') && GAMES[q.get('game') || '']) setGame(q.get('game') || 'huroof')
       if (q.get('view')) setView(q.get('view') || 'player')
+      if (q.get('buzzer')) {
+        setBuzzerOnly(true)
+        fetch(`${API_BASE}/basta/buzzer/${q.get('buzzer')}`).then((r) => r.json())
+          .then((j) => { if (j?.data?.code) setJoinCode(j.data.code) }).catch(() => {})
+      }
       const savedRoom = localStorage.getItem('basta-room')
       if (savedRoom && saved) {
         const { code } = JSON.parse(savedRoom)
@@ -108,7 +119,7 @@ export default function Basta() {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     if (!me) setName(n)
     setView(mode === 'device' ? 'host' : 'player')
-    call('/basta/create', { game, name: n, mode, settings: { size } })
+    call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer } })
   }
   const join = () => {
     if (!me) { setError('اكتب اسمك أول'); return }
@@ -152,22 +163,41 @@ export default function Basta() {
                 onChange={(e) => setName(e.target.value)}
                 className="w-full text-lg font-black text-center rounded-full border-2 px-4 py-3" style={{ borderColor: INK }} />
               {game === 'huroof' && (
-                <div className="flex items-center justify-center gap-2 font-black">
-                  <span>حجم اللوح:</span>
-                  {[4, 5, 6].map((s) => (
-                    <button key={s} type="button" onClick={() => setSize(s)}
-                      className={`px-4 py-2 rounded-full border-2 ${size === s ? 'bg-[#F2B705]' : 'bg-white'}`}
-                      style={{ borderColor: INK }}>{s}×{s}</button>
-                  ))}
+                <div className="space-y-3 rounded-2xl bg-[#FFF6E9] border-2 p-3" style={{ borderColor: INK }}>
+                  <p className="font-black text-center">⚙️ إعداد حروف: لوح 5×5 افتراضيًا، فريقان بلون واسم، وجرس جوال</p>
+                  <div className="flex items-center justify-center gap-2 font-black flex-wrap">
+                    <span>حجم اللوح:</span>
+                    {[4, 5, 6].map((s) => (
+                      <button key={s} type="button" onClick={() => setSize(s)}
+                        className={`px-4 py-2 rounded-full border-2 ${size === s ? 'bg-[#F2B705]' : 'bg-white'}`}
+                        style={{ borderColor: INK }}>{s}×{s}</button>
+                    ))}
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={moreQuestions} onChange={(e) => setMoreQuestions(e.target.checked)} /> أسئلة أكثر (كل الحروف)</label>
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={mobileBuzzer} onChange={(e) => setMobileBuzzer(e.target.checked)} /> 🔔 جرس جوال</label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[0, 1].map((t) => (
+                      <div key={t} className="flex items-center gap-2">
+                        <input type="color" value={teamColors[t]} aria-label={`لون فريق ${t + 1}`}
+                          onChange={(e) => setTeamColors(teamColors.map((c, i) => i === t ? e.target.value : c))}
+                          className="w-12 h-12 rounded-full border-2 cursor-pointer" style={{ borderColor: INK }} />
+                        <input type="text" value={teamNames[t]} maxLength={24} placeholder={`اسم فريق ${t + 1}`}
+                          onChange={(e) => setTeamNames(teamNames.map((n, i) => i === t ? e.target.value : n))}
+                          className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center text-white"
+                          style={{ borderColor: INK, background: teamColors[t] }} />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm font-bold text-center opacity-75">فردي ضد البوت، أو جماعي بغرفة وجرس جوال لكل لاعب، أو جهاز واحد بلوحة تحكم المقدّم.</p>
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button type="button" onClick={() => create('bots')} className={`${btn} text-white`}
-                  style={{ background: GAMES[game].c, borderColor: INK }}>🤖 العب ضد البوت</button>
+                  style={{ background: GAMES[game].c, borderColor: INK }}>🤖 فردي ضد البوت</button>
                 <button type="button" onClick={() => create('online')} className={`${btn} bg-[#F2B705]`}
-                  style={{ borderColor: INK }}>👥 غرفة مع الشلة</button>
+                  style={{ borderColor: INK }}>👥 جماعي مع الشلة</button>
                 <button type="button" onClick={() => create('device')} className={`${btn} bg-white`}
-                  style={{ borderColor: INK }}>📺 جهاز واحد</button>
+                  style={{ borderColor: INK }}>🎤 لوحة تحكم جهاز واحد</button>
               </div>
               <div className="flex flex-wrap gap-2 items-center justify-center pt-2 border-t-2 border-dashed" style={{ borderColor: INK }}>
                 <input type="text" placeholder="كود الغرفة" value={joinCode} maxLength={5}
@@ -218,6 +248,30 @@ export default function Basta() {
                   <img alt="باركود غرفة بسطة" className="w-40 h-40 mx-auto rounded-2xl border-2 bg-white p-1" style={{ borderColor: INK }}
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(joinUrl)}`} />
                 )}
+                {state.buzzer_code && (
+                  <div className="rounded-2xl bg-[#FFF6E9] border-2 p-3 space-y-2" style={{ borderColor: INK }}>
+                    <p className="font-black">🔔 جرس الجوال: كود <span className="tracking-[0.3em] text-xl">{state.buzzer_code}</span></p>
+                    {typeof window !== 'undefined' && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img alt="باركود جرس الجوال" className="w-32 h-32 mx-auto rounded-2xl border-2 bg-white p-1" style={{ borderColor: INK }}
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${window.location.origin}/basta?game=huroof&buzzer=${state.buzzer_code}`)}`} />
+                    )}
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button type="button" className={`${btn} bg-white !py-2`} style={{ borderColor: INK }}
+                        onClick={() => { const l = `${window.location.origin}/basta?game=${state.game}&code=${state.code}`; navigator.clipboard?.writeText(l).catch(() => {}); setShareMsg('اننسخ رابط الغرفة 📩') }}>📋 نسخ الرابط</button>
+                      <button type="button" className={`${btn} bg-[#F2B705] !py-2`} style={{ borderColor: INK }}
+                        onClick={() => { const l = `${window.location.origin}/basta?game=huroof&buzzer=${state.buzzer_code}`; if (navigator.share) navigator.share({ title: 'جرس حروف مع سعود', url: l }).catch(() => {}); else { navigator.clipboard?.writeText(l).catch(() => {}); setShareMsg('اننسخ رابط الجرس 🔔') } }}>📤 مشاركة الجرس</button>
+                    </div>
+                    {shareMsg && <p className="font-black">{shareMsg}</p>}
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      {(state.teams || []).map((t: any, i: number) => (
+                        <div key={i} className="rounded-2xl border-2 p-2 text-white font-black" style={{ borderColor: INK, background: t.color }}>
+                          {t.name}: {t.players.join('، ') || '—'}<span className="block text-xs">حاضر: {t.online.join('، ') || 'لا أحد بعد'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-center gap-2">
                   {state.players.map((p: any) => (
                     <span key={p.name} className={`px-3 py-1.5 rounded-full font-black border-2 ${p.team ? 'bg-[#FF6B4A] text-white' : 'bg-[#0E7C7B] text-white'}`}
@@ -230,6 +284,15 @@ export default function Basta() {
               </section>
             )}
 
+            {buzzerOnly && state.game === 'huroof' && g && (
+              <section className={`${card} bg-white text-center space-y-3`} style={{ borderColor: INK }}>
+                <p className="font-black text-2xl">🔔 جرسك يا {me}</p>
+                <p className="font-bold">{g.buzz ? `انقفل الجرس على ${g.buzz.name}` : g.phase === 'answer' ? 'السؤال شغال… اضغط أول!' : 'ننتظر سؤالًا جديدًا'}</p>
+                <button type="button" disabled={!!g.buzz || g.phase !== 'answer'} onClick={() => act('buzz', { team: myTeam })}
+                  className="w-56 h-56 rounded-full font-black text-4xl text-white border-[4px] shadow-[0_8px_0_#17233B] active:translate-y-1 disabled:opacity-50"
+                  style={{ borderColor: INK, background: state.teams?.[myTeam]?.color || '#FF6B4A' }}>🔔</button>
+              </section>
+            )}
             {state.game === 'huroof' && g && state.phase !== 'lobby' && (
               <section className="space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B]"
                 style={{ background: 'radial-gradient(circle at 20% 20%, rgba(255,255,255,.08) 2px, transparent 3px) 0 0/28px 28px, #4A1420', borderColor: INK }}>
@@ -246,7 +309,7 @@ export default function Basta() {
                         </div>
                         <p className="font-black text-[#F2B705]">{g.question.cat} · صعوبة {g.question.diff} · دور فريق {g.answering + 1}</p>
                         <p className="text-3xl sm:text-4xl font-black leading-relaxed text-[#FFF6E9]"><Typewriter text={g.question.question} /></p>
-                        <p className="font-bold text-white/85">💡 {g.question.hints?.[0]}</p>
+                        {g.hint_level > 0 && <p className="font-bold text-white/85">💡 {g.question.hints?.[Math.min(g.hint_level - 1, (g.question.hints?.length || 1) - 1)]}</p>}
                         {g.last && <p className="rounded-2xl bg-[#FF6B4A] text-white font-black px-4 py-2 border-[3px]" style={{ borderColor: INK }}>{g.last}</p>}
                         {g.phase === 'reveal' ? (
                           <>
@@ -284,7 +347,12 @@ export default function Basta() {
                                 style={{ background: '#F2B705', borderColor: INK, color: INK }}>👀 اكشف الجواب</button>
                             )}
                             <div className="flex flex-wrap justify-center gap-2">
+                              <button type="button" onClick={() => act('hint')} className="px-3 py-2 rounded-full font-black border-2 bg-[#F2B705]" style={{ borderColor: INK }}>💡 تلميح</button>
+                              <button type="button" onClick={() => act('skip')} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>⏭️ تخطي</button>
                               <button type="button" onClick={() => act('swap')} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🔄 بدّل السؤال</button>
+                              {(view === 'host' || state.mode === 'device') && (
+                                <button type="button" onClick={() => act('switch_turn')} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🔁 بدّل الدور</button>
+                              )}
                               {(view === 'host' || state.mode === 'device') && <>
                                 <button type="button" onClick={() => act('judge', { correct: true })} className="px-3 py-2 rounded-full font-black border-2 bg-[#0E7C7B] text-white" style={{ borderColor: INK }}>✅ صح</button>
                                 <button type="button" onClick={() => act('judge', { correct: false })} className="px-3 py-2 rounded-full font-black border-2 bg-[#FF6B4A] text-white" style={{ borderColor: INK }}>❌ غلط</button>
@@ -356,20 +424,24 @@ export default function Basta() {
                     <div className="flex items-center justify-center gap-4">
                       {[0, 1].map((t) => (
                         <div key={t} className={`w-28 h-32 grid place-items-center text-center text-white ${g.turn === t && state.phase === 'playing' ? 'drop-shadow-[0_0_10px_#F2B705]' : ''}`}
-                          style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: t ? '#FF6B4A' : '#0E7C7B' }}>
+                          style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: state.teams?.[t]?.color || (t ? '#FF6B4A' : '#0E7C7B') }}>
                           <div>
                             <p className="text-4xl font-black leading-none">{g.owners.filter((o: any) => o === t).length}</p>
-                            <p className="font-black text-sm mt-1">{t ? '🟠 فريق ٢' : '🟢 فريق ١'}</p>
+                            <p className="font-black text-sm mt-1">{state.teams?.[t]?.name || (t ? '🟠 فريق ٢' : '🟢 فريق ١')}</p>
                             <p className="text-xs font-bold">فوز {g.wins?.[t] ?? g.wins?.[String(t)] ?? 0}</p>
                           </div>
                         </div>
                       ))}
                     </div>
-                    <p className="text-center">
+                    <div className="text-center space-y-1">
                       <span className="inline-block rounded-full bg-[#F2B705] font-black px-4 py-1.5 border-[3px]" style={{ borderColor: INK, color: INK }}>
-                        خلايا محسومة {g.owners.filter((o: any) => o !== null).length}/{g.owners.length}
+                        خلايا محسومة {g.progress?.decided ?? g.owners.filter((o: any) => o !== null).length}/{g.owners.length} · {g.progress?.percent ?? 0}%
                       </span>
-                    </p>
+                      <div className="h-3 rounded-full border-2 bg-white overflow-hidden max-w-xs mx-auto" style={{ borderColor: INK }}>
+                        <div className="h-full bg-[#0E7C7B]" style={{ width: `${g.progress?.percent ?? 0}%` }} />
+                      </div>
+                      <p className="text-sm font-black text-[#FFF6E9]">🔔 حالة الجرس: {g.buzz ? `مقفل على ${g.buzz.name}` : 'مفتوح'}</p>
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -385,6 +457,30 @@ export default function Basta() {
 
             {state.game === 'shankara' && g && state.phase !== 'lobby' && (
               <section className="space-y-3">
+                {state.buzzer_code && (
+                  <div className="rounded-2xl bg-[#FFF6E9] border-2 p-3 space-y-2" style={{ borderColor: INK }}>
+                    <p className="font-black">🔔 جرس الجوال: كود <span className="tracking-[0.3em] text-xl">{state.buzzer_code}</span></p>
+                    {typeof window !== 'undefined' && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img alt="باركود جرس الجوال" className="w-32 h-32 mx-auto rounded-2xl border-2 bg-white p-1" style={{ borderColor: INK }}
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${window.location.origin}/basta?game=huroof&buzzer=${state.buzzer_code}`)}`} />
+                    )}
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button type="button" className={`${btn} bg-white !py-2`} style={{ borderColor: INK }}
+                        onClick={() => { const l = `${window.location.origin}/basta?game=${state.game}&code=${state.code}`; navigator.clipboard?.writeText(l).catch(() => {}); setShareMsg('اننسخ رابط الغرفة 📩') }}>📋 نسخ الرابط</button>
+                      <button type="button" className={`${btn} bg-[#F2B705] !py-2`} style={{ borderColor: INK }}
+                        onClick={() => { const l = `${window.location.origin}/basta?game=huroof&buzzer=${state.buzzer_code}`; if (navigator.share) navigator.share({ title: 'جرس حروف مع سعود', url: l }).catch(() => {}); else { navigator.clipboard?.writeText(l).catch(() => {}); setShareMsg('اننسخ رابط الجرس 🔔') } }}>📤 مشاركة الجرس</button>
+                    </div>
+                    {shareMsg && <p className="font-black">{shareMsg}</p>}
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      {(state.teams || []).map((t: any, i: number) => (
+                        <div key={i} className="rounded-2xl border-2 p-2 text-white font-black" style={{ borderColor: INK, background: t.color }}>
+                          {t.name}: {t.players.join('، ') || '—'}<span className="block text-xs">حاضر: {t.online.join('، ') || 'لا أحد بعد'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-center gap-2">
                   {state.players.map((p: any) => (
                     <span key={p.name} className="px-3 py-1.5 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>

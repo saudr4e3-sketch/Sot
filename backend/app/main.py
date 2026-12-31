@@ -890,17 +890,17 @@ if ROUTERS_AVAILABLE and websocket is not None:
 # ==================== لعبة تحدي الصور ====================
 ROOM_MODULES = {}
 try:
+    from app.picture_decode import router as picture_decode_router
+    app.include_router(picture_decode_router)
+except Exception as _dec_err:
+    logging.getLogger("main").error("picture_decode router failed: %s", _dec_err)
+try:
     from app import picture_game as _picture_module
     from app.picture_game import router as picture_router
     ROOM_MODULES["picture"] = _picture_module
     app.include_router(picture_router)
 except Exception as _pic_err:  # لا توقف المزاد لو تعطلت اللعبة الجديدة
     logging.getLogger("main").error("picture_game router failed: %s", _pic_err)
-try:
-    from app.picture_decode import router as picture_decode_router
-    app.include_router(picture_decode_router)
-except Exception as _dec_err:
-    logging.getLogger("main").error("picture_decode router failed: %s", _dec_err)
 try:
     from app import drawing_game as _fannia_module
     from app.drawing_game import router as fannia_router
@@ -922,6 +922,11 @@ try:
     app.include_router(basta_router)
 except Exception as _basta_err:
     logging.getLogger("main").error("basta_game router failed: %s", _basta_err)
+try:
+    from app.tahneeka_game import router as tahneeka_router
+    app.include_router(tahneeka_router)
+except Exception as _tah_err:
+    logging.getLogger("main").error("tahneeka_game router failed: %s", _tah_err)
 
 
 # ==================== مسارات المراقبة والتشخيص ====================

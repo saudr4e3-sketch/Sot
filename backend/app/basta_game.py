@@ -106,7 +106,7 @@ def _huroof_pick(room, team, cell):
     if q is None:
         g["letters"][cell] = random.choice(LETTERS_EASY)
         q = _huroof_question(room, g["letters"][cell])
-    g.update(cell=cell, question=q, answering=team, chances=0, phase="answer",
+    g.update(cell=cell, question=q, answering=team, chances=0, phase="answer", hint_level=0,
              deadline=time.time() + 20, last="", buzz=None)
     _maybe_bot(room)
 
@@ -418,12 +418,23 @@ def state_for(room, name="", view="player"):
         "result": room.get("result", ""), "settings": room["settings"],
         "broadcast": room.get("broadcast", False), "is_host": name == room["host"],
         "bank_counts": {"huroof": len(HUROOF), "shankara": len(SHANKARA), "feud": len(FEUD)},
+        "buzzer_code": room.get("buzzer_code"),
+        "teams": [{"name": room["settings"].get("team_names", ["فريق ١", "فريق ٢"])[t],
+                   "color": room["settings"].get("team_colors", ["#0E7C7B", "#FF6B4A"])[t],
+                   "players": [p["name"] for p in room["players"] if p.get("team") == t],
+                   "online": [p["name"] for p in room["players"]
+                              if p.get("team") == t and (p.get("bot") or time.time() - p.get("seen", 0) < 20)]}
+                  for t in (0, 1)],
     }
     if room["game"] == "huroof" and g:
         q = g.get("question")
         out["g"] = {k: g[k] for k in ("size", "letters", "owners", "turn", "phase", "cell",
                                       "answering", "chances", "deadline", "wins", "last")}
         out["g"]["buzz"] = g.get("buzz")
+        out["g"]["hint_level"] = g.get("hint_level", 0)
+        decided = sum(1 for o in g["owners"] if o is not None)
+        out["g"]["progress"] = {"decided": decided, "total": len(g["owners"]),
+                                "percent": round(100 * decided / max(1, len(g["owners"])))}
         out["g"]["powers"] = {str(k): v for k, v in g["powers"].items()}
         out["g"]["question"] = None if not q else {
             "question": q["question"], "cat": q["cat"], "diff": q["diff"], "hints": q["hints"],
@@ -501,9 +512,16 @@ async def basta_create(req: CreateReq):
         _err("اختر لعبة من بسطة: حروف أو شنكرة أو فيود")
     name = req.name.strip() or "ضيف بسطة"
     mode = req.mode if req.mode in ("bots", "online", "device") else "bots"
-    settings = {"size": 5, "difficulty": 1, "rounds": 8}
+    settings = {"size": 5, "difficulty": 1, "rounds": 8, "team_names": ["فريق ١", "فريق ٢"],
+                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False}
     settings.update({k: v for k, v in (req.settings or {}).items() if k in settings})
     settings["size"] = min(6, max(4, int(settings["size"])))
+    if settings.get("more_questions"):
+        settings["difficulty"] = 2
+    names = [str(x).strip()[:24] for x in (settings.get("team_names") or [])][:2]
+    settings["team_names"] = (names + ["فريق ١", "فريق ٢"])[:2]
+    colors = [str(x)[:9] for x in (settings.get("team_colors") or [])][:2]
+    settings["team_colors"] = (colors + ["#0E7C7B", "#FF6B4A"])[:2]
     players = [{"name": name, "team": 0, "bot": False}]
     if mode == "bots":
         if req.game == "shankara":
@@ -511,12 +529,13 @@ async def basta_create(req: CreateReq):
         else:
             players += [{"name": BOT_NAMES[0], "team": 1, "bot": True}]
     elif mode == "device":
-        players = [{"name": "فريق ١", "team": 0, "bot": False},
-                   {"name": "فريق ٢", "team": 1, "bot": False}] if req.game != "shankara" else \
+        players = [{"name": settings["team_names"][0], "team": 0, "bot": False},
+                   {"name": settings["team_names"][1], "team": 1, "bot": False}] if req.game != "shankara" else \
                   [{"name": n, "team": 0, "bot": False}
                    for n in (req.settings or {}).get("names", ["لاعب ١", "لاعب ٢", "لاعب ٣"])][:10]
         name = players[0]["name"]
-    room = {"code": _code(), "game": req.game, "mode": mode, "host": name,
+    room = {"code": _code(), "buzzer_code": "".join(random.choices(string.digits, k=6)),
+            "game": req.game, "mode": mode, "host": name,
             "players": players, "phase": "lobby", "round": 1, "scores": {p["name"]: 0 for p in players},
             "team_scores": [0, 0], "settings": settings, "used": set(), "g": None,
             "result": "", "broadcast": False, "undo": None, "created": time.time()}
@@ -524,6 +543,16 @@ async def basta_create(req: CreateReq):
     if mode in ("bots", "device"):
         _start(room)
     return {"success": True, "data": state_for(room, name, "host")}
+
+
+@router.get("/basta/buzzer/{buzzer_code}")
+@router.get("/api/basta/buzzer/{buzzer_code}")
+async def basta_buzzer_lookup(buzzer_code: str):
+    room = next((r for r in ROOMS.values() if r.get("buzzer_code") == buzzer_code.strip()), None)
+    if not room:
+        raise HTTPException(status_code=404, detail="كود الجرس غير موجود")
+    return {"success": True, "data": {"code": room["code"], "game": room["game"],
+            "settings": room["settings"], "players": room["players"]}}
 
 
 @router.post("/basta/join")
@@ -538,7 +567,7 @@ async def basta_join(req: JoinReq):
             _err("الجولة بدأت، انتظر الجولة الجاية أو غرفة جديدة")
         if len(room["players"]) >= 10:
             _err("الغرفة مليانة")
-        room["players"].append({"name": name, "team": 1 if req.team else 0, "bot": False})
+        room["players"].append({"name": name, "team": 1 if req.team else 0, "bot": False, "seen": time.time()})
         room["scores"].setdefault(name, 0)
     return {"success": True, "data": state_for(room, name)}
 
@@ -547,6 +576,9 @@ async def basta_join(req: JoinReq):
 @router.get("/api/basta/{code}")
 async def basta_state(code: str, name: str = "", view: str = "player"):
     room = _room(code)
+    me = _player(room, name.strip())
+    if me:
+        me["seen"] = time.time()
     _run_bot(room)
     # مؤقتات: انتهاء وقت الكتابة/التصويت/الجواب يقدّم المرحلة
     g = room.get("g") or {}
@@ -569,6 +601,8 @@ async def basta_action(code: str, req: ActionReq):
     room = _room(code)
     name, act, p = req.name.strip(), req.action, req.payload or {}
     me = _player(room, name)
+    if me:
+        me["seen"] = time.time()
     is_host = name == room["host"] or room["mode"] == "device"
     if act != "undo":
         _snapshot(room)
@@ -614,12 +648,36 @@ async def basta_action(code: str, req: ActionReq):
             if not is_host:
                 _err("المنح للمقدّم")
             _huroof_grant(room, None if p.get("team") is None else int(p["team"]))
+        elif act == "hint":
+            if g["phase"] != "answer":
+                _err("التلميح وقت السؤال بس")
+            g["hint_level"] = min(2, g.get("hint_level", 0) + 1)
+            g["last"] = "💡 " + g["question"]["hints"][min(g["hint_level"] - 1, len(g["question"]["hints"]) - 1)]
+        elif act == "skip":
+            if g["phase"] != "answer":
+                _err("التخطي وقت السؤال بس")
+            g["last"] = f"تخطينا السؤال، الجواب كان: {g['question']['answer']} ⏭️"
+            g["turn"] = 1 - g["turn"]
+            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+            _maybe_bot(room)
+        elif act == "switch_turn":
+            if not is_host:
+                _err("تبديل الدور للمقدّم")
+            if g["phase"] == "pick":
+                g["turn"] = 1 - g["turn"]
+            elif g["phase"] == "answer":
+                g["answering"] = 1 - g["answering"]
+                g["buzz"] = None
+                g["deadline"] = time.time() + 20
+            g["last"] = "بدّل المقدّم الدور 🔁"
+            _maybe_bot(room)
         elif act == "swap":
             if g["phase"] != "answer":
                 _err("التبديل وقت السؤال بس")
             q = _huroof_question(room, g["letters"][g["cell"]])
             if q:
                 g["question"] = q
+                g["hint_level"] = 0
                 g["buzz"] = None
                 g["deadline"] = time.time() + 20
         elif act == "power":
