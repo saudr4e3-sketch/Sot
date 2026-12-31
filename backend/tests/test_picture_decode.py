@@ -12,9 +12,9 @@ from app.picture_game import BANK
 
 class PictureDecodeTest(unittest.TestCase):
     def test_bank_shape(self):
-        self.assertGreaterEqual(len(PUZZLES), 80)
-        self.assertEqual(len(CATEGORIES), 8)
-        ops = {part for p in PUZZLES for part in p["parts"]}
+        self.assertGreaterEqual(len(PUZZLES), 106)
+        self.assertEqual(len(CATEGORIES), 9)
+        ops = {part for p in PUZZLES for part in p["parts"] if isinstance(part, str)}
         for op in ("+", "×2", "داخل", "قبل"):
             self.assertIn(op, ops)
         for p in PUZZLES:

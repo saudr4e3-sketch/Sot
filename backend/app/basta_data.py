@@ -371,14 +371,37 @@ def _build_huroof():
                       "answer": a, "aliases": aliases, "cat": cat, "diff": int(diff),
                       "hints": [hint, f"يبدأ بحرف {first_letter(a)} وعدد حروفه {len(norm(a).replace(' ', ''))}"],
                       "explain": f"الجواب: {a}", "source": "curated"})
+    # أسئلة محددة لا قوالب: تلميح الصورة المميز لكل كلمة، ويدوي للناقص
+    try:
+        from app.picture_game import BANK as _PIC_BANK
+        _pic_hints = {}
+        for _b in _PIC_BANK:
+            _pic_hints[_b["name"]] = _b["hint"]
+            for _al in _b["aliases"]:
+                _pic_hints.setdefault(_al, _b["hint"])
+    except Exception:
+        _pic_hints = {}
+    _specific = {"نافورة": "ماء يندفع لأعلى في ساحة أو حديقة ويشكل منظرًا",
+                 "مهندس": "يصمم المباني والجسور ويحسب الأحمال",
+                 "كأس": "يرفعه البطل بعد الفوز بالبطولة",
+                 "غواصة": "مركبة تسير تحت سطح البحر",
+                 "حديقة": "مساحة خضراء للتنزه واللعب",
+                 "مزرعة": "أرض تزرع وتربى فيها الحيوانات",
+                 "قلعة": "حصن قديم بأسوار وأبراج للحماية",
+                 "منارة": "برج مضيء يرشد السفن ليلًا",
+                 "سجادة": "تفرش على الأرض للجلوس والصلاة",
+                 "مزارع": "يحرث الأرض ويزرع المحاصيل",
+                 "رسام": "يرسم اللوحات بالألوان والفرشاة",
+                 "عرضة": "رقصة السيوف والطبول في المناسبات الوطنية"}
     for w in DRAW_WORDS:
         a = w["word"]
         if norm(a) in seen or " " in a.strip():
             continue
         seen.add(norm(a))
         cat = w["cat"]
+        clue = _specific.get(a) or _pic_hints.get(a) or _CAT_CLUE.get(cat, "شيء معروف")
         items.append({"id": f"h{len(items)}", "letter": first_letter(a),
-                      "question": f"{_CAT_CLUE.get(cat, 'شيء معروف')} من فئة «{cat}»، وش هو؟",
+                      "question": f"{clue}، وش هو؟",
                       "answer": a, "aliases": list(w["alts"]), "cat": cat, "diff": w["diff"],
                       "hints": [_CAT_CLUE.get(cat, "معروف عندنا"),
                                 f"يبدأ بحرف {first_letter(a)} وعدد حروفه {len(norm(a))}"],

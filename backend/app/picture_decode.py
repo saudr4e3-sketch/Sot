@@ -115,6 +115,89 @@ _RAW = [
 ]
 
 
+
+# صور حقيقية مميزة من Wikimedia Commons فقط، بترخيص موثق لكل صورة.
+# لا Pinterest ولا صور محمية ولا منشورة بلا ترخيص.
+def _photo(file, label, license_name):
+    import urllib.parse as _up
+    return {"img": "https://commons.wikimedia.org/wiki/Special:FilePath/"
+            + _up.quote(file) + "?width=600",
+            "label": label, "license": license_name,
+            "source": "https://commons.wikimedia.org/wiki/File:" + _up.quote(file),
+            "credit": "Wikimedia Commons"}
+
+_PHOTOS = {
+    "قهوة": _photo("Cup_of_coffee.jpg", "قهوة", "CC BY-SA 3.0"),
+    "تمر": _photo("Dates_fruit.jpg", "تمر", "CC BY-SA 4.0"),
+    "جمل": _photo("Camel.jpg", "جمل", "CC BY 2.0"),
+    "صحراء": _photo("Desert.jpg", "صحراء", "CC BY-SA 3.0"),
+    "كبسة": _photo("Kabsa.jpg", "كبسة", "Public domain"),
+    "سمبوسة": _photo("Samosa_4.jpg", "سمبوسة", "CC BY-SA 4.0"),
+    "تفاح": _photo("Red_Apple.jpg", "تفاح", "CC BY 2.0"),
+    "موز": _photo("Bananas.jpg", "موز", "CC BY-SA 2.5"),
+    "بطيخ": _photo("Watermelon.jpg", "بطيخ", "Public domain"),
+    "خبز": _photo("Bread.jpg", "خبز", "CC BY-SA 3.0"),
+    "حليب": _photo("Milk_glass.jpg", "حليب", "CC BY-SA 3.0"),
+    "بيتزا": _photo("Pizza-3007395.jpg", "بيتزا", "CC0"),
+    "برجر": _photo("Hamburger_(black_bg).jpg", "برجر", "Public domain"),
+    "شاي": _photo("Tea_cup.jpg", "شاي", "CC BY-SA 1.0"),
+    "دراجة": _photo("Bicycle.jpg", "دراجة", "CC BY-SA 4.0"),
+    "جسر": _photo("Bridge.jpg", "جسر", "CC BY 3.0"),
+    "قطار": _photo("Train.jpg", "قطار", "Public domain"),
+    "قارب": _photo("Boat.jpg", "قارب", "CC BY-SA 3.0"),
+    "بحر": _photo("Sea.jpg", "بحر", "CC BY-SA 3.0"),
+    "بيت": _photo("House.jpg", "بيت", "CC BY 3.0"),
+    "نخلة": _photo("Palm_tree.jpg", "نخلة", "CC BY 2.5"),
+    "كرسي": _photo("Chair.jpg", "كرسي", "CC BY-SA 3.0"),
+    "مصباح": _photo("Lamp.jpg", "مصباح", "CC BY-SA 3.0"),
+    "كتاب": _photo("Book.jpg", "كتاب", "Public domain"),
+    "قلم": _photo("Pencil.jpg", "قلم", "CC BY 2.0"),
+    "مفتاح": _photo("Key.jpg", "مفتاح", "Public domain"),
+    "نظارة": _photo("Sunglasses.jpg", "نظارة شمسية", "CC BY 2.5"),
+    "قبعة": _photo("Hat.jpg", "قبعة", "CC BY-SA 3.0"),
+    "حذاء": _photo("Shoe.jpg", "حذاء", "CC BY-SA 3.0"),
+    "كرة": _photo("Ball.jpg", "كرة", "CC BY-SA 3.0"),
+    "وردة": _photo("Flower.jpg", "وردة", "CC BY 2.0"),
+    "شمس": _photo("Sun.jpg", "شمس", "CC BY 3.0"),
+    "قمر": _photo("Moon.jpg", "قمر", "Public domain"),
+    "جبل": _photo("Mountain.jpg", "جبل", "Public domain"),
+    "مسجد": _photo("Mosque.jpg", "مسجد", "CC BY 3.0"),
+    "ثوب": _photo("Dishdasha.jpg", "ثوب", "CC BY 2.0"),
+    "سبحة": _photo("Masbaha.jpg", "سبحة", "Public domain"),
+    "صقر": _photo("Falcon.jpg", "صقر", "CC BY 2.0"),
+    "قطة": _photo("Cat03.jpg", "قطة", "GFDL 1.2"),
+    "مظلة": _photo("Umbrella.jpg", "مظلة", "Public domain"),
+    "قيثارة": _photo("Guitar.jpg", "قيثارة", "CC BY-SA 3.0"),
+}
+_PHOTO_RAW = [
+    ("قهوة", "تمر", "قهوة وتمر", ["ضيافة"], "قهوة حقيقية وتمر حقيقي"),
+    ("جمل", "صحراء", "جمل الصحراء", ["سفينة الصحراء"], "جمل في الصحراء"),
+    ("كبسة", "سمبوسة", "سفرة سعودية", ["سفرة"], "كبسة وسمبوسة"),
+    ("تفاح", "موز", "فواكه", ["فاكهة"], "تفاح وموز"),
+    ("بطيخ", "تفاح", "سلطة فواكه", ["فواكه"], "بطيخ وتفاح"),
+    ("خبز", "حليب", "فطور", ["فطور صحي"], "خبز وحليب"),
+    ("بيتزا", "برجر", "وجبة سريعة", ["أكل سريع"], "بيتزا وبرجر"),
+    ("شاي", "تمر", "ضيافة شاي", ["شاي وتمر"], "شاي وتمر"),
+    ("دراجة", "جسر", "عبور الجسر", ["دراجة وجسر"], "دراجة تعبر جسرًا"),
+    ("قطار", "جسر", "رحلة قطار", ["قطار"], "قطار وجسر"),
+    ("قارب", "بحر", "رحلة بحرية", ["قارب"], "قارب في البحر"),
+    ("بيت", "نخلة", "بيت ونخلة", ["بيت"], "بيت بجانب نخلة"),
+    ("كرسي", "مصباح", "ركن قراءة", ["ركن"], "كرسي ومصباح"),
+    ("كتاب", "قلم", "كتابة", ["كتاب وقلم"], "كتاب وقلم"),
+    ("مفتاح", "بيت", "مفتاح البيت", ["مفتاح"], "مفتاح وبيت"),
+    ("نظارة", "قبعة", "لبس صيفي", ["صيف"], "نظارة وقبعة"),
+    ("كرة", "حذاء", "حذاء رياضي", ["حذاء كورة"], "كرة وحذاء"),
+    ("وردة", "نخلة", "حديقة", ["حديقه"], "وردة ونخلة"),
+    ("شمس", "بحر", "غروب البحر", ["غروب"], "شمس وبحر"),
+    ("جبل", "قمر", "ليلة جبلية", ["جبل وقمر"], "جبل وقمر"),
+    ("مسجد", "نخلة", "مسجد ونخلة", ["مسجد"], "مسجد ونخلة"),
+    ("ثوب", "سبحة", "زي تراثي", ["تراث"], "ثوب وسبحة"),
+    ("صقر", "جبل", "صقر الجبل", ["صقر"], "صقر وجبل"),
+    ("قطة", "حليب", "قطة وحليب", ["قطة"], "قطة وحليب"),
+    ("مظلة", "بحر", "شاطئ", ["شاطي"], "مظلة وبحر"),
+    ("قيثارة", "قمر", "ليلة موسيقية", ["موسيقى"], "قيثارة وقمر"),
+]
+
 def _slots(answer):
     return [len(w) for w in answer.split()]
 
@@ -128,6 +211,14 @@ def _build():
         seen.add(key)
         items.append({"id": len(items), "parts": parts.split("|"), "answer": answer,
                       "aliases": aliases, "cat": cat, "diff": diff, "explain": explain})
+    for a, b, answer, aliases, explain in _PHOTO_RAW:
+        key = _norm(answer)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append({"id": len(items), "parts": [_PHOTOS[a], "+", _PHOTOS[b]],
+                      "answer": answer, "aliases": aliases, "cat": "صور حقيقية",
+                      "diff": 1, "explain": explain})
     return items
 
 
@@ -230,11 +321,14 @@ async def decode_hint(body: HintIn):
 # ---------------- جماعي: كل ضد كل ----------------
 class CreateIn(BaseModel):
     name: str = Field(max_length=40)
+    categories: list = Field(default_factory=list)
+    team_names: list = Field(default_factory=list)
 
 
 class JoinIn(BaseModel):
     code: str = Field(max_length=8)
     name: str = Field(max_length=40)
+    team: int = 0
 
 
 class RoomGuessIn(BaseModel):
@@ -279,6 +373,7 @@ def _next(room):
         room["phase"] = "playing"
         room["solved"] = {}
         room["hints"] = {}
+        room["buzz"] = None
         room["deadline"] = time.time() + ROUND_SECONDS
 
 
@@ -294,6 +389,10 @@ def state(room, name=""):
         "rounds_total": len(room["puzzle_ids"]) or ROUNDS,
         "seconds_left": max(0, round(room.get("deadline", 0) - time.time())) if room["phase"] == "playing" else 0,
         "solved": sorted(room["solved"].keys()), "winner": room.get("winner"),
+        "player_teams": room.get("player_teams", {}),
+        "team_names": room.get("team_names", ["فريق ١", "فريق ٢"]),
+        "team_scores": room.get("team_scores", [0, 0]),
+        "categories": room.get("categories", []), "buzz": room.get("buzz"),
         "my_hints": room.get("hints", {}).get(name, []),
         "puzzle": public(puzzle) if puzzle and room["phase"] in ("playing", "reveal") else None,
     }
@@ -314,7 +413,12 @@ async def decode_create(body: CreateIn):
     if not name:
         raise HTTPException(400, "اكتب اسمك أول")
     code = _code()
+    cats = [c for c in body.categories if c in CATEGORIES]
+    names = [str(x).strip()[:24] for x in body.team_names][:2]
     ROOMS[code] = {"code": code, "host": name, "players": [name], "scores": {name: 0},
+                   "player_teams": {name: 0},
+                   "team_names": (names + ["فريق ١", "فريق ٢"])[:2],
+                   "team_scores": [0, 0], "categories": cats, "buzz": None,
                    "phase": "waiting", "round": 0, "puzzle_ids": [], "solved": {},
                    "hints": {}, "deadline": 0, "winner": None, "created": time.time()}
     _save()
@@ -335,6 +439,7 @@ async def decode_join(body: JoinIn):
             raise HTTPException(400, "الغرفة مليانة")
         room["players"].append(name)
         room["scores"][name] = 0
+        room.setdefault("player_teams", {})[name] = 1 if body.team else 0
         _save()
     return {"success": True, "data": state(room, name)}
 
@@ -347,8 +452,10 @@ async def decode_start(code: str, body: CreateIn):
         raise HTTPException(403, "المضيف بس يبدأ اللعبة")
     if room["phase"] not in ("waiting", "finished"):
         raise HTTPException(400, "اللعبة شغالة")
-    room["puzzle_ids"] = [p["id"] for p in random.sample(PUZZLES, min(ROUNDS, len(PUZZLES)))]
+    pool = [p for p in PUZZLES if not room.get("categories") or p["cat"] in room["categories"]] or PUZZLES
+    room["puzzle_ids"] = [p["id"] for p in random.sample(pool, min(ROUNDS, len(pool)))]
     room["scores"] = {p: 0 for p in room["players"]}
+    room["team_scores"] = [0, 0]
     room["round"] = -1
     room["winner"] = None
     _next(room)
@@ -362,6 +469,35 @@ async def decode_state(code: str, name: str = ""):
     return {"success": True, "data": state(_room(code), name.strip())}
 
 
+@router.post("/picture/decode/{code}/buzz")
+@router.post("/api/picture/decode/{code}/buzz")
+async def decode_room_buzz(code: str, body: RoomHintIn):
+    room = _room(code)
+    name = body.name.strip()
+    _advance(room)
+    if room["phase"] != "playing" or name not in room["players"]:
+        raise HTTPException(400, "الجرس وقت اللعب وللاعبين بس")
+    if room.get("buzz"):
+        raise HTTPException(400, f"الجرس انقفل على {room['buzz']['name']}")
+    room["buzz"] = {"name": name, "team": room.get("player_teams", {}).get(name, 0)}
+    _save()
+    return {"success": True, "data": state(room, name)}
+
+
+@router.post("/picture/decode/{code}/presenter")
+@router.post("/api/picture/decode/{code}/presenter")
+async def decode_presenter(code: str, body: RoomGuessIn):
+    """تحكم المقدّم: text = skip أو reveal أو next."""
+    room = _room(code)
+    if body.name.strip() != room["host"]:
+        raise HTTPException(403, "المقدّم بس")
+    if body.text.strip() in ("skip", "reveal", "next") and room["phase"] == "playing":
+        room["phase"] = "reveal"
+        room["reveal_until"] = time.time() + 6
+        _save()
+    return {"success": True, "data": state(room, body.name.strip())}
+
+
 @router.post("/picture/decode/{code}/guess")
 @router.post("/api/picture/decode/{code}/guess")
 async def decode_room_guess(code: str, body: RoomGuessIn):
@@ -372,6 +508,8 @@ async def decode_room_guess(code: str, body: RoomGuessIn):
         raise HTTPException(400, "الجولة منتهية")
     if name not in room["players"]:
         raise HTTPException(403, "أنت مو لاعب بهالغرفة")
+    if room.get("buzz") and room["buzz"]["name"] != name:
+        raise HTTPException(400, f"الجرس عند {room['buzz']['name']}، انتظر دوره")
     if name in room["solved"]:
         return {"success": True, "data": {**state(room, name), "correct": True, "already": True}}
     puzzle = BY_ID[room["puzzle_ids"][room["round"]]]
@@ -380,10 +518,14 @@ async def decode_room_guess(code: str, body: RoomGuessIn):
         pts = points_for(len(room["hints"].get(name, [])), left)
         room["solved"][name] = pts
         room["scores"][name] = room["scores"].get(name, 0) + pts
+        team = room.get("player_teams", {}).get(name, 0)
+        room.setdefault("team_scores", [0, 0])[team] += pts
+        room["buzz"] = None
         _advance(room)
         _save()
         return {"success": True, "data": {**state(room, name), "correct": True, "points": pts}}
     room["scores"][name] = max(0, room["scores"].get(name, 0) - 10)
+    room["buzz"] = None
     _save()
     return {"success": True, "data": {**state(room, name), "correct": False, "points": -10}}
 
