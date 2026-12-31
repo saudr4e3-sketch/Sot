@@ -1411,6 +1411,8 @@ async def send_emoji(session_id: str, req: EmojiRequest):
 # ==================== الأصدقاء: حضور ومحادثة خاصة ====================
 # ذاكرة مؤقتة بالاسم فقط، بدون كلمات مرور أو بيانات حساسة
 PRESENCE = {}
+PRESENCE_SAVED = {}
+PRESENCE_META = {}  # username -> (status, game) حي في الذاكرة
 CHAT_MESSAGES = []
 
 class PresenceRequest(BaseModel):
@@ -1434,10 +1436,18 @@ async def heartbeat(req: PresenceRequest):
         if acct and _hmac.compare_digest(
                 _hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
             acct["last_seen"] = _t.time()
+            old = (acct.get("presence_status"), acct.get("presence_game"))
             if req.status in ("online", "in_game", "busy"):
                 acct["presence_status"] = req.status
-            acct["presence_game"] = (req.game or "")[:40] or None
-            await storage.save(_acct_key(req.name), acct)
+            game = (req.game or "")[:40] or None
+            acct["presence_game"] = game
+            PRESENCE_META[acct["username"]] = (acct.get("presence_status"), game)
+            changed = old != (acct.get("presence_status"), game)
+            # الحضور الحي في الذاكرة؛ الحفظ الدائم عند تغيّر الحالة أو كل ٥ دقائق بس
+            last_save = PRESENCE_SAVED.get(acct["username"], 0)
+            if changed or _t.time() - last_save > 300:
+                PRESENCE_SAVED[acct["username"]] = _t.time()
+                await storage.save(_acct_key(req.name), acct)
     return {"success": True}
 
 @app.get("/presence", tags=["Friends"])
@@ -1653,12 +1663,31 @@ async def _ensure_player_id(acct):
     await storage.save("PLAYERID-" + acct["player_id"], {"username": acct["username"]})
     return acct["player_id"]
 
+SOCIAL_EVENTS = {}  # username -> asyncio.Event لبث قائمة الأصدقاء لحظيًا
+def _social_bump(username):
+    for ev in list(SOCIAL_EVENTS.get(username, ())):
+        ev.set()
+
+async def _load_many(keys):
+    keys = [k for k in dict.fromkeys(keys or []) if k]
+    if not keys:
+        return {}
+    fn = getattr(storage, "load_many", None)
+    if fn is not None:
+        try:
+            return await fn(keys) or {}
+        except Exception:
+            pass
+    vals = await asyncio.gather(*(storage.load(k) for k in keys), return_exceptions=True)
+    return {k: v for k, v in zip(keys, vals) if isinstance(v, dict)}
+
 def _notify(acct, ntype, title, text, action_url=None, data=None):
     notes = acct.setdefault("notifications", [])
     note = {"id": _secrets.token_hex(6), "type": ntype, "title": title, "text": text,
             "action_url": action_url, "data": data or {}, "ts": time.time(), "read": False}
     notes.append(note)
     del notes[:-100]
+    _social_bump(acct.get("username", ""))
     return note
 
 async def _save_acct(acct):
@@ -1693,27 +1722,32 @@ def _presence_view(acct, viewer=""):
     show = _privacy(acct)["show_presence"] or viewer == acct["username"]
     last = max(float(acct.get("last_seen") or 0), float(PRESENCE.get(acct["username"], 0)))
     online = bool(show and time.time() - last < 45)
-    status = acct.get("presence_status") or "online"
+    meta = PRESENCE_META.get(acct["username"])
+    status = (meta[0] if meta else acct.get("presence_status")) or "online"
     if not online:
         status = "offline"
     elif status not in ("online", "in_game", "busy"):
         status = "online"
     return {"online": online, "status": status,
-            "game": acct.get("presence_game") if online and status == "in_game" else None,
+            "game": (meta[1] if meta else acct.get("presence_game")) if online and status == "in_game" else None,
             "last_seen": last if show and last else None}
 
-async def _friend_view(username, viewer=""):
-    acct = await storage.load(_acct_key(username))
+def _friend_view_from(acct, username, viewer=""):
     if not acct:
         last = float(PRESENCE.get(username, 0))
         return {"username": username, "display_name": username, "player_id": None,
                 "club": None, "online": time.time() - last < 45,
                 "status": "online" if time.time() - last < 45 else "offline",
                 "game": None, "last_seen": last or None, "legacy": True}
-    await _ensure_player_id(acct)
     return {"username": acct["username"], "display_name": acct.get("display_name") or acct["username"],
             "player_id": acct.get("player_id"), "club": acct.get("club"),
             **_presence_view(acct, viewer)}
+
+async def _friend_view(username, viewer=""):
+    acct = await storage.load(_acct_key(username))
+    if acct:
+        await _ensure_player_id(acct)
+    return _friend_view_from(acct, username, viewer)
 
 class FriendSearchRequest(BaseModel):
     username: str
@@ -1752,19 +1786,26 @@ class NotificationsReadRequest(BaseModel):
 
 async def _social_state(acct):
     me = acct["username"]
-    friends = [await _friend_view(f, me) for f in _clean_friends(acct.get("friends", []), me)]
+    names = _clean_friends(acct.get("friends", []), me)
+    blocked_names = list(acct.get("blocked", []) or [])
+    # استعلام واحد لكل حسابات الأصدقاء والمحظورين وخيوط الشات بدل رحلة لكل واحد
+    keys = [_acct_key(n) for n in names + blocked_names] + [_chat_key(me, n) for n in names]
+    batch = await _load_many(keys)
+    friends = []
     chat_unread = 0
-    for f in friends:
-        thread = await _load_chat_thread(me, f["username"])
-        f["unread_chat"] = sum(1 for m in thread.get("messages", [])
-                               if m.get("to") == me and not m.get("read_at"))
-        last = thread.get("messages", [])[-1] if thread.get("messages") else None
+    for n in names:
+        f = _friend_view_from(batch.get(_acct_key(n)), n, me)
+        thread = batch.get(_chat_key(me, n)) or {}
+        msgs = thread.get("messages", []) if isinstance(thread, dict) else []
+        f["unread_chat"] = sum(1 for m in msgs if m.get("to") == me and not m.get("read_at"))
+        last = msgs[-1] if msgs else None
         f["last_message"] = ({"text": last.get("text", "")[:80], "ts": last.get("ts"),
                               "from": last.get("from")} if last else None)
         chat_unread += f["unread_chat"]
+        friends.append(f)
     incoming = [r for r in acct.get("friend_requests_in", []) if r.get("status") == "pending"]
     outgoing = [r for r in acct.get("friend_requests_out", []) if r.get("status") == "pending"]
-    blocked = [await _friend_view(b, me) for b in acct.get("blocked", [])]
+    blocked = [_friend_view_from(batch.get(_acct_key(b)), b, me) for b in blocked_names]
     notes = list(reversed(acct.get("notifications", [])[-50:]))
     return {"player_id": acct.get("player_id"), "friends": friends,
             "incoming_requests": incoming, "outgoing_requests": outgoing,
@@ -1776,8 +1817,39 @@ async def _social_state(acct):
 @app.post("/api/friends/state", tags=["Friends"])
 async def friends_state(req: TokenRequest):
     acct = await _auth_acct(req.username, req.token)
-    await _save_acct(acct)
     return {"success": True, "data": {**_public_profile(acct), **await _social_state(acct)}}
+
+@app.post("/friends/stream", tags=["Friends"])
+@app.post("/api/friends/stream", tags=["Friends"])
+async def friends_stream(req: TokenRequest):
+    """بث قائمة الأصدقاء: حالة فورية ثم تحديث عند إشعار/رسالة/طلب، ونبضة كل ٢٠ ثانية."""
+    acct = await _auth_acct(req.username, req.token)
+    me = acct["username"]
+    async def gen():
+        import json as _json
+        last = None
+        while True:
+            fresh = await storage.load(_acct_key(me)) or acct
+            data = {**_public_profile(fresh), **await _social_state(fresh)}
+            sig = _json.dumps([data.get("chat_unread"), data.get("unread"),
+                               [(f.get("username"), f.get("online"), f.get("unread_chat"),
+                                 (f.get("last_message") or {}).get("ts")) for f in data.get("friends", [])],
+                               [r.get("id") for r in data.get("incoming_requests", [])],
+                               [n.get("id") for n in data.get("notifications", [])[:3]]],
+                              ensure_ascii=False, sort_keys=True)
+            if sig != last:
+                last = sig
+                yield "data: " + _json.dumps(data, ensure_ascii=False) + "\n\n"
+            ev = asyncio.Event(); SOCIAL_EVENTS.setdefault(me, set()).add(ev)
+            try:
+                await asyncio.wait_for(ev.wait(), timeout=20)
+            except asyncio.TimeoutError:
+                yield ": ping\n\n"
+            finally:
+                SOCIAL_EVENTS.get(me, set()).discard(ev)
+    from fastapi.responses import StreamingResponse
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 @app.post("/friends/search", tags=["Friends"])
 @app.post("/api/friends/search", tags=["Friends"])
@@ -2034,8 +2106,7 @@ async def _load_chat_thread(a, b):
     return thread
 
 async def _chat_pair(req):
-    me = await _auth_acct(req.username, req.token)
-    target = await _find_account(req.friend)
+    me, target = await asyncio.gather(_auth_acct(req.username, req.token), _find_account(req.friend))
     if not target:
         raise HTTPException(status_code=404, detail="ما لقينا صديقك")
     if target["username"] == me["username"]:
@@ -2060,6 +2131,7 @@ async def _chat_state(me, target, mark_read=True):
     if changed:
         await storage.save(_chat_key(me["username"], target["username"]), thread)
         _chat_bump(me["username"], target["username"])
+        _social_bump(me["username"]); _social_bump(target["username"])
     if mark_read:
         notes_changed = False
         for n in me.get("notifications", []):
@@ -2067,7 +2139,7 @@ async def _chat_state(me, target, mark_read=True):
                 n["read"] = True; notes_changed = True
         if notes_changed:
             await _save_acct(me)
-    view = await _friend_view(target["username"], me["username"])
+    view = _friend_view_from(target, target["username"], me["username"])
     typing_until = float(CHAT_TYPING.get((target["username"], me["username"]), 0))
     return {"friend": view, "messages": thread["messages"][-200:],
             "version": f"{len(thread['messages'])}:{thread['messages'][-1].get('id','') if thread['messages'] else ''}:{thread['messages'][-1].get('read_at','') if thread['messages'] else ''}",

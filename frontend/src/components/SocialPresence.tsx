@@ -41,10 +41,41 @@ export default function SocialPresence({ game }: { game: string }) {
         firstRef.current = false
       } catch { /* الخادم يصحى */ }
     }
-    beat(); poll()
+    beat()
+    // بث الإشعارات لحظيًا بدل فحص كل ٥ ثوانٍ، والفحص احتياطي نادر
+    const ctrl = new AbortController()
+    let alive = true
+    const stream = async () => {
+      const r = await fetch(`${API_BASE}/friends/stream`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ username: user, token }),
+      })
+      if (!r.ok || !r.body) throw new Error('stream')
+      const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let i
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
+          const line = chunk.split('\n').find((l) => l.startsWith('data: '))
+          if (!line) continue
+          try {
+            const notes = JSON.parse(line.slice(6))?.notifications || []
+            const fresh = notes.filter((n: any) => !n.read && !seenRef.current.has(n.id))
+            notes.forEach((n: any) => seenRef.current.add(n.id))
+            if (!firstRef.current && fresh.length) { setToast(fresh[0]); try { navigator.vibrate?.(120) } catch { /* */ } }
+            firstRef.current = false
+          } catch { /* */ }
+        }
+      }
+      throw new Error('stream-ended')
+    }
+    ;(async () => { while (alive) { try { await stream() } catch { if (!alive) break; poll(); await new Promise((r) => setTimeout(r, 2000)) } } })()
     const t1 = setInterval(beat, 20000)
-    const t2 = setInterval(poll, 5000)
-    return () => { clearInterval(t1); clearInterval(t2) }
+    const t2 = setInterval(poll, 30000)
+    return () => { alive = false; ctrl.abort(); clearInterval(t1); clearInterval(t2) }
   }, [game])
 
   if (!toast) return null

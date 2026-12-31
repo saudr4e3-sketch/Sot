@@ -92,11 +92,11 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
     throw new Error('stream-ended')
   }
   useEffect(() => {
-    load()
+    // البث يرسل الحالة الأولى فورًا، فلا تحميل مكرر ينافسه
     const ctrl = new AbortController()
     let alive = true
-    ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; await new Promise((r) => setTimeout(r, 3000)) } } })()
-    const t = setInterval(load, 15000)
+    ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; load(); await new Promise((r) => setTimeout(r, 1500)) } } })()
+    const t = setInterval(load, 30000)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'

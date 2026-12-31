@@ -106,6 +106,16 @@ export default function Home() {
       if (localStorage.getItem('mzad-user')) setLoggedIn(true)
       const savedFriends = localStorage.getItem('mzad-friends')
       if (savedFriends) setFriends(JSON.parse(savedFriends))
+      // كاش الأصدقاء: القائمة تظهر فورًا من الجوال والجديد يلحق بالبث
+      const cachedUser = JSON.parse(localStorage.getItem('mzad-user') || '{}')?.name
+      if (cachedUser) {
+        const cachedSocial = localStorage.getItem(`sot-social:${String(cachedUser).toLowerCase()}`)
+        if (cachedSocial) setSocial(JSON.parse(cachedSocial))
+        else if (savedFriends) {
+          const names = JSON.parse(savedFriends)
+          if (Array.isArray(names) && names.length) setSocial({ friends: names.map((n: string) => ({ username: n, display_name: n, online: false })), incoming_requests: [], outgoing_requests: [], blocked: [], notifications: [], unread: 0, chat_unread: 0 })
+        }
+      }
       const savedToken = localStorage.getItem('mzad-token')
       if (savedToken) setAuthToken(savedToken)
       const savedUser = localStorage.getItem('mzad-user')
@@ -242,7 +252,7 @@ export default function Home() {
   const handleRegister = () => authCall('register')
   const handleLogout = () => {
     try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
-    setLoggedIn(false); setAuthToken(''); setProfile(null)
+    setLoggedIn(false); setAuthToken(''); setProfile(null); setSocial(null)
   }
   // الأصدقاء: ID وبحث وطلبات وإشعارات وحظر وخصوصية ودعوة غرفة بضغطة
   const socialCall = async (path: string, body: any = {}) => {
@@ -257,6 +267,7 @@ export default function Home() {
   const applySocial = (d: any) => {
     if (!d) return
     setSocial(d)
+    try { localStorage.setItem(`sot-social:${player1Id.trim().toLowerCase()}`, JSON.stringify(d)) } catch { /* */ }
     if (d.player_id) setProfile((prev: any) => ({ ...(prev || {}), ...d }))
     const names = (d.friends || []).map((f: any) => f.username)
     if (names.length || d.friends) {
@@ -267,15 +278,43 @@ export default function Home() {
     ;(d.friends || []).forEach((f: any) => { on[f.username] = !!f.online })
     setOnline(on)
   }
+  const socialBusy = useRef(false)
   const loadSocial = async () => {
-    if (!authToken || !player1Id.trim()) return
+    if (!authToken || !player1Id.trim() || socialBusy.current) return
+    socialBusy.current = true
     try { applySocial(await socialCall('/friends/state')) } catch { /* الخادم يصحى */ }
+    socialBusy.current = false
   }
   useEffect(() => {
     if (!loggedIn || !authToken || !player1Id.trim()) return
-    loadSocial()
-    const t = setInterval(loadSocial, 5000)
-    return () => clearInterval(t)
+    // بث لحظي بدل فحص كل ٥ ثوانٍ: أول حالة فورًا ثم عند أي إشعار/رسالة
+    const ctrl = new AbortController()
+    let alive = true
+    const stream = async () => {
+      const r = await fetch(`${API_BASE}/friends/stream`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ username: player1Id.trim(), token: authToken }),
+      })
+      if (!r.ok || !r.body) throw new Error('stream')
+      const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let i
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
+          const line = chunk.split('\n').find((l) => l.startsWith('data: '))
+          if (line) { try { applySocial(JSON.parse(line.slice(6))) } catch { /* */ } }
+        }
+      }
+      throw new Error('stream-ended')
+    }
+    ;(async () => { while (alive) { try { await stream() } catch { if (!alive) break; loadSocial(); await new Promise((r) => setTimeout(r, 2000)) } } })()
+    const t = setInterval(loadSocial, 30000)
+    const onVis = () => { if (!document.hidden) loadSocial() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { alive = false; ctrl.abort(); clearInterval(t); document.removeEventListener('visibilitychange', onVis) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, authToken, player1Id])
   // رابط/QR الإضافة: بعد الدخول ينرسل الطلب مباشرة
@@ -500,7 +539,7 @@ export default function Home() {
               <div className="relative" ref={friendsRef}>
                 <button
                   type="button"
-                  onClick={() => setShowFriends((v) => !v)}
+                  onClick={() => { setShowFriends((v) => !v); loadSocial() }}
                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer"
                 >
                   👥 الأصدقاء
@@ -526,7 +565,7 @@ export default function Home() {
                       {myPlayerId && (
                         <div className="flex items-center gap-3">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img alt="QR إضافتي" className="w-24 h-24 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
+                          <img alt="QR إضافتي" loading="lazy" decoding="async" className="w-24 h-24 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
                             src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(inviteLink())}`} />
                           <p className="text-xs font-black">خويك يمسح الباركود ويرسل لك طلب صداقة على طول 📷</p>
                         </div>
