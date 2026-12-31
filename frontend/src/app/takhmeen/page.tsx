@@ -7,9 +7,14 @@ import SocialPresence from '@/components/SocialPresence'
 import { awardSessionOnce } from '@/lib/feedback'
 
 // لعبة رقم 3 «تخمين الصور»: لغز تركيبي صوتي، جماعي أحمر/أزرق على شاشة واحدة وفردي.
-// بنك ألغاز أصلي بعناصر إيموجي آمنة، لا صور أو نصوص من أي موقع.
+// بنك ألغاز أصلي: إيموجي + صور واقعية من Wikimedia Commons بترخيص موثق لكل صورة. لا بنترست/سوشال بلا ترخيص.
 
-type Puzzle = { parts: string[]; answer: string; aliases?: string[]; cat: string; hint2: string }
+type PhotoPart = { img: string; label: string; license: string; source: string }
+type Puzzle = { parts: (string | PhotoPart)[]; answer: string; aliases?: string[]; cat: string; hint2: string }
+const ph = (file: string, label: string, license: string): PhotoPart => ({
+  img: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=600`,
+  label, license, source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
+})
 
 const PUZZLES: Puzzle[] = [
   { parts: ['🌻', '☀️'], answer: 'دوار الشمس', cat: 'نبات', hint2: 'زهرة صفراء كبيرة تتبع النور' },
@@ -167,6 +172,19 @@ const PUZZLES: Puzzle[] = [
   { parts: ['😴', '☀️'], answer: 'نومة العصر', cat: 'يومي', hint2: 'قيلولة بعد الغداء' },
   { parts: ['☕', '🌅'], answer: 'قهوة الصباح', cat: 'يومي', hint2: 'أول رشفة تصحصح' },
   { parts: ['🌙', '👥'], answer: 'سهرة الخميس', cat: 'جلسة', hint2: 'بداية الويكند مع الشلة' },
+  // صور واقعية ومعادلات صوتية: ادمج صوت الصورة الأولى مع الثانية أو الحرف
+  { parts: [ph('Fishing_rod.jpg','سنارة','CC BY-SA 4.0'), ph('Yo-yo.jpg','يويو','CC BY-SA 2.0')], answer: 'سيناريو', aliases: ['سناريو'], cat: 'صور واقعية', hint2: 'سنا من سنارة + ريو من يويو، نص الفيلم المكتوب' },
+  { parts: [ph('Sea.jpg','بحر','CC BY-SA 3.0'), 'ين'], answer: 'البحرين', aliases: ['بحرين'], cat: 'صور واقعية', hint2: 'بحر + ين، دولة خليجية' },
+  { parts: [ph('Book.jpg','كتاب','Public domain'), 'ة'], answer: 'كتابة', cat: 'صور واقعية', hint2: 'كتاب + تاء مربوطة' },
+  { parts: [ph('Door.jpg','باب','CC BY-SA 3.0'), 'ا'], answer: 'بابا', cat: 'صور واقعية', hint2: 'باب + ألف، أول كلمة يقولها الطفل' },
+  { parts: [ph('Key.jpg','مفتاح','Public domain'), ph('Door.jpg','باب','CC BY-SA 3.0')], answer: 'مفتاح الباب', cat: 'صور واقعية', hint2: 'مفتاح + باب' },
+  { parts: [ph('Dates_fruit.jpg','تمر','CC BY-SA 4.0'), 'ة'], answer: 'تمرة', cat: 'صور واقعية', hint2: 'تمر + تاء مربوطة، حبة وحدة' },
+  { parts: [ph('Bananas.jpg','موز','CC BY-SA 2.5'), 'ة'], answer: 'موزة', cat: 'صور واقعية', hint2: 'موز + تاء مربوطة، حبة وحدة' },
+  { parts: [ph('Red_Apple.jpg','تفاح','CC BY 2.0'), 'ة'], answer: 'تفاحة', cat: 'صور واقعية', hint2: 'تفاح + تاء مربوطة، حبة وحدة' },
+  { parts: [ph('Moon.jpg','قمر','Public domain'), 'ية'], answer: 'قمرية', cat: 'صور واقعية', hint2: 'قمر + ية، نافذة مزخرفة' },
+  { parts: [ph('Lion.jpg','أسد','Public domain'), ph('Mountain.jpg','جبل','Public domain')], answer: 'أسد الجبل', cat: 'صور واقعية', hint2: 'أسد + جبل' },
+  { parts: [ph('Eye.jpg','عين','Public domain'), ph('Grapes.jpg','عنب','GFDL 1.2')], answer: 'عين وعنب', cat: 'صور واقعية', hint2: 'عين + عنب' },
+  { parts: [ph('Fire.jpg','نار','Public domain'), ph('Umbrella.jpg','مظلة','Public domain')], answer: 'نار ومظلة', cat: 'صور واقعية', hint2: 'نار + مظلة' },
 ]
 
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -392,11 +410,21 @@ export default function Takhmeen() {
                 {puzzle.parts.map((p, i) => (
                   <span key={i} className="flex items-center gap-3 sm:gap-5">
                     {i > 0 && <span className="text-4xl sm:text-5xl font-black">+</span>}
-                    <span className="text-7xl sm:text-8xl leading-none">{p}</span>
+                    {typeof p === 'string'
+                      ? <span className="text-7xl sm:text-8xl leading-none">{p}</span>
+                      : <span className="rounded-3xl border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] overflow-hidden bg-white">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.img} alt="صورة من معادلة اللغز" loading="lazy" decoding="async" className="w-32 h-32 sm:w-44 sm:h-44 object-cover" />
+                        </span>}
                   </span>
                 ))}
               </div>
               <p className="font-black mt-4 text-[#475569]">اقرأ من اليمين لليسار 👉 ادمج الأصوات</p>
+              {puzzle.parts.some((x) => typeof x !== 'string') && (
+                <p className="text-[11px] font-bold mt-2 opacity-70">📷 صور حقيقية: {puzzle.parts.filter((x): x is PhotoPart => typeof x !== 'string').map((c, i) => (
+                  <span key={i}>{i ? ' · ' : ''}<a href={c.source} target="_blank" rel="noreferrer" className="underline">مصدر الصورة</a> (Wikimedia Commons، {c.license})</span>
+                ))}</p>
+              )}
             </section>
 
             {solved ? (

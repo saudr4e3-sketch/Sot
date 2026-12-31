@@ -31,7 +31,7 @@ class MissingTest(unittest.TestCase):
         self.assertGreaterEqual(len(photos), 24)
         for p in photos:
             imgs = [x for x in p["parts"] if isinstance(x, dict)]
-            self.assertEqual(len(imgs), 2)
+            self.assertGreaterEqual(len(imgs), 1)  # صورة+صورة أو صورة+حرف (معادلة صوتية)
             for img in imgs:
                 self.assertIn("wikimedia.org", img["img"])
                 self.assertTrue(img["license"] and img["source"] and img["credit"])
