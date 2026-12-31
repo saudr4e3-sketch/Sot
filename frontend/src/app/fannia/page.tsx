@@ -1,5 +1,6 @@
 'use client'
 
+import GameArt from '@/components/GameArt'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
@@ -221,7 +222,7 @@ export default function HessaFannia() {
       <SocialPresence game="حصة الفنية" />
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-black">🎨 حصة الفنية</h1>
+          <h1 className="text-3xl font-black"><span className="inline-flex items-center gap-3"><GameArt kind="fannia" size={54} />حصة الفنية</span></h1>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] !px-4 !py-2`}>☕ جلسة حنكة</Link>
         </div>
         <p className="font-bold text-white/85">٦ جولات بالتناوب: الرسام تجيه أربع كلمات يختار وحدة ويرسمها، وإذا ما عجبته يبدّلها بأربع بديلة جديدة كليًا فرصة أخيرة. خويك يكتب التقريبي ويكفي، وحرف ينكشف مجانًا كل ٣٠ ثانية.</p>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
 import SocialPresence from '@/components/SocialPresence'
+import GameArt from '@/components/GameArt'
 import {
   ChevronDown,
   TrendingUp,
@@ -425,19 +426,19 @@ export default function Home() {
     }
     const demo = (path: string) => { guest(); router.push(path) }
     const games = [
-      { e: '💰', t: 'مزاد المحنكين', d: 'زايد على النجوم والمحاكاة تحسم', path: '/mazad', c: 'bg-[#FFC800]' },
-      { e: '🖼️', t: 'تحدي الصور', d: 'شوف صورة خصمك وخمّن صورتك', path: '/picture', c: 'bg-[#38BDF8]' },
-      { e: '🧩', t: 'تخمين الصور', d: 'ادمج الأصوات وطلّع الكلمة', path: '/takhmeen', c: 'bg-[#22C55E]' },
-      { e: '🎨', t: 'حصة الفنية', d: 'ارسم وخمّن بالتناوب', path: '/fannia', c: 'bg-[#FF4D8D]' },
-      { e: '🕵️', t: 'مين المحتال؟', d: 'الكل يعرف الكلمة إلا واحد', path: '/imposter', c: 'bg-[#7C3AED] text-white' },
-      { e: '🧺', t: 'بسطة: حروف مع سعود وشنكرة وفيود', d: 'ألعاب الجمعات والرمضان بثلاثتها', path: '/basta', c: 'bg-[#0E7C7B] text-white' },
-      { e: '⭐', t: 'تحنيكة', d: 'فريقان وأكبر 6 إجابات ونقاط معكوسة', path: '/tahneeka', c: 'bg-[#C05621] text-white' },
+      { e: 'mazad', t: 'مزاد المحنكين', d: 'زايد على النجوم والمحاكاة تحسم', path: '/mazad', c: 'bg-[#FFC800]' },
+      { e: 'picture', t: 'تحدي الصور', d: 'شوف صورة خصمك وخمّن صورتك', path: '/picture', c: 'bg-[#38BDF8]' },
+      { e: 'takhmeen', t: 'تخمين الصور', d: 'ادمج الأصوات وطلّع الكلمة', path: '/takhmeen', c: 'bg-[#22C55E]' },
+      { e: 'fannia', t: 'حصة الفنية', d: 'ارسم وخمّن بالتناوب', path: '/fannia', c: 'bg-[#FF4D8D]' },
+      { e: 'imposter', t: 'مين المحتال؟', d: 'الكل يعرف الكلمة إلا واحد', path: '/imposter', c: 'bg-[#7C3AED] text-white' },
+      { e: 'basta', t: 'بسطة: حروف مع سعود وشنكرة وفيود', d: 'ألعاب الجمعات والرمضان بثلاثتها', path: '/basta', c: 'bg-[#0E7C7B] text-white' },
+      { e: 'tahneeka', t: 'تحنيكة', d: 'فريقان وأكبر 6 إجابات ونقاط معكوسة', path: '/tahneeka', c: 'bg-[#C05621] text-white' },
     ]
     return (
       <main className="min-h-screen text-white p-4" dir="rtl" style={{ background: 'linear-gradient(45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), linear-gradient(-45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), #0B2A6B', backgroundSize: '44px 44px' }}>
         <div className="max-w-5xl mx-auto space-y-5 py-6">
           <div className="text-center space-y-2">
-            <p className="text-6xl">☕</p>
+            <div className="flex justify-center"><GameArt kind="hanka" size={88} /></div>
             <h1 className="text-5xl font-black">جلسة حنكة</h1>
             <p className="font-bold text-white/85">العب الحين كضيف ضد البوت، بدون حساب ولا كلمة مرور. الحساب بس لحفظ نقاطك وأصدقائك وصدارتك.</p>
           </div>
@@ -450,7 +451,7 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {games.map((g, gi) => (
               <div key={g.path} className={`${gi % 2 ? 'rotate-1' : '-rotate-1'} hover:rotate-0 transition-transform rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-5 text-[#0B1E4B] ${g.c}`}>
-                <p className="text-5xl">{g.e}</p>
+                <GameArt kind={g.e} size={76} />
                 <h2 className="text-3xl font-black mt-2">{g.t}</h2>
                 <p className="font-bold mt-1">{g.d}</p>
                 <button type="button" onClick={() => demo(g.path)}
@@ -487,7 +488,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="text-3xl">☕</div>
+              <GameArt kind="hanka" size={46} />
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
                   جلسة حنكة
@@ -850,23 +851,23 @@ export default function Home() {
               {intent && <p className="font-black text-[#FFC800]">{intent === 'group' ? 'نبرز لك تخمين الصور وحصة الفنية للجمعة 👇' : intent === 'duo' ? 'نبرز لك المزاد وتحدي الصور وحصة الفنية 👇' : 'نبرز لك تخمين الصور الفردي وتحدي اليوم 👇'}</p>}
             </div>
             <div className="relative h-52 sm:h-64 motion-safe:animate-pulse" aria-hidden="true">
-              {[['🔨⚽', '#FFC800', '-rotate-6', 'right-0'], ['🖼️❓', '#FF4D8D', 'rotate-3', 'right-1/4'], ['🧩➕', '#22C55E', '-rotate-3', 'left-1/4'], ['🎨🖌️', '#7C3AED', 'rotate-6', 'left-0']].map(([icon, bg, rot, pos], i) => (
+              {[['mazad', '#FFC800', '-rotate-6', 'right-0'], ['picture', '#FF4D8D', 'rotate-3', 'right-1/4'], ['takhmeen', '#22C55E', '-rotate-3', 'left-1/4'], ['fannia', '#7C3AED', 'rotate-6', 'left-0']].map(([icon, bg, rot, pos], i) => (
                 <div key={i} className={`absolute top-${i % 2 ? '8' : '2'} ${pos} ${rot} w-28 h-40 sm:w-36 sm:h-52 rounded-3xl border-[3px] border-[#06122E] shadow-[0_8px_0_#06122E] flex items-center justify-center text-5xl sm:text-6xl`}
-                  style={{ background: `repeating-linear-gradient(45deg, ${bg}, ${bg} 14px, rgba(255,255,255,.18) 14px, rgba(255,255,255,.18) 28px)` }}>{icon}</div>
+                  style={{ background: `repeating-linear-gradient(45deg, ${bg}, ${bg} 14px, rgba(255,255,255,.18) 14px, rgba(255,255,255,.18) 28px)` }}><GameArt kind={icon} size={96} /></div>
               ))}
             </div>
           </div>
           <h2 id="games" className="text-2xl sm:text-3xl font-black mb-4">🎮 ألعاب الجلسة</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFC800] text-[#0B1E4B] shadow-[0_6px_0_#06122E] p-5 ${intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🔨⚽</p>
+              <div className="mb-2"><GameArt kind="mazad" size={68} /></div>
               <h3 className="text-2xl font-black">مزاد المحنكين</h3>
               <p className="font-bold mt-1">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها.</p>
               <p className="text-xs font-black opacity-80 mt-1">لاعبان · ضد خويك أو البوت · ٩ جولات</p>
               <a href="/mazad" className="inline-block mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">العب المزاد</a>
             </div>
             <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FF4D8D] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🖼️❓</p>
+              <div className="mb-2"><GameArt kind="picture" size={68} /></div>
               <h3 className="text-2xl font-black">تحدي الصور</h3>
               <p className="font-bold mt-1">شوف صورة خصمك واسأله لين تخمن صورتك، والحكم يراقب الكذب.</p>
               <p className="text-xs font-black opacity-80 mt-1">لاعبان · أسئلة وتخمين · حكم يراقب الصدق</p>
@@ -874,7 +875,7 @@ export default function Home() {
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحدي الصور</button>
             </div>
             <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#22C55E] text-white shadow-[0_6px_0_#06122E] p-5 ${intent !== '' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🧩➕</p>
+              <div className="mb-2"><GameArt kind="takhmeen" size={68} /></div>
               <h3 className="text-2xl font-black">تخمين الصور</h3>
               <p className="font-bold mt-1">عناصر بينها +، ادمج أصواتها تطلع الكلمة. جماعي وفردي.</p>
               <p className="text-xs font-black opacity-80 mt-1">فردي أو فريقين · تلميحات تنقص النقاط</p>
@@ -882,7 +883,7 @@ export default function Home() {
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تخمين الصور</button>
             </div>
             <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#7C3AED] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' || intent === 'duo' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🎨🖌️</p>
+              <div className="mb-2"><GameArt kind="fannia" size={68} /></div>
               <h3 className="text-2xl font-black">حصة الفنية</h3>
               <p className="font-bold mt-1">اختر كلمة من أربع وارسمها، وخويك يكتب التقريبي.</p>
               <p className="text-xs font-black opacity-80 mt-1">لاعبان · رسم مباشر · ٦ جولات</p>
@@ -890,7 +891,7 @@ export default function Home() {
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب حصة الفنية</button>
             </div>
             <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#111827] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🕵️🤫</p>
+              <div className="mb-2"><GameArt kind="imposter" size={68} /></div>
               <h3 className="text-2xl font-black">مين المحتال؟</h3>
               <p className="font-bold mt-1">الكل يعرف الكلمة السرية إلا محتال توصله كلمة قريبة. لمّحوا وصوّتوا واكشفوه!</p>
               <p className="text-xs font-black opacity-80 mt-1">٣-٨ لاعبين · شاشة وحدة أو أونلاين أو بوتات · جولة انتقام</p>
@@ -898,12 +899,20 @@ export default function Home() {
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب مين المحتال؟</button>
             </div>
             <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFF6E9] text-[#17233B] shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
-              <p className="text-4xl mb-2">🧺🔤🎭🏆</p>
+              <div className="mb-2"><GameArt kind="basta" size={68} /></div>
               <h3 className="text-2xl font-black">بسطة</h3>
               <p className="font-bold mt-1">حروف مع سعود وشنكرة وفيود: ألعاب الجمعات ورمضان، شاشة عرض وجوالات وبوتات.</p>
               <p className="text-xs font-black opacity-80 mt-1">٣ ألعاب · ضيف أو شلة أو جهاز واحد · كود وباركود</p>
               <button type="button" onClick={() => router.push('/basta')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#0E7C7B] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">افتح بسطة</button>
+            </div>
+            <div className={`-rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#FFF1D6] text-[#17233B] shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
+              <div className="mb-2"><GameArt kind="tahneeka" size={68} /></div>
+              <h3 className="text-2xl font-black">تحنيكة</h3>
+              <p className="font-bold mt-1">فريقان يختاران ٥ فئات، أكبر ٦ إجابات، ونقاط معكوسة ١٠٠–٦٠٠.</p>
+              <p className="text-xs font-black opacity-80 mt-1">فريقان · ٥ جولات · إجابة مميزة مضاعفة</p>
+              <button type="button" onClick={() => router.push('/tahneeka')}
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#C05621] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحنيكة</button>
             </div>
           </div>
 
@@ -973,18 +982,18 @@ export default function Home() {
           <p className="text-center font-bold text-white/85 mt-2">كل لعبة عندنا مقابل شبيهتها الاحترافية، بروحها وتصميمها القريب وبكودنا وأصولنا وبياناتنا الأصلية.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-6">
             {[
-              ['حروف مع سعود','/basta?game=huroof','حروف مع عزيز + خمن حروف وأرقام','خلية سداسية وجرس وتوصيل حافتين'],
-              ['مزاد المحنكين','/mazad','ألعاب المزاد وكلك','مزايدة حية ومحاكاة نهائية'],
-              ['تحدي الصور','/picture','تحدي الصور مع أبو عمر','فك الصورة وتخمين وحكم يشرح'],
-              ['تخمين الصور','/takhmeen','خمن','ريبوس أصوات وتلميحات تنقص النقاط'],
-              ['شنكرة','/basta?game=shankara','ألعاب الخداع الجماعية','جواب غلط مقنع وتصويت وكشف متدرج'],
-              ['فيود','/basta?game=feud','فيود العائلة','أشهر إجابات وثلاث غلطات وسرقة بنك'],
-              ['حصة الفنية','/fannia','ارسم وخمّن','اختيار كلمة ورسم مباشر وتخمين'],
-              ['مين المحتال؟','/imposter','مين المحتال','كلمة سرية وتلميح وتصويت وكشف'],
-              ['تحنيكة','/tahneeka','قلها','أكبر 6 إجابات ونقاط معكوسة'],
-            ].map(([t,href,like,d])=>(
+              ['حروف مع سعود','/basta?game=huroof','huroof',,'حروف مع عزيز + خمن حروف وأرقام','خلية سداسية وجرس وتوصيل حافتين'],
+              ['مزاد المحنكين','/mazad','mazad',,'ألعاب المزاد وكلك','مزايدة حية ومحاكاة نهائية'],
+              ['تحدي الصور','/picture','picture',,'تحدي الصور مع أبو عمر','فك الصورة وتخمين وحكم يشرح'],
+              ['تخمين الصور','/takhmeen','takhmeen',,'خمن','ريبوس أصوات وتلميحات تنقص النقاط'],
+              ['شنكرة','/basta?game=shankara','shankara',,'ألعاب الخداع الجماعية','جواب غلط مقنع وتصويت وكشف متدرج'],
+              ['فيود','/basta?game=feud','feud',,'فيود العائلة','أشهر إجابات وثلاث غلطات وسرقة بنك'],
+              ['حصة الفنية','/fannia','fannia',,'ارسم وخمّن','اختيار كلمة ورسم مباشر وتخمين'],
+              ['مين المحتال؟','/imposter','imposter',,'مين المحتال','كلمة سرية وتلميح وتصويت وكشف'],
+              ['تحنيكة','/tahneeka','tahneeka',,'قلها','أكبر 6 إجابات ونقاط معكوسة'],
+            ].map(([t,href,kind,like,d])=>(
               <a key={t} href={href} className="rounded-3xl border-[3px] border-[#160F2E] bg-[#FFF8E8] text-[#160F2E] p-4 shadow-[0_5px_0_#160F2E] hover:-translate-y-0.5 transition-transform">
-                <p className="text-xl font-black">{t} <span className="text-[#7C3AED]">↔</span> {like}</p>
+                <div className="flex items-center gap-3"><GameArt kind={kind || 'games'} size={52} /><p className="text-xl font-black">{t} <span className="text-[#7C3AED]">↔</span> {like}</p></div>
                 <p className="font-bold mt-1">{d}</p>
               </a>
             ))}

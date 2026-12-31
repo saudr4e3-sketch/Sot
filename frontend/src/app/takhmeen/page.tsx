@@ -1,5 +1,6 @@
 'use client'
 
+import GameArt from '@/components/GameArt'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
@@ -343,7 +344,7 @@ export default function Takhmeen() {
       <div className="max-w-6xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-black">🧩 تخمين الصور</h1>
+            <h1 className="text-3xl sm:text-4xl font-black"><span className="inline-flex items-center gap-3"><GameArt kind="takhmeen" size={54} />تخمين الصور</span></h1>
             <p className="text-sm text-white/80 font-bold">عناصر بينها +، اقرأها من اليمين وادمج الأصوات تطلع الكلمة!</p>
           </div>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
