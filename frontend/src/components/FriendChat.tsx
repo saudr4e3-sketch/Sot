@@ -79,7 +79,11 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
     if (!r.ok || !r.body) throw new Error('stream')
     const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
     for (;;) {
-      const { done, value } = await reader.read()
+      // مراقب: بث صامت أكثر من 15 ثانية (نبضة كل 10) = انقطع بصمت، أعد الاتصال
+      const { done, value } = await Promise.race([
+        reader.read(),
+        new Promise<any>((_, rej) => setTimeout(() => rej(new Error('stream-stale')), 15000)),
+      ])
       if (done) break
       buf += dec.decode(value, { stream: true })
       let i
@@ -95,14 +99,20 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
     // البث يرسل الحالة الأولى فورًا، فلا تحميل مكرر ينافسه
     const ctrl = new AbortController()
     let alive = true
-    ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; load(); await new Promise((r) => setTimeout(r, 1500)) } } })()
-    const t = setInterval(load, 30000)
+    ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; load(); await new Promise((r) => setTimeout(r, 800)) } } })()
+    const t = setInterval(load, 10000)
+    // رجوع للصفحة/الاتصال يجلب الجديد فورًا بدل انتظار البث المعلّق
+    const wake = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('focus', wake); window.addEventListener('online', wake)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
       alive = false; ctrl.abort()
       clearInterval(t); document.removeEventListener('keydown', onKey)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('focus', wake); window.removeEventListener('online', wake)
       document.body.style.overflow = ''
       call('/friends/chat/typing', { typing: false }).catch(() => {})
     }
