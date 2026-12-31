@@ -237,7 +237,7 @@ export default function Tahneeka() {
                   myTurn ? (
                     <div className="space-y-3">
                       <div className="flex gap-2 max-w-lg mx-auto">
-                        <input type="text" value={guess} maxLength={80} placeholder="اكتب إجابتك…"
+                        <input data-game-kb="text" readOnly inputMode="none" type="text" value={guess} maxLength={80} placeholder="اكتب إجابتك…"
                           onChange={(e) => setGuess(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter' && guess.trim()) { call(`/tahneeka/${state.code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }}
                           className="flex-1 min-w-0 rounded-full border-[3px] px-4 py-3 font-black text-center text-[#17233B]" style={{ borderColor: INK }} />

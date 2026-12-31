@@ -163,7 +163,7 @@ export default function Imposter() {
             {local.step === 'clue' && (<>
               <p className="font-black text-xl">تلميح {local.names[local.idx]} ✍️ (تلميح واحد، لا تقول الكلمة)</p>
               <div className="flex gap-2">
-                <input type="text" value={clue} maxLength={80} onChange={(e) => setClue(e.target.value)}
+                <input data-game-kb="text" readOnly inputMode="none" type="text" value={clue} maxLength={80} onChange={(e) => setClue(e.target.value)}
                   className="flex-1 min-w-0 text-lg font-black text-center" placeholder="تلميحك حول الكلمة" />
                 <button type="button" onClick={() => { if (clue.trim()) { setLocal({ ...local, clues: { ...local.clues, [local.names[local.idx]]: clue.trim() } }); setClue(''); setTimeout(localNext, 0) } }}
                   className={`${btn} bg-[#22C55E] text-white`}>ثبّت</button>
@@ -182,7 +182,7 @@ export default function Imposter() {
             {local.step === 'guess' && (<>
               <p className="font-black text-xl">انكشفت يا {local.names[local.imposter]}! خمّن الكلمة الأصلية واسرق الفوز 🕵️</p>
               <div className="flex gap-2">
-                <input type="text" value={guess} maxLength={80} onChange={(e) => setGuess(e.target.value)}
+                <input data-game-kb="word" readOnly inputMode="none" type="text" value={guess} maxLength={80} onChange={(e) => setGuess(e.target.value)}
                   className="flex-1 min-w-0 text-lg font-black text-center" placeholder="الكلمة الأصلية؟" />
                 <button type="button" onClick={localGuess} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>خمّن</button>
               </div>
@@ -223,7 +223,7 @@ export default function Imposter() {
               {Object.entries(state.clues).map(([n, c]: any) => <p key={n} className="font-bold">{n}: {c}</p>)}
               {!state.clued.includes(me) && (
                 <div className="flex gap-2">
-                  <input type="text" value={clue} maxLength={80} onChange={(e) => setClue(e.target.value)}
+                  <input data-game-kb="text" readOnly inputMode="none" type="text" value={clue} maxLength={80} onChange={(e) => setClue(e.target.value)}
                     className="flex-1 min-w-0 text-lg font-black text-center" placeholder="تلميحك حول الكلمة" />
                   <button type="button" onClick={async () => { if (await call(`/imposter/${state.code}/clue`, { name: me, text: clue })) setClue('') }}
                     className={`${btn} bg-[#22C55E] text-white`}>ثبّت تلميحي</button>
@@ -246,7 +246,7 @@ export default function Imposter() {
               <p className="font-black text-xl">انكشف المحتال {state.imposter}! يخمّن الكلمة ويسرق الفوز 🕵️</p>
               {state.my_role === 'imposter' && (
                 <div className="flex gap-2">
-                  <input type="text" value={guess} maxLength={80} onChange={(e) => setGuess(e.target.value)}
+                  <input data-game-kb="word" readOnly inputMode="none" type="text" value={guess} maxLength={80} onChange={(e) => setGuess(e.target.value)}
                     className="flex-1 min-w-0 text-lg font-black text-center" placeholder="الكلمة الأصلية؟" />
                   <button type="button" onClick={async () => { if (await call(`/imposter/${state.code}/guess`, { name: me, text: guess })) setGuess('') }}
                     className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>خمّن واسرق</button>

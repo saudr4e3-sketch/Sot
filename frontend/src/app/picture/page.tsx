@@ -333,7 +333,7 @@ export default function PictureChallenge() {
                 </div>
                 <p className="font-black pt-1">🎯 أو خمّن صورتك الحين (القريب يكفي):</p>
                 <div className="flex gap-2">
-                  <input type="text" value={guessText} maxLength={80} placeholder="مثال: مصباح"
+                  <input data-game-kb="word" readOnly inputMode="none" type="text" value={guessText} maxLength={80} placeholder="مثال: مصباح"
                     onChange={(e) => setGuessText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && guessText.trim()) { call(`/picture/${code}/guess`, { name: name.trim(), text: guessText.trim() }); setGuessText('') } }}
                     className="flex-1 min-w-0 text-[#0B1E4B] font-black" />
@@ -360,7 +360,7 @@ export default function PictureChallenge() {
                 ))}
               </div>
               <div className="flex gap-2">
-                <input type="text" value={chatText} maxLength={300} placeholder="اكتب سؤالك أو كلامك…"
+                <input data-game-kb="text" readOnly inputMode="none" type="text" value={chatText} maxLength={300} placeholder="اكتب سؤالك أو كلامك…"
                   onChange={(e) => setChatText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && chatText.trim()) { call(`/picture/${code}/chat`, { name: name.trim(), text: chatText.trim() }); setChatText('') } }}
                   className="flex-1 min-w-0 text-[#0B1E4B]" />

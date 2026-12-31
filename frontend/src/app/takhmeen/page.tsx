@@ -455,7 +455,7 @@ export default function Takhmeen() {
                 {hintTexts.slice(0, hints).map((h, i) => (
                   <p key={i} className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2">💡 {h}</p>
                 ))}
-                <input type="text" value={guess} maxLength={60} placeholder="وش الكلمة؟ اكتب إجابتك…"
+                <input data-game-kb="word" readOnly inputMode="none" type="text" value={guess} maxLength={60} placeholder="وش الكلمة؟ اكتب إجابتك…"
                   onChange={(e) => setGuess(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && mode === 'solo') submit('solo') }}
                   className="w-full text-[#0B1E4B] text-lg font-black text-center" />
