@@ -34,7 +34,7 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
     if (!v) return
     setLastSent(v); setCount((c) => c + 1); onSubmit?.()
   }
-  const keyCls = (ch: string) => `min-h-[44px] min-w-[40px] flex-1 rounded-xl border-2 border-[#17233B] font-black text-lg shadow-[0_3px_0_#17233B] active:translate-y-0.5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#FFC93C] ${used.has(ch) ? 'bg-[#2EC4B6] text-[#17233B]' : 'bg-white text-[#17233B]'}`
+  const keyCls = (ch: string) => `min-h-[46px] min-w-0 flex-1 px-0 rounded-[10px] border-2 border-[#17233B] font-black text-[17px] leading-none shadow-[0_3px_0_#17233B] active:translate-y-0.5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#FFC93C] ${used.has(ch) ? 'bg-[#2EC4B6] text-[#17233B]' : 'bg-white text-[#17233B]'}`
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return
     const keys = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('button[data-kb]') || [])
@@ -53,15 +53,15 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
 
   return (
     <div ref={root} dir="rtl" onKeyDown={onKeyDown} role="group" aria-label="كيبورد إجابات عربي داخل اللعبة"
-      className="rounded-3xl border-[3px] border-[#17233B] bg-[#24104D] p-2 space-y-1.5 shadow-[0_6px_0_#17233B]">
+      className="w-full max-w-full overflow-hidden rounded-3xl border-[3px] border-[#17233B] bg-[#24104D] p-1.5 space-y-1 shadow-[0_6px_0_#17233B]">
       {variants && (
-        <div className="flex gap-1.5" aria-label="متغيرات الحرف">
+        <div className="flex gap-1" aria-label="متغيرات الحرف">
           {variants.map((ch) => <button key={ch} type="button" data-kb className={keyCls(ch)} onMouseDown={(e) => e.preventDefault()} onClick={() => { press(ch); setVariants(null) }}>{ch}</button>)}
           <button type="button" className={keyCls('')} onClick={() => setVariants(null)}>إغلاق</button>
         </div>
       )}
       {[NUMBERS, ...ROWS].map((row, i) => (
-        <div key={i} className="flex gap-1.5">
+        <div key={i} className="flex gap-1">
           {row.map((ch) => (
             <button key={ch} type="button" data-kb aria-label={used.has(ch) ? `${ch} مستخدم` : ch} className={keyCls(ch)}
               {...longProps(ch)} onMouseDown={(e) => e.preventDefault()} onClick={() => press(ch)}>
@@ -70,12 +70,12 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
           ))}
         </div>
       ))}
-      <div className="flex gap-1.5" dir="rtl">
-        <button type="button" data-kb className="min-h-[44px] flex-1 rounded-xl border-2 border-[#17233B] bg-[#FF6B4A] text-white font-black shadow-[0_3px_0_#17233B]"
-          aria-label="حذف آخر حرف" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(value.slice(0, -1))}>حذف</button>
-        <button type="button" data-kb className="min-h-[44px] flex-[3] rounded-xl border-2 border-[#17233B] bg-white text-[#17233B] font-black shadow-[0_3px_0_#17233B]"
+      <div className="flex gap-1" dir="rtl">
+        <button type="button" data-kb className="min-h-[46px] min-w-0 flex-[1.4] rounded-[10px] border-2 border-[#17233B] bg-[#FF6B4A] text-white font-black shadow-[0_3px_0_#17233B]"
+          aria-label="حذف آخر حرف" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(value.slice(0, -1))}>⌫ حذف</button>
+        <button type="button" data-kb className="min-h-[46px] min-w-0 flex-[4] rounded-[10px] border-2 border-[#17233B] bg-white text-[#17233B] font-black shadow-[0_3px_0_#17233B]"
             aria-label="مسافة" onMouseDown={(e) => e.preventDefault()} onClick={() => press(' ')}>مسافة</button>
-        <button type="button" data-kb className="min-h-[44px] flex-1 rounded-xl border-2 border-[#17233B] bg-[#16A34A] text-white font-black shadow-[0_3px_0_#17233B]"
+        <button type="button" data-kb className="min-h-[46px] min-w-0 flex-[1.4] rounded-[10px] border-2 border-[#17233B] bg-[#16A34A] text-white font-black shadow-[0_3px_0_#17233B]"
           aria-label="إرسال الإجابة" onMouseDown={(e) => e.preventDefault()} onClick={send}>إرسل</button>
       </div>
     </div>

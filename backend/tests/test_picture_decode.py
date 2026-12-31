@@ -70,6 +70,12 @@ class PictureDecodeTest(unittest.TestCase):
         state = asyncio.run(decode_state(code, "أ"))["data"]
         self.assertEqual(state["code"], code)
 
+    def test_closeness_feedback_without_reveal(self):
+        from app.picture_decode import closeness, PUZZLES
+        first = PUZZLES[0]
+        self.assertEqual(closeness(first["answer"].split()[0], first), "near")
+        self.assertEqual(closeness("طائرة ورقية بعيدة", first), "far")
+
     def test_hidden_mode_bank_untouched(self):
         self.assertGreaterEqual(len(BANK), 341)
 

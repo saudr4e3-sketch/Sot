@@ -91,6 +91,8 @@ export default function PictureDecode({ name }: { name: string }) {
   const [room, setRoom] = useState<any>(null)
   const [joinCode, setJoinCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [streak, setStreak] = useState(0)
   const [displayCode, setDisplayCode] = useState('')
   const timerRef = useRef<any>(null)
 
@@ -134,7 +136,7 @@ export default function PictureDecode({ name }: { name: string }) {
     finally { setBusy(false) }
   }
 
-  const openPuzzle = (p: any) => { setPuzzle(p); setGuess(''); setHints([]); setSolved(null); setMsg('') }
+  const openPuzzle = (p: any) => { setPuzzle(p); setGuess(''); setHints([]); setSolved(null); setMsg(''); setAttempts(0) }
   const soloHint = () => act(async () => {
     const d = await fetchTimeout('/picture/decode/hint', { puzzle_id: puzzle.id, level: hints.length + 1 })
     if (d) setHints([...hints, d.hint])
@@ -143,12 +145,12 @@ export default function PictureDecode({ name }: { name: string }) {
     const d = await fetchTimeout('/picture/decode/guess', { puzzle_id: puzzle.id, text: guess.trim(), hints_used: hints.length, seconds_left: seconds })
     if (!d) return
     if (d.correct) {
-      setSolved(d)
+      setSolved(d); setStreak((v) => v + 1)
       const stars = hints.length === 0 ? 3 : hints.length <= 2 ? 2 : 1
       const next = { ...progress, [puzzle.id]: Math.max(progress[puzzle.id] || 0, stars) }
       setProgress(next)
       try { localStorage.setItem('decode-progress', JSON.stringify(next)) } catch { /* */ }
-    } else { setMsgKind('wrong'); setMsg('❌ جواب خطأ (مو عطل): قرّب أكثر… جرّب بديل أو تلميح 💡') }
+    } else { setAttempts((v) => v + 1); setMsgKind('wrong'); setMsg(d.closeness === 'near' ? '🔥 قرّبت جدًا! بدّل كلمة أو حرف وجرّب ثاني' : '❌ بعيد شوي: اقرأ الصور من اليمين لليسار وادمج الأصوات، أو خذ تلميح 💡') }
   })
 
   const needName = () => {
@@ -231,7 +233,7 @@ export default function PictureDecode({ name }: { name: string }) {
         <div className={`${card} bg-[#FFF8E8] text-[#0B1E4B] space-y-4`}>
           <div className="flex items-center justify-between gap-2">
             <span className="rounded-full bg-[#A855F7] text-white font-black px-3 py-1 border-[3px] border-[#06122E]">{puzzle.cat}</span>
-            <span className="font-black">⏱️ {seconds} · نقاط السرعة تنقص مع الوقت</span>
+            <span className="font-black">⏱️ {seconds} · 🏆 {Math.max(10, 100 - 15 * hints.length) + Math.min(50, seconds)} نقطة الآن{streak > 1 ? ` · 🔥 سلسلة ${streak}` : ''}{attempts ? ` · محاولات ${attempts}` : ''}</span>
           </div>
           <Equation parts={puzzle.parts} />
           <Slots slots={puzzle.slots} guess={guess} />
@@ -240,7 +242,10 @@ export default function PictureDecode({ name }: { name: string }) {
             <div className="text-center space-y-3">
               <p className="font-black text-3xl text-[#16A34A]">✅ {solved.answer} · +{solved.points} نقطة</p>
               <p className="font-bold">{solved.explain}</p>
-              <button type="button" onClick={() => setPuzzle(null)} className={`${btn} bg-[#22C55E] text-white`}>🗺️ رجوع للخريطة</button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {(() => { const list = bank.puzzles.filter((x: any) => x.cat === puzzle.cat); const nxt = list[list.findIndex((x: any) => x.id === puzzle.id) + 1]; return nxt ? <button type="button" onClick={() => openPuzzle(nxt)} className={`${btn} bg-[#F97316] text-white`}>▶️ اللغز التالي</button> : null })()}
+                <button type="button" onClick={() => setPuzzle(null)} className={`${btn} bg-[#22C55E] text-white`}>🗺️ رجوع للخريطة</button>
+              </div>
             </div>
           ) : (
             <>

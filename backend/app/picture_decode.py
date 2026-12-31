@@ -280,6 +280,20 @@ def matches(guess, puzzle):
     return False
 
 
+def closeness(guess, puzzle):
+    """إيقاع الحلقات: تغذية فورية قرّبت/بعيد دون كشف أي حرف من الجواب."""
+    g = _norm(guess).replace(" ", "")
+    if not g:
+        return "far"
+    for name in [puzzle["answer"]] + puzzle["aliases"]:
+        n = _norm(name).replace(" ", "")
+        if g[:2] == n[:2] or g in n or n in g:
+            return "near"
+        if len(n) >= 5 and _edit_dist(g, n, 4) <= 4:
+            return "near"
+    return "far"
+
+
 def hint_text(puzzle, level):
     answer = puzzle["answer"]
     if level <= 1:
@@ -331,7 +345,7 @@ async def decode_guess(body: GuessIn):
     if not p:
         raise HTTPException(404, "اللغز غير موجود")
     ok = matches(body.text, p)
-    return {"success": True, "data": {"correct": ok,
+    return {"success": True, "data": {"correct": ok, "closeness": "exact" if ok else closeness(body.text, p),
             "points": points_for(body.hints_used, body.seconds_left) if ok else 0,
             "answer": p["answer"] if ok else None, "explain": p["explain"] if ok else None}}
 
