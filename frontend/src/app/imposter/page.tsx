@@ -10,6 +10,7 @@ const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] sha
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 
 export default function Imposter() {
+  const [discuss,setDiscuss]=useState(0)
   const [name, setName] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [state, setState] = useState<any>(null)
@@ -112,6 +113,7 @@ export default function Imposter() {
           </div>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">🗣️ مؤقت نقاش وكشف: {discuss>0?`${discuss} ثانية`:'جاهز'}</p><div className="flex justify-center gap-2"><button type="button" className={`${btn} bg-[#ffc93c] text-[#160f2e]`} onClick={()=>{setDiscuss(60);const t=setInterval(()=>setDiscuss(v=>{if(v<=1){clearInterval(t);return 0}return v-1}),1000)}}>ابدأ نقاش ٦٠ ثانية</button><button type="button" className={`${btn} bg-white text-[#160f2e]`} onClick={()=>setDiscuss(0)}>إيقاف</button></div><p className="text-sm font-bold text-white/80">الأدوار سرية، التلميحات علنية، والتصويت سري ثم الكشف.</p></section>
         {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{error}</p>}
 
         {!state && !local && (

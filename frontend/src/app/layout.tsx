@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "@/styles/globals.css";
+import PlatformChrome from "@/components/PlatformChrome";
 
 export const metadata: Metadata = {
-  title: "جلسة حنكة | مزاد المحنكين وتحدي الصور وتخمين الصور",
-  description: "جلسة حنكة: ثلاث ألعاب مع خوياك، مزاد المحنكين وتحدي الصور وتخمين الصور",
+  title: "جلسة حنكة | ألعاب الجمعات",
+  description: "جلسة حنكة: مزاد وحروف وشنكرة وفيود وصور وفنية ومحتال وتحنيكة مع خوياك",
 };
 
 export default function RootLayout({
@@ -13,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body>{children}</body>
+      <body>{children}<PlatformChrome /></body>
     </html>
   );
 }
