@@ -260,7 +260,7 @@ export default function HessaFannia() {
                   <div key={wi} className="space-y-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={mem.shots[wi]} alt="رسمة" className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white" />
-                    <input value={mem.answers[wi] || ''} placeholder="وش هذي؟" maxLength={40}
+                    <input data-game-kb="word" readOnly inputMode="none" value={mem.answers[wi] || ''} placeholder="وش هذي؟" maxLength={40}
                       onChange={(e) => setMem({ ...mem, answers: { ...mem.answers, [wi]: e.target.value } })} className="w-full" />
                     {mem.score != null && <p className="font-black text-sm">{normMem(mem.answers[wi] || '') === normMem(mem.words[wi]) ? '✅ صح' : `❌ كانت: ${mem.words[wi]}`}</p>}
                   </div>
@@ -358,7 +358,7 @@ export default function HessaFannia() {
                 )}
                 {!isDrawer && (
                   <div className="flex gap-2">
-                    <input value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="وش رسم؟ اكتب التقريبي…"
+                    <input data-game-kb="text" readOnly inputMode="none" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="وش رسم؟ اكتب التقريبي…"
                       maxLength={80} className="flex-1 min-w-0"
                       onKeyDown={async (e) => { if (e.key === 'Enter' && guess.trim()) { await call(`/fannia/${code}/guess`, { name: me, text: guess.trim() }); setGuess('') } }} />
                     <button type="button" className={`${btn} bg-[#22C55E] text-white`}

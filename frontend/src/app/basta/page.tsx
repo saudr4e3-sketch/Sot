@@ -400,7 +400,7 @@ export default function Basta() {
                             </button>
                             {view === 'host' && g.question.answer && <p className="font-black bg-white rounded-full py-1">الجواب عندك يا مقدّم: {g.question.answer}</p>}
                             {view !== 'display' && <div className="flex gap-2 max-w-md mx-auto w-full">
-                              <input type="text" value={text} onChange={(e) => setText(e.target.value)}
+                              <input data-game-kb="text" readOnly inputMode="none" type="text" value={text} onChange={(e) => setText(e.target.value)}
                                 placeholder={`جواب فريق ${g.answering + 1} يبدأ بحرف ${g.letters[g.cell]}`}
                                 onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam })).then((r:any)=>{ if(r) setText('') }) } }}
                                 className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
@@ -573,7 +573,7 @@ export default function Basta() {
                     g.my_fake
                       ? <p className="font-black">أرسلت: «{g.my_fake}» — ننتظر الباقين 🎭</p>
                       : <div className="flex gap-2 max-w-md mx-auto">
-                          <input type="text" value={text} maxLength={60} onChange={(e) => setText(e.target.value)}
+                          <input data-game-kb="text" readOnly inputMode="none" type="text" value={text} maxLength={60} onChange={(e) => setText(e.target.value)}
                             placeholder="جواب غلط مقنع يشنكرهم"
                             onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('write', { text })).then((r:any)=>{ if(r) setText('') }) } }}
                             className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
@@ -651,7 +651,7 @@ export default function Basta() {
                   </div>
                 ) : state.phase === 'playing' && (
                   <div className="flex gap-2 max-w-lg mx-auto">
-                    <input type="text" value={text} onChange={(e) => setText(e.target.value)}
+                    <input data-game-kb="text" readOnly inputMode="none" type="text" value={text} onChange={(e) => setText(e.target.value)}
                       placeholder={g.phase === 'faceoff' ? 'جواب المواجهة 🔔' : g.phase === 'steal' ? 'جواب السرقة 🥷' : 'تخمين فريقك'}
                       onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('buzz_guess', { text, team: state.mode === 'device' ? (g.phase === 'steal' ? 1 - g.control : g.control ?? 0) : myTeam })).then((r:any)=>{ if(r) setText('') }) } }}
                       className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center bg-white" style={{ borderColor: INK }} />

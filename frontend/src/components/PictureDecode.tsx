@@ -245,7 +245,7 @@ export default function PictureDecode({ name }: { name: string }) {
           ) : (
             <>
               <div className="flex gap-2">
-                <input type="text" value={guess} maxLength={80} placeholder="اكتب فك المعادلة…"
+                <input data-game-kb="text" readOnly inputMode="none" type="text" value={guess} maxLength={80} placeholder="اكتب فك المعادلة…"
                   onChange={(e) => setGuess(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && guess.trim()) soloGuess() }}
                   className="flex-1 min-w-0 font-black" />
@@ -341,7 +341,7 @@ export default function PictureDecode({ name }: { name: string }) {
               ) : (
                 <>
                   <div className="flex gap-2">
-                    <input type="text" value={guess} maxLength={80} placeholder="فك المعادلة بسرعة…"
+                    <input data-game-kb="text" readOnly inputMode="none" type="text" value={guess} maxLength={80} placeholder="فك المعادلة بسرعة…"
                       onChange={(e) => setGuess(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter' && guess.trim()) roomCall(`/picture/decode/${room.code}/guess`, { name: name.trim(), text: guess.trim() }) }}
                       className="flex-1 min-w-0 font-black" />

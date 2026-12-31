@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import GameArt from '@/components/GameArt'
-import ArabicKeyboard from '@/components/ArabicKeyboard'
+import ArabicKeyboard, { type KeyboardMode } from '@/components/ArabicKeyboard'
 
 
 export default function PlatformChrome() {
@@ -17,6 +17,7 @@ export default function PlatformChrome() {
   const [copied, setCopied] = useState('')
   const [qrLoaded, setQrLoaded] = useState(false)
   const [kbValue, setKbValue] = useState('')
+  const [kbMode, setKbMode] = useState<KeyboardMode>('text')
   const [isDisplay, setIsDisplay] = useState(false)
   const target = useRef<HTMLInputElement | null>(null)
 
@@ -28,15 +29,35 @@ export default function PlatformChrome() {
     setUrl(location.href); setIsDisplay(new URLSearchParams(location.search).get('view') === 'display')
     const read = () => setPoints(Number(localStorage.getItem('hanka-session-points') || 0))
     read(); addEventListener('hanka-points', read)
-    const focus = (e: FocusEvent) => {
+    // كيبورد اللعبة فقط لحقول الإجابة: readonly + inputmode=none يقفل كيبورد الجهاز،
+    // والضغط على الحقل يفتح كيبورد اللعبة تلقائياً. الاسم/الكود/الدخول/دردشة الأصدقاء طبيعية.
+    const lock = (el: HTMLInputElement) => { el.readOnly = true; el.setAttribute('inputmode', 'none'); el.setAttribute('autocomplete', 'off') }
+    const scan = () => document.querySelectorAll<HTMLInputElement>('input[data-game-kb]').forEach(lock)
+    scan()
+    const observer = new MutationObserver(scan)
+    observer.observe(document.body, { childList: true, subtree: true })
+    const openFor = (el: HTMLInputElement) => {
+      lock(el)
+      const active = document.activeElement as HTMLElement | null
+      if (active && active !== el && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) active.blur()
+      target.current = el; setKbValue(el.value)
+      setKbMode((el.dataset.gameKb as KeyboardMode) || 'text'); setKb(true); setCopied('')
+    }
+    const focus = (e: Event) => {
       const el = e.target as HTMLInputElement
-      if (el && el.tagName === 'INPUT' && (el.type === 'text' || el.type === '')) { target.current = el; setKbValue(el.value) }
+      if (el && el.tagName === 'INPUT' && el.dataset.gameKb) openFor(el)
     }
     document.addEventListener('focusin', focus)
+    document.addEventListener('pointerdown', focus, true)
     const buzzOpen = () => setKb(true)
     addEventListener('hanka-buzzer-open', buzzOpen)
-    return () => { removeEventListener('hanka-points', read); document.removeEventListener('focusin', focus); removeEventListener('hanka-buzzer-open', buzzOpen) }
+    return () => { removeEventListener('hanka-points', read); document.removeEventListener('focusin', focus); document.removeEventListener('pointerdown', focus, true); observer.disconnect(); removeEventListener('hanka-buzzer-open', buzzOpen) }
   }, [])
+  useEffect(() => { // مزامنة: إذا اللعبة مسحت الحقل بعد الإرسال ينمسح الكيبورد معها
+    if (!kb) return
+    const t = setInterval(() => { const el = target.current; if (el && document.contains(el)) setKbValue((v) => v === el.value ? v : el.value) }, 400)
+    return () => clearInterval(t)
+  }, [kb])
   useEffect(() => { document.documentElement.classList.toggle('hanka-contrast', contrast); localStorage.setItem('hanka-contrast', contrast ? '1' : '0') }, [contrast])
   useEffect(() => { document.documentElement.classList.toggle('hanka-reduced', reduced); localStorage.setItem('hanka-reduced', reduced ? '1' : '0') }, [reduced])
 
@@ -51,9 +72,8 @@ export default function PlatformChrome() {
   const enter = () => {
     const el = target.current
     if (!el) return
-    el.focus()
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    setKbValue('')
+    setTimeout(() => { if (document.contains(el)) setKbValue(el.value) }, 350)
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied('اننسخ الرابط، الصقه عند خوياك') }
@@ -69,8 +89,8 @@ export default function PlatformChrome() {
       <button aria-label="كيبورد إجابات اللعبة" aria-expanded={kb} onClick={() => setKb(!kb)} className="min-h-[48px] rounded-full border-[3px] border-[#160f2e] bg-[#2ec4b6] text-[#160f2e] px-3 font-black shadow-[0_4px_0_#160f2e]">كيبورد</button>
     </div>}
     {kb && !isDisplay && <div className="fixed bottom-[64px] left-2 right-2 sm:left-auto sm:w-[560px] z-[90] max-h-[52vh] overflow-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <p className="text-center font-black text-sm bg-[#FFC93C] text-[#17233B] rounded-full border-2 border-[#17233B] px-3 py-1 mb-1">اضغط حقل الإجابة، ثم اكتب من كيبورد اللعبة</p>
-      <ArabicKeyboard value={kbValue} onChange={setValue} onSubmit={enter} />
+      <p className="text-center font-black text-sm bg-[#FFC93C] text-[#17233B] rounded-full border-2 border-[#17233B] px-3 py-1 mb-1">كيبورد اللعبة فقط — كيبورد الجهاز مقفل بحقول الإجابة</p>
+      <ArabicKeyboard key={kbMode} value={kbValue} onChange={setValue} onSubmit={enter} initialMode={kbMode} />
       {copied && <p className="text-center font-black text-sm bg-white text-[#17233B] rounded-full px-3 py-1 mt-1">{copied}</p>}
     </div>}
     {isDisplay && <div className="fixed bottom-2 right-2 z-[90] rounded-full border-[3px] border-[#160f2e] bg-[#24104D] text-white px-4 py-2 font-black" role="status">شاشة عرض: اللاعب يكتب من جواله</div>}
