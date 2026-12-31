@@ -776,9 +776,9 @@ export const GAME_CONSTANTS = {
     Weak: 0.40,
   },
   MATCH_WEIGHTS: {
-    squad_strength: 0.30,
-    manager_tactic: 0.30,
-    luck: 0.40,
+    squad_strength: 0.45,
+    manager_tactic: 0.25,
+    luck: 0.30,
   },
   POSITIONS: ['GK', 'DEF', 'MID', 'ATT', 'MGR'] as Position[],
   AUCTION_SEQUENCE: ['GK', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'MGR'],
