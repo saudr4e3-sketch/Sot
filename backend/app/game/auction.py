@@ -273,6 +273,7 @@ class OSMDualBattle:
             session["current_round"] += 1
             return {"success": True, "card": session["current_card"], "status": "bidding"}
         else:
+            self._ensure_complete_squads(session)
             session["status"] = "finished"
             return {"success": True, "status": "auction_ended"}
 
@@ -299,6 +300,12 @@ class OSMDualBattle:
             used.update(c.get("id") for c in p.get("squad", []))
         candidates = [c for c in GLOBAL_PLAYERS_DB.get(db_pos, []) if c["id"] not in used]
         if not candidates:
+            # ضمان التشكيلة كاملة: لا يبقى مركز فارغ أبدًا (خصوصًا الحارس)
+            in_squads = {c.get("id") for pl in session["players"].values() for c in pl.get("squad", [])}
+            candidates = [c for c in GLOBAL_PLAYERS_DB.get(db_pos, []) if c["id"] not in in_squads]
+        if not candidates:
+            candidates = list(GLOBAL_PLAYERS_DB.get(db_pos, []))
+        if not candidates:
             return None
         # نسب سعود للبديل: 20٪ أسطوري، 30٪ قوي، 40٪ عادي، 10٪ حظ (أي لاعب)
         # الفئات بالقوة الممدودة: أسطوري 85+، قوي 76-84، عادي 75 وتحت
@@ -314,10 +321,28 @@ class OSMDualBattle:
         if not pool:  # فئة فارغة بهذا المركز: أي بديل متاح
             pool = candidates
         card = dict(random.choice(pool))
+        if card.get("id") in used:
+            card["id"] = f"{card.get('id')}-repl-{random.randint(100000, 999999)}"
         card["position"] = position
         card["replacement"] = True
         card["replacement_tier"] = tier
         return card
+
+
+    def _ensure_complete_squads(self, session):
+        """كل تشكيلة كاملة قبل المحاكاة: GK + DEF×2 + MID×3 + ATT×2 + مدرب."""
+        required = {"GK": 1, "DEF": 2, "MID": 3, "ATT": 2, "MGR": 1}
+        for pid, pl in session["players"].items():
+            for pos, need in required.items():
+                have = sum(1 for c in pl.get("squad", [])
+                           if ("MGR" if c.get("position") in ("COACH", "MGR") else c.get("position")) == pos)
+                while have < need:
+                    repl = self._replacement_card(session, pos)
+                    if not repl:
+                        break
+                    pl["squad"].append(repl)
+                    have += 1
+            pl["ovr"] = squad_breakdown(pl.get("squad", []))["effective_ovr"]
 
     def _award_current_card(self, session, winner, price, allow_replacement=True):
         card = session.get("current_card")
@@ -493,9 +518,9 @@ class OSMDualBattle:
             winner = session["highest_bidder"]
             self._award_current_card(session, winner, session["current_bid"])
         elif other_players and card:
-            # انسحاب قبل أي مزايدة: الخصم يأخذها بالسعر الأساسي والمنسحب بلا بديل مجاني (منع الاستغلال)
+            # انسحاب قبل أي مزايدة: الخصم يأخذها بالسعر الأساسي والمنسحب يأخذ بديلًا من نفس المركز دائمًا
             winner = other_players[0]
-            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=False)
+            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=True)
         else:
             winner = session["host"]
 
@@ -520,10 +545,10 @@ class OSMDualBattle:
             winner = session["highest_bidder"]
             self._award_current_card(session, winner, session["current_bid"])
         else:
-            # ما أحد زايد: البطاقة تروح للضيف/البوت بالأساسي وبلا بديل، حتى لا تعلق الجولة
+            # ما أحد زايد: البطاقة تروح للضيف/البوت بالأساسي والخاسر يأخذ بديلًا من نفس المركز دائمًا
             others = [p for p in session["players"] if p != session["host"]]
             winner = others[0] if others else session["host"]
-            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=False)
+            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=True)
         self._log(session, "timeout", winner, session.get("current_bid"))
         next_result = self.load_next_card(session["session_id"])
         self._bot_opening_bid(session)
@@ -547,6 +572,7 @@ class OSMDualBattle:
             return {"error": "الجلسة غير موجودة"}
         if session.get("match_result"):
             return {"match_result": session["match_result"]}
+        self._ensure_complete_squads(session)
 
         player_ids = list(session["players"].keys())
         p1 = player_ids[0]

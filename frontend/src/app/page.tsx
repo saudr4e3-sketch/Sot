@@ -513,7 +513,7 @@ export default function Home() {
                 </button>
 
                 {showFriends && (
-                  <div className="absolute left-0 mt-3 w-96 max-w-[94vw] max-h-[85vh] overflow-y-auto bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 overflow-x-hidden z-50 p-3 space-y-3">
+                  <div className="fixed inset-x-3 top-24 w-auto max-h-[calc(100dvh-7rem)] sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-3 sm:w-96 sm:max-w-[94vw] sm:max-h-[85vh] overflow-y-auto bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 overflow-x-hidden z-50 p-3 space-y-3">
                     {/* رقمي ورابط إضافتي */}
                     <div className="rounded-2xl bg-[#FFC800] border-[3px] border-[#06122E] p-3 text-[#0B1E4B] space-y-2">
                       <p className="font-black">🆔 رقمك: <span dir="ltr">{myPlayerId || 'يطلع بعد تسجيل دخولك'}</span></p>

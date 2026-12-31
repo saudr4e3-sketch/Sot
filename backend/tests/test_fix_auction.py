@@ -21,12 +21,38 @@ def test_highest_bidder_cannot_withdraw_and_win():
     assert not s["players"]["A"]["squad"]
 
 
-def test_withdraw_before_bid_no_free_replacement():
+def test_withdraw_before_bid_loser_gets_same_position_replacement():
     g, s = _game()
+    assert s["current_card"]["position"] == "GK"
     r = g.skip_turn(s["session_id"], "A")
     assert r["success"]
     assert len(s["players"]["B"]["squad"]) == 1
-    assert len(s["players"]["A"]["squad"]) == 0
+    assert len(s["players"]["A"]["squad"]) == 1
+    assert s["players"]["A"]["squad"][0]["position"] == "GK"  # لازم حارس
+
+
+def test_timeout_no_bid_loser_gets_goalkeeper():
+    g, s = _game()
+    s["round_deadline"] = time.time() - 1
+    assert g.timeout_round(s["session_id"])["success"]
+    for pid in ("A", "B"):
+        assert [c["position"] for c in s["players"][pid]["squad"]] == ["GK"]
+
+
+def test_full_auction_always_complete_squads():
+    g, s = _game()
+    for _ in range(9):
+        turn = s["turn"]
+        assert g.skip_turn(s["session_id"], turn)["success"]
+    assert s["status"] == "finished"
+    for pid in ("A", "B"):
+        positions = [c["position"] for c in s["players"][pid]["squad"]]
+        assert len(positions) == 9
+        assert positions.count("GK") == 1
+        assert positions.count("DEF") == 2
+        assert positions.count("MID") == 3
+        assert positions.count("ATT") == 2
+        assert positions.count("MGR") == 1
 
 
 def test_timeout_resolves_when_opponent_offline():
