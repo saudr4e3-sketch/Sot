@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
+import SocialPresence from '@/components/SocialPresence'
 import {
   ChevronDown,
   TrendingUp,
@@ -9,16 +10,6 @@ import {
   Shield,
 } from 'lucide-react'
 
-
-function generatePlayerTag(id: string): string {
-  if (!id.trim()) return ''
-  let hash = 0
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) >>> 0
-  }
-  const tag = (hash % 90000) + 10000
-  return `#${tag}`
-}
 
 function getInitials(id: string): string {
   if (!id.trim()) return '?'
@@ -94,12 +85,13 @@ export default function Home() {
   const [sessionCode, setSessionCode] = useState('')
   const [intent, setIntent] = useState('')
   const [guestName, setGuestName] = useState('')
+  const [social, setSocial] = useState<any>(null)
+  const [searchResults, setSearchResults] = useState<any[]>([])
+  const [searching, setSearching] = useState(false)
 
   const profileRef = useRef<HTMLDivElement>(null)
   const friendsRef = useRef<HTMLDivElement>(null)
 
-  const player1Tag = generatePlayerTag(player1Id)
-  const player2Tag = generatePlayerTag(player2Id)
 
   // حفظ اسم اللاعب: يرجع تلقائيًا عند بدء مباراة جديدة
   useEffect(() => {
@@ -139,10 +131,12 @@ export default function Home() {
       const savedSession = localStorage.getItem('hanka-session')
       if (savedSession) setSessionCode(savedSession)
       fetch(`${API_BASE}/leaderboard`).then((r) => r.json()).then((j) => setLeaderboard(j?.data || [])).catch(() => {})
-      const invite = new URLSearchParams(window.location.search).get('friend')
+      const params = new URLSearchParams(window.location.search)
+      const invite = params.get('add') || params.get('friend')
       if (invite) {
         setFriendInput(invite)
-        setInviteMsg(`وصلتك دعوة صداقة من ${invite} 👋 سجّل دخولك وأضفه من قائمة الأصدقاء`)
+        try { localStorage.setItem('hanka-pending-add', invite) } catch { /* */ }
+        setInviteMsg(`وصلتك دعوة إضافة من ${invite} 👋 سجّل دخولك وينرسل طلب الصداقة على طول`)
       }
     } catch { /* التخزين اختياري */ }
   }, [])
@@ -247,50 +241,140 @@ export default function Home() {
     try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
     setLoggedIn(false); setAuthToken(''); setProfile(null)
   }
-  // الأصدقاء: إضافة، دعوة، حضور، محادثة
-  const addFriend = () => {
-    const name = friendInput.trim()
-    if (!name || name === player1Id.trim() || friends.includes(name)) return
-    const next = [...friends, name]
-    setFriends(next); setFriendInput('')
-    try { localStorage.setItem('mzad-friends', JSON.stringify(next)) } catch { /* */ }
-    syncProfile(club, next)
+  // الأصدقاء: ID وبحث وطلبات وإشعارات وحظر وخصوصية ودعوة غرفة بضغطة
+  const socialCall = async (path: string, body: any = {}) => {
+    const r = await fetch(`${API_BASE}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: player1Id.trim(), token: authToken, ...body }),
+    })
+    const j = await r.json().catch(() => null)
+    if (!r.ok) throw new Error(j?.error?.message || j?.detail || 'تعذر تنفيذ الطلب')
+    return j.data
   }
-  const removeFriend = (name: string) => {
-    const next = friends.filter((x) => x !== name)
-    setFriends(next)
-    try { localStorage.setItem('mzad-friends', JSON.stringify(next)) } catch { /* */ }
-    syncProfile(club, next)
+  const applySocial = (d: any) => {
+    if (!d) return
+    setSocial(d)
+    if (d.player_id) setProfile((prev: any) => ({ ...(prev || {}), ...d }))
+    const names = (d.friends || []).map((f: any) => f.username)
+    if (names.length || d.friends) {
+      setFriends(names)
+      try { localStorage.setItem('mzad-friends', JSON.stringify(names)) } catch { /* */ }
+    }
+    const on: Record<string, boolean> = {}
+    ;(d.friends || []).forEach((f: any) => { on[f.username] = !!f.online })
+    setOnline(on)
+  }
+  const loadSocial = async () => {
+    if (!authToken || !player1Id.trim()) return
+    try { applySocial(await socialCall('/friends/state')) } catch { /* الخادم يصحى */ }
+  }
+  useEffect(() => {
+    if (!loggedIn || !authToken || !player1Id.trim()) return
+    loadSocial()
+    const t = setInterval(loadSocial, 5000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedIn, authToken, player1Id])
+  // رابط/QR الإضافة: بعد الدخول ينرسل الطلب مباشرة
+  useEffect(() => {
+    if (!loggedIn || !authToken || !player1Id.trim()) return
+    let pending = ''
+    try { pending = localStorage.getItem('hanka-pending-add') || '' } catch { /* */ }
+    if (!pending) return
+    try { localStorage.removeItem('hanka-pending-add') } catch { /* */ }
+    socialCall('/friends/request', { target: pending })
+      .then((d) => { applySocial(d); setInviteMsg('انرسل طلب الصداقة من رابط الدعوة ✅ يوصله إشعار الحين') })
+      .catch((e: any) => setInviteMsg(e?.message || 'تعذر إرسال طلب الصداقة'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedIn, authToken, player1Id])
+  const searchFriends = async () => {
+    const q = friendInput.trim()
+    if (q.length < 2) { setInviteMsg('اكتب اسم اللاعب أو رقم ID حقه، مثل SOT-123456'); return }
+    setSearching(true)
+    try {
+      const d = await socialCall('/friends/search', { query: q })
+      setSearchResults(d || [])
+      if (!d?.length) setInviteMsg(`ما لقينا لاعب يطابق «${q}» — تأكد من الاسم أو رقم ID`)
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر البحث') }
+    setSearching(false)
+  }
+  const requestFriend = async (target: string) => {
+    try {
+      const d = await socialCall('/friends/request', { target })
+      applySocial(d); setSearchResults([])
+      setInviteMsg(d?.status === 'accepted' ? 'صارت صداقة 👥' : 'انرسل طلب الصداقة ✅ يوصله إشعار داخل اللعبة')
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر إرسال الطلب') }
+  }
+  const respondFriend = async (requestId: string, accept: boolean) => {
+    try {
+      applySocial(await socialCall('/friends/respond', { request_id: requestId, accept }))
+      setInviteMsg(accept ? 'قبلت الطلب، صار صديقك 👥' : 'رفضت الطلب')
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر الرد على الطلب') }
+  }
+  const removeFriend = async (name: string) => {
+    try {
+      applySocial(await socialCall('/friends/remove', { target: name }))
+      setInviteMsg(`ألغيت صداقة ${name}`)
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر إلغاء الصداقة') }
     if (chatFriend === name) setChatFriend('')
   }
-  const inviteLink = () => `${window.location.origin}/?friend=${encodeURIComponent(player1Id.trim())}`
+  const blockFriend = async (name: string) => {
+    try {
+      applySocial(await socialCall('/friends/block', { target: name }))
+      setInviteMsg(`حظرت ${name} 🚫 ما يقدر يضيفك أو يدعوك`)
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر الحظر') }
+    if (chatFriend === name) setChatFriend('')
+  }
+  const unblockFriend = async (name: string) => {
+    try {
+      applySocial(await socialCall('/friends/unblock', { target: name }))
+      setInviteMsg(`فكيت حظر ${name}`)
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر فك الحظر') }
+  }
+  const savePrivacy = async (who: string, show: boolean) => {
+    try {
+      applySocial(await socialCall('/friends/privacy', { who_can_add: who, show_presence: show }))
+      setInviteMsg('انحفظت خصوصيتك 🔒')
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر حفظ الخصوصية') }
+  }
+  const inviteToRoom = async (name: string) => {
+    const url = sessionCode ? `/?session=${encodeURIComponent(sessionCode)}`
+      : `/game/${encodeURIComponent(player1Id.trim())}/${encodeURIComponent(name)}`
+    try {
+      await socialCall('/friends/invite-room', {
+        friend: name, game: sessionCode ? 'غرفة الجلسة' : 'مزاد المحنكين',
+        room_code: sessionCode || '', url,
+      })
+      setInviteMsg(`وصلت دعوة الغرفة لـ ${name} 🎮 يضغط الإشعار ويدخل على طول`)
+      setShowFriends(false)
+      router.push(url)
+    } catch (e: any) { setInviteMsg(e?.message || 'تعذر إرسال دعوة الغرفة') }
+  }
+  const myPlayerId = social?.player_id || profile?.player_id || ''
+  const inviteLink = () => `${window.location.origin}/?add=${encodeURIComponent(myPlayerId || player1Id.trim())}`
+  const copyText = async (text: string, msg: string) => {
+    try { await navigator.clipboard.writeText(text); setInviteMsg(msg) }
+    catch { setInviteMsg(text) }
+  }
   const copyInvite = async () => {
     if (!player1Id.trim()) { setError('سجّل دخولك أول عشان ترسل دعوة'); return }
-    try { await navigator.clipboard.writeText(inviteLink()); setInviteMsg('اننسخ رابط دعوتك 📩 ارسله لخويك') }
-    catch { setInviteMsg(`رابط دعوتك: ${inviteLink()}`) }
+    copyText(inviteLink(), 'اننسخ رابط إضافتك 📩 اللي يفتحه يرسل لك طلب صداقة')
   }
+  const statusLabel = (f: any) => f?.status === 'in_game'
+    ? `داخل ${f.game || 'لعبة'} 🎮`
+    : f?.online ? 'متصل 🟢'
+    : f?.last_seen ? `آخر ظهور ${new Date(f.last_seen * 1000).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' })}`
+    : 'غير متصل ⚪'
   useEffect(() => {
     if (!loggedIn || !player1Id.trim()) return
     const beat = () => fetch(`${API_BASE}/presence`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: player1Id.trim() }),
+      body: JSON.stringify({ name: player1Id.trim(), token: authToken, status: 'online' }),
     }).catch(() => null)
     beat()
     const t = setInterval(beat, 20000)
     return () => clearInterval(t)
   }, [loggedIn, player1Id])
-  useEffect(() => {
-    if (!friends.length) return
-    const check = async () => {
-      try {
-        const r = await fetch(`${API_BASE}/presence?names=${encodeURIComponent(friends.join(','))}`)
-        const j = await r.json(); setOnline(j?.data || {})
-      } catch { /* */ }
-    }
-    check()
-    const t = setInterval(check, 15000)
-    return () => clearInterval(t)
-  }, [friends])
   useEffect(() => {
     if (!chatFriend || !player1Id.trim()) return
     const load = async () => {
@@ -396,6 +480,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen" style={{ background: 'linear-gradient(45deg, rgba(56,189,248,.12) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.12) 75%), linear-gradient(-45deg, rgba(56,189,248,.12) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.12) 75%), #0B2A6B', backgroundSize: '44px 44px' }}>
+      <SocialPresence game="الرئيسية" />
       {/* Header */}
       <header className="bg-dark-bg-alt border-b border-dark-card sticky top-0 z-50 backdrop-blur supports-[backdrop-filter]:bg-dark-bg-alt/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -426,47 +511,171 @@ export default function Home() {
                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer"
                 >
                   👥 الأصدقاء
+                  {((social?.unread || 0) + (social?.incoming_requests?.length || 0)) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#FFC800] text-[#0B1E4B] border-2 border-[#06122E] text-xs">
+                      {(social?.unread || 0) + (social?.incoming_requests?.length || 0)}
+                    </span>
+                  )}
                   <ChevronDown size={16} className={`transition-transform ${showFriends ? 'rotate-180' : ''}`} />
                 </button>
 
                 {showFriends && (
-                  <div className="absolute left-0 mt-3 w-80 max-w-[92vw] bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 overflow-hidden z-50 p-3 space-y-2">
-                    {/* البحث وبجانبه الدعوة */}
-                    <div className="flex gap-2">
-                      <input type="text" placeholder="🔍 ابحث أو اكتب اسم صديقك" value={friendInput} maxLength={50}
-                        onChange={(e) => setFriendInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') addFriend() }} className="flex-1 min-w-0" />
-                      <button type="button" onClick={addFriend} className="px-3 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">أضف</button>
-                      <button type="button" onClick={copyInvite} className="px-3 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">📩 دعوة</button>
-                    </div>
-                    {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
-
-                    {/* المضافون تحت البحث: اضغط اللاعب تظهر المحادثة */}
-                    <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                      {friends.length === 0 && <p className="text-xs text-text-secondary font-bold py-1">ما عندك أصدقاء بعد، ابحث عن خويك وأضفه أو ارسل له الدعوة</p>}
-                      {friends
-                        .filter((name) => !friendInput.trim() || name.includes(friendInput.trim()))
-                        .map((name) => (
-                        <div key={name} className={`flex items-center gap-2 rounded-2xl px-3 py-2 border-[3px] border-[#06122E] ${chatFriend === name ? 'bg-[#FFC800]' : 'bg-white'}`}>
-                          <button type="button" onClick={() => setChatFriend(chatFriend === name ? '' : name)}
-                            className="flex items-center gap-2 flex-1 min-w-0 text-right cursor-pointer">
-                            <span className={`w-3 h-3 rounded-full flex-shrink-0 ${online[name] ? 'bg-green-500' : 'bg-gray-300'}`} />
-                            <span className="flex-1 font-black text-[#0B1E4B] truncate">{name}</span>
-                            <span className="text-[11px] font-black text-[#475569] flex-shrink-0">{online[name] ? 'أونلاين 🟢' : 'أوفلاين ⚪'}</span>
-                          </button>
-                          <button type="button" title={`تحدَّ ${name}`}
-                            onClick={() => { setShowFriends(false); router.push(`/mazad?friend=${encodeURIComponent(name)}`) }}
-                            className="px-2.5 py-1 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95 flex-shrink-0">⚔️</button>
-                          <button type="button" onClick={() => removeFriend(name)} className="font-black text-[#BE185D] px-0.5 flex-shrink-0" aria-label={`حذف ${name}`}>✕</button>
+                  <div className="absolute left-0 mt-3 w-96 max-w-[94vw] max-h-[85vh] overflow-y-auto bg-dark-bg-alt border-[3px] border-[#06122E] rounded-3xl shadow-2xl shadow-black/40 overflow-x-hidden z-50 p-3 space-y-3">
+                    {/* رقمي ورابط إضافتي */}
+                    <div className="rounded-2xl bg-[#FFC800] border-[3px] border-[#06122E] p-3 text-[#0B1E4B] space-y-2">
+                      <p className="font-black">🆔 رقمك: <span dir="ltr">{myPlayerId || 'يطلع بعد تسجيل دخولك'}</span></p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => copyText(myPlayerId, 'اننسخ رقم ID حقك 🆔')}
+                          className="flex-1 px-3 py-2 rounded-full font-black bg-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">انسخ ID</button>
+                        <button type="button" onClick={copyInvite}
+                          className="flex-1 px-3 py-2 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">📩 رابط إضافتي</button>
+                      </div>
+                      {myPlayerId && (
+                        <div className="flex items-center gap-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img alt="QR إضافتي" className="w-24 h-24 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(inviteLink())}`} />
+                          <p className="text-xs font-black">خويك يمسح الباركود ويرسل لك طلب صداقة على طول 📷</p>
                         </div>
-                      ))}
-                      {friends.length > 0 && friendInput.trim() &&
-                        !friends.some((name) => name.includes(friendInput.trim())) && (
-                        <p className="text-xs text-text-secondary font-bold py-1">ما لقينا «{friendInput.trim()}» عند المضافين، اضغط أضف لإضافته</p>
                       )}
                     </div>
 
-                    {/* المحادثة تظهر عند الضغط على اللاعب */}
+                    {/* البحث بالاسم أو ID */}
+                    <div className="flex gap-2">
+                      <input type="text" placeholder="🔍 ابحث بالاسم أو ID مثل SOT-123456" value={friendInput} maxLength={50}
+                        onChange={(e) => setFriendInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') searchFriends() }} className="flex-1 min-w-0" />
+                      <button type="button" disabled={searching} onClick={searchFriends}
+                        className="px-3 py-2 rounded-full font-black bg-[#22C55E] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-50">{searching ? '…' : 'ابحث'}</button>
+                    </div>
+                    {inviteMsg && <p className="text-xs font-black text-green-600">{inviteMsg}</p>}
+                    {searchResults.map((r: any) => (
+                      <div key={r.username} className="flex items-center gap-2 rounded-2xl px-3 py-2 border-[3px] border-[#06122E] bg-white text-[#0B1E4B]">
+                        <span className={`w-3 h-3 rounded-full flex-shrink-0 ${r.online ? 'bg-green-500' : 'bg-gray-300'}`} />
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-black truncate">{r.display_name}</span>
+                          <span className="block text-[11px] font-bold text-[#475569]" dir="ltr">{r.player_id} · @{r.username}</span>
+                        </span>
+                        {r.relation === 'friend' && <span className="text-xs font-black">صديقك 👥</span>}
+                        {r.relation === 'pending_out' && <span className="text-xs font-black">طلبك واصله ⏳</span>}
+                        {r.relation === 'blocked' && <span className="text-xs font-black">محظور 🚫</span>}
+                        {(r.relation === 'none' || r.relation === 'pending_in') && (
+                          <button type="button" onClick={() => requestFriend(r.player_id || r.username)}
+                            className="px-3 py-1.5 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95 flex-shrink-0">➕ أضف</button>
+                        )}
+                      </div>
+                    ))}
+
+                    {/* طلبات واردة */}
+                    {(social?.incoming_requests || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="font-black text-sm">📥 طلبات صداقة واردة</p>
+                        {social.incoming_requests.map((r: any) => (
+                          <div key={r.id} className="rounded-2xl px-3 py-2 border-[3px] border-[#06122E] bg-[#FFF8E8] text-[#0B1E4B] space-y-2">
+                            <p className="font-black">{r.from_name} <span className="text-[11px] text-[#475569]" dir="ltr">{r.from_id}</span></p>
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => respondFriend(r.id, true)}
+                                className="flex-1 px-3 py-1.5 rounded-full font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95">✅ قبول</button>
+                              <button type="button" onClick={() => respondFriend(r.id, false)}
+                                className="flex-1 px-3 py-1.5 rounded-full font-black bg-white border-2 border-[#06122E] active:scale-95">رفض</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {(social?.outgoing_requests || []).length > 0 && (
+                      <p className="text-xs font-black text-text-secondary">
+                        ⏳ طلباتك المرسلة: {social.outgoing_requests.map((r: any) => r.to_name).join('، ')}
+                      </p>
+                    )}
+
+                    {/* إشعارات */}
+                    {(social?.notifications || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <p className="font-black text-sm">🔔 إشعاراتك {social.unread ? `(${social.unread} جديد)` : ''}</p>
+                          {social.unread > 0 && (
+                            <button type="button" onClick={async () => { try { applySocial(await socialCall('/notifications/read')) } catch { /* */ } }}
+                              className="text-xs font-black underline">علّم الكل مقروء</button>
+                          )}
+                        </div>
+                        {social.notifications.slice(0, 6).map((n: any) => (
+                          <button key={n.id} type="button"
+                            onClick={async () => {
+                              try { applySocial(await socialCall('/notifications/read', { ids: [n.id] })) } catch { /* */ }
+                              if (n.action_url && n.action_url !== '/') { setShowFriends(false); router.push(n.action_url) }
+                            }}
+                            className={`w-full text-right rounded-2xl px-3 py-2 border-[3px] border-[#06122E] ${n.read ? 'bg-white text-[#0B1E4B]' : 'bg-[#FFC800] text-[#0B1E4B]'}`}>
+                            <span className="block font-black text-sm">{n.title}</span>
+                            <span className="block text-xs font-bold">{n.text}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* الأصدقاء وحالتهم */}
+                    <div className="space-y-1.5">
+                      <p className="font-black text-sm">👥 أصدقاؤك ({(social?.friends || []).length})</p>
+                      {(social?.friends || []).length === 0 && (
+                        <p className="text-xs text-text-secondary font-bold py-1">ما عندك أصدقاء بعد، ابحث برقم ID حق خويك أو ارسل له رابط إضافتك</p>
+                      )}
+                      {(social?.friends || []).map((f: any) => (
+                        <div key={f.username} className={`rounded-2xl px-3 py-2 border-[3px] border-[#06122E] space-y-2 ${chatFriend === f.username ? 'bg-[#FFC800]' : 'bg-white'}`}>
+                          <button type="button" onClick={() => setChatFriend(chatFriend === f.username ? '' : f.username)}
+                            className="flex items-center gap-2 w-full text-right cursor-pointer">
+                            <span className={`w-3 h-3 rounded-full flex-shrink-0 ${f.online ? 'bg-green-500' : 'bg-gray-300'}`} />
+                            <span className="flex-1 min-w-0">
+                              <span className="block font-black text-[#0B1E4B] truncate">{f.display_name}</span>
+                              <span className="block text-[11px] font-bold text-[#475569]"><span dir="ltr">{f.player_id || ''}</span> · {statusLabel(f)}</span>
+                            </span>
+                            <span className="text-sm">💬</span>
+                          </button>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button type="button" onClick={() => inviteToRoom(f.username)}
+                              className="px-2.5 py-1 rounded-full text-xs font-black bg-[#22C55E] text-white border-2 border-[#06122E] active:scale-95">🎮 ادعه لغرفة</button>
+                            <button type="button" onClick={() => { setShowFriends(false); router.push(`/mazad?friend=${encodeURIComponent(f.username)}`) }}
+                              className="px-2.5 py-1 rounded-full text-xs font-black bg-white border-2 border-[#06122E] active:scale-95">⚔️ تحدي</button>
+                            <button type="button" onClick={() => removeFriend(f.username)}
+                              className="px-2.5 py-1 rounded-full text-xs font-black bg-white text-[#BE185D] border-2 border-[#06122E] active:scale-95">إلغاء صداقة</button>
+                            <button type="button" onClick={() => blockFriend(f.username)}
+                              className="px-2.5 py-1 rounded-full text-xs font-black bg-[#111827] text-white border-2 border-[#06122E] active:scale-95">🚫 حظر</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* محظورون وخصوصية */}
+                    {(social?.blocked || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="font-black text-sm">🚫 محظورون</p>
+                        {social.blocked.map((b: any) => (
+                          <div key={b.username} className="flex items-center gap-2 rounded-2xl px-3 py-2 border-[3px] border-[#06122E] bg-white text-[#0B1E4B]">
+                            <span className="flex-1 font-black truncate">{b.display_name}</span>
+                            <button type="button" onClick={() => unblockFriend(b.username)}
+                              className="px-2.5 py-1 rounded-full text-xs font-black bg-white border-2 border-[#06122E] active:scale-95">فك الحظر</button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 text-[#0B1E4B] space-y-2">
+                      <p className="font-black text-sm">🔒 خصوصيتك</p>
+                      <label className="block text-xs font-black">من يقدر يرسل لك طلب صداقة؟
+                        <select value={social?.privacy?.who_can_add || 'everyone'}
+                          onChange={(e) => savePrivacy(e.target.value, social?.privacy?.show_presence !== false)}
+                          className="mt-1 w-full rounded-full border-[3px] border-[#06122E] px-3 py-2 font-black bg-white">
+                          <option value="everyone">الكل</option>
+                          <option value="friends_of_friends">أصدقاء الأصدقاء بس</option>
+                          <option value="nobody">لا أحد</option>
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs font-black cursor-pointer">
+                        <input type="checkbox" checked={social?.privacy?.show_presence !== false}
+                          onChange={(e) => savePrivacy(social?.privacy?.who_can_add || 'everyone', e.target.checked)} />
+                        أظهر حالتي وآخر ظهور لأصدقائي
+                      </label>
+                    </div>
+
+                    {/* المحادثة */}
                     {chatFriend && (
                       <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 space-y-2">
                         <p className="font-black text-[#0B1E4B]">💬 محادثتك مع {chatFriend}</p>
@@ -488,6 +697,7 @@ export default function Home() {
                     )}
                   </div>
                 )}
+
               </div>
 
               {/* Profile Avatar */}
@@ -529,9 +739,10 @@ export default function Home() {
                           <p className="font-bold text-text-primary leading-tight">
                             {player1Id.trim() || 'ضيف'}
                           </p>
-                          <p className="text-xs text-accent-terracotta font-mono font-semibold">
-                            {player1Tag || 'اكتب اسمك ويطلع لك رقمك'}
-                          </p>
+                          <button type="button" onClick={() => myPlayerId && copyText(myPlayerId, 'اننسخ رقم ID حقك 🆔')}
+                            className="text-xs text-accent-terracotta font-mono font-semibold" dir="ltr">
+                            {myPlayerId ? `${myPlayerId} 📋` : 'رقم ID يطلع بعد الدخول'}
+                          </button>
                         </div>
                       </div>
                     </div>

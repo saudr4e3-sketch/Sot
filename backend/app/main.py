@@ -720,6 +720,8 @@ async def lifespan(app: FastAPI):
         keys = await storage.list_keys()
         restored = 0
         for key in keys:
+            if key.startswith(("ACCT-", "PLAYERID-", "ROOMS-")):
+                continue
             data = await storage.load(key)
             if data and isinstance(data, dict):
                 clean_id = normalize_room_code(data.get("session_id") or key)
@@ -795,12 +797,25 @@ async def global_middleware(request: Request, call_next):
     try:
         response = await call_next(request)
         process_time = time.time() - start
+        path = request.url.path
 
+        # غرف دائمة: لقطة بعد كل تعديل حتى تنجو من إعادة تشغيل الخادم
+        try:
+            _seg = [x for x in path.split("/") if x and x != "api"]
+            _game = _seg[0] if _seg else ""
+            if _game in ROOM_MODULES and request.method in ("POST", "GET"):
+                from app.room_store import save_rooms as _save_rooms
+                _now = time.time()
+                _last = globals().setdefault("_ROOM_SAVE_AT", {})
+                _force = any(x in path for x in ("/create", "/join", "/start", "/revenge", "/rematch", "/action", "/guess", "/choose"))
+                if _force or _now - _last.get(_game, 0) > 2:
+                    _last[_game] = _now
+                    await asyncio.to_thread(_save_rooms, _game, ROOM_MODULES[_game].ROOMS)
+        except Exception:
+            pass
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Response-Time"] = f"{process_time:.3f}s"
         response.headers["X-Server-Version"] = SERVER_INFO["version"]
-
-        path = request.url.path
         if path not in PERFORMANCE_METRICS["endpoints"]:
             PERFORMANCE_METRICS["endpoints"][path] = {"count": 0, "total_time": 0.0, "errors": 0}
         PERFORMANCE_METRICS["endpoints"][path]["count"] += 1
@@ -873,23 +888,32 @@ if ROUTERS_AVAILABLE and websocket is not None:
     app.include_router(websocket.router, prefix="/api/ws-legacy", tags=["WebSocket Legacy"])
 
 # ==================== لعبة تحدي الصور ====================
+ROOM_MODULES = {}
 try:
+    from app import picture_game as _picture_module
     from app.picture_game import router as picture_router
+    ROOM_MODULES["picture"] = _picture_module
     app.include_router(picture_router)
 except Exception as _pic_err:  # لا توقف المزاد لو تعطلت اللعبة الجديدة
     logging.getLogger("main").error("picture_game router failed: %s", _pic_err)
 try:
+    from app import drawing_game as _fannia_module
     from app.drawing_game import router as fannia_router
+    ROOM_MODULES["fannia"] = _fannia_module
     app.include_router(fannia_router)
 except Exception as _fan_err:
     logging.getLogger("main").error("drawing_game router failed: %s", _fan_err)
 try:
+    from app import imposter_game as _imposter_module
     from app.imposter_game import router as imposter_router
+    ROOM_MODULES["imposter"] = _imposter_module
     app.include_router(imposter_router)
 except Exception as _imp_err:
     logging.getLogger("main").error("imposter_game router failed: %s", _imp_err)
 try:
+    from app import basta_game as _basta_module
     from app.basta_game import router as basta_router
+    ROOM_MODULES["basta"] = _basta_module
     app.include_router(basta_router)
 except Exception as _basta_err:
     logging.getLogger("main").error("basta_game router failed: %s", _basta_err)
@@ -1367,6 +1391,9 @@ CHAT_MESSAGES = []
 
 class PresenceRequest(BaseModel):
     name: str = Field(..., description="اسم اللاعب")
+    token: Optional[str] = None
+    status: Optional[str] = None
+    game: Optional[str] = None
 
 class ChatRequest(BaseModel):
     sender: str = Field(..., description="المرسل")
@@ -1378,6 +1405,15 @@ class ChatRequest(BaseModel):
 async def heartbeat(req: PresenceRequest):
     import time as _t
     PRESENCE[req.name.strip()] = _t.time()
+    if req.token:
+        acct = await storage.load(_acct_key(req.name))
+        if acct and _hmac.compare_digest(
+                _hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
+            acct["last_seen"] = _t.time()
+            if req.status in ("online", "in_game", "busy"):
+                acct["presence_status"] = req.status
+            acct["presence_game"] = (req.game or "")[:40] or None
+            await storage.save(_acct_key(req.name), acct)
     return {"success": True}
 
 @app.get("/presence", tags=["Friends"])
@@ -1397,6 +1433,19 @@ async def send_chat(req: ChatRequest):
         raise HTTPException(status_code=400, detail="رسالة ناقصة")
     msg = {"from": req.sender.strip(), "to": req.recipient.strip(), "text": text, "ts": _t.time()}
     CHAT_MESSAGES.append(msg)
+    try:
+        _target = await storage.load(_acct_key(req.recipient))
+        if _target and req.sender.strip() not in (_target.get("blocked") or []):
+            import re as _re
+            _m = _re.search(r"https?://[^/\s]+(/[^\s]*)", text)
+            _is_invite = any(w in text for w in ("ادخل", "دعوة", "أدعوك", "غرفت"))
+            _notify(_target, "room_invite" if _is_invite else "chat",
+                    "دعوة لعب 🎮" if _is_invite else "رسالة جديدة 💬",
+                    text[:160], _m.group(1) if _m else "/",
+                    {"from": req.sender.strip()})
+            await storage.save(_acct_key(req.recipient), _target)
+    except Exception:
+        pass
     del CHAT_MESSAGES[:-500]
     PRESENCE[req.sender.strip()] = _t.time()
     return {"success": True, "data": msg}
@@ -1461,7 +1510,9 @@ def _public_profile(acct):
             stats[g] = {"played": int(v.get("played", 0)), "wins": int(v.get("wins", 0)),
                         "points": int(v.get("points", 0))}
     return {"username": acct["username"], "display_name": acct.get("display_name") or acct["username"],
+            "player_id": acct.get("player_id"),
             "club": acct.get("club"), "friends": _clean_friends(acct.get("friends", []), acct["username"]),
+            "privacy": _privacy(acct) if "_privacy" in globals() else {"who_can_add": "everyone", "show_presence": True},
             "created_at": acct.get("created_at"), "last_login": acct.get("last_login"), "stats": stats}
 
 @app.post("/auth/register", tags=["Auth"])
@@ -1475,9 +1526,13 @@ async def auth_register(req: AuthRequest):
     salt = _secrets.token_hex(16)
     token = _secrets.token_hex(24)
     acct = {"username": username, "salt": salt, "pw_hash": _hash_pw(req.password, salt),
+            "blocked": [], "friend_requests_in": [], "friend_requests_out": [],
+            "notifications": [], "privacy": {"who_can_add": "everyone", "show_presence": True},
+            "last_seen": __import__("time").time(), "presence_status": "online",
             "token_hash": _hashlib.sha256(token.encode()).hexdigest(),
             "club": req.club, "friends": _clean_friends(req.friends, username),
             "created_at": __import__("time").time(), "last_login": __import__("time").time()}
+    await _ensure_player_id(acct)
     await storage.save(_acct_key(username), acct)
     PRESENCE[username] = __import__("time").time()
     return {"success": True, "data": {**_public_profile(acct), "token": token}}
@@ -1491,6 +1546,8 @@ async def auth_login(req: AuthRequest):
     token = _secrets.token_hex(24)
     acct["token_hash"] = _hashlib.sha256(token.encode()).hexdigest()
     acct["last_login"] = __import__("time").time()
+    acct["last_seen"] = acct["last_login"]
+    await _ensure_player_id(acct)
     await storage.save(_acct_key(req.username), acct)
     PRESENCE[acct["username"]] = __import__("time").time()
     return {"success": True, "data": {**_public_profile(acct), "token": token}}
@@ -1502,7 +1559,10 @@ async def auth_session(req: TokenRequest):
     acct = await storage.load(_acct_key(req.username))
     if not acct or not _hmac.compare_digest(_hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
         raise HTTPException(status_code=401, detail="الجلسة منتهية، سجّل دخولك من جديد")
-    PRESENCE[acct["username"]] = __import__("time").time()
+    await _ensure_player_id(acct)
+    acct["last_seen"] = __import__("time").time()
+    await storage.save(_acct_key(req.username), acct)
+    PRESENCE[acct["username"]] = acct["last_seen"]
     return {"success": True, "data": _public_profile(acct)}
 
 @app.post("/auth/profile", tags=["Auth"])
@@ -1514,7 +1574,9 @@ async def auth_profile(req: TokenRequest):
     if req.club is not None:
         acct["club"] = req.club
     if req.friends is not None:
-        acct["friends"] = _clean_friends(req.friends, acct["username"])
+        _keep = set(_clean_friends(req.friends, acct["username"]))
+        acct["friends"] = [f for f in _clean_friends(acct.get("friends", []), acct["username"])
+                           if f in _keep]
     if req.display_name is not None:
         dn = req.display_name.strip()[:50]
         if len(dn) >= 2:
@@ -1543,6 +1605,367 @@ async def auth_stats(req: StatsRequest):
     return {"success": True, "data": _public_profile(acct)}
 
 
+
+# ==================== ID اللاعب والأصدقاء والدعوات والإشعارات ====================
+# كلها في حساب اللاعب نفسه داخل التخزين الدائم (Postgres عند توفره):
+# player_id ثابت، طلبات واردة/صادرة، محظورون، خصوصية، إشعارات، آخر ظهور.
+
+def _privacy(acct):
+    p = acct.get("privacy") or {}
+    who = p.get("who_can_add") if p.get("who_can_add") in ("everyone", "friends_of_friends", "nobody") else "everyone"
+    return {"who_can_add": who, "show_presence": p.get("show_presence", True) is not False}
+
+async def _ensure_player_id(acct):
+    """ID رقمي ثابت لكل حساب، يُعطى عند التسجيل أو أول دخول للحسابات القديمة."""
+    if acct.get("player_id"):
+        return acct["player_id"]
+    for _ in range(50):
+        pid = "SOT-" + str(_secrets.randbelow(900000) + 100000)
+        if not await storage.load("PLAYERID-" + pid):
+            await storage.save("PLAYERID-" + pid, {"username": acct["username"]})
+            acct["player_id"] = pid
+            return pid
+    acct["player_id"] = "SOT-" + _secrets.token_hex(4).upper()
+    await storage.save("PLAYERID-" + acct["player_id"], {"username": acct["username"]})
+    return acct["player_id"]
+
+def _notify(acct, ntype, title, text, action_url=None, data=None):
+    notes = acct.setdefault("notifications", [])
+    note = {"id": _secrets.token_hex(6), "type": ntype, "title": title, "text": text,
+            "action_url": action_url, "data": data or {}, "ts": time.time(), "read": False}
+    notes.append(note)
+    del notes[:-100]
+    return note
+
+async def _save_acct(acct):
+    await storage.save(_acct_key(acct["username"]), acct)
+
+async def _auth_acct(username, token):
+    acct = await storage.load(_acct_key(username or ""))
+    if not acct or not token or not _hmac.compare_digest(
+            _hashlib.sha256(token.encode()).hexdigest(), acct.get("token_hash", "")):
+        raise HTTPException(status_code=401, detail="الجلسة منتهية، سجّل دخولك من جديد")
+    await _ensure_player_id(acct)
+    acct["last_seen"] = time.time()
+    PRESENCE[acct["username"]] = acct["last_seen"]
+    return acct
+
+async def _find_account(query):
+    """بحث دقيق برقم ID أو اسم المستخدم."""
+    q = (query or "").strip()
+    if not q:
+        return None
+    digits = "".join(ch for ch in q if ch.isdigit())
+    for cand in (q.upper(), "SOT-" + digits if digits else ""):
+        if cand.startswith("SOT-"):
+            idx = await storage.load("PLAYERID-" + cand)
+            if idx and idx.get("username"):
+                return await storage.load(_acct_key(idx["username"]))
+    return await storage.load(_acct_key(q))
+
+def _presence_view(acct, viewer=""):
+    if not acct:
+        return {"online": False, "status": "offline", "game": None, "last_seen": None}
+    show = _privacy(acct)["show_presence"] or viewer == acct["username"]
+    last = max(float(acct.get("last_seen") or 0), float(PRESENCE.get(acct["username"], 0)))
+    online = bool(show and time.time() - last < 45)
+    status = acct.get("presence_status") or "online"
+    if not online:
+        status = "offline"
+    elif status not in ("online", "in_game", "busy"):
+        status = "online"
+    return {"online": online, "status": status,
+            "game": acct.get("presence_game") if online and status == "in_game" else None,
+            "last_seen": last if show and last else None}
+
+async def _friend_view(username, viewer=""):
+    acct = await storage.load(_acct_key(username))
+    if not acct:
+        last = float(PRESENCE.get(username, 0))
+        return {"username": username, "display_name": username, "player_id": None,
+                "club": None, "online": time.time() - last < 45,
+                "status": "online" if time.time() - last < 45 else "offline",
+                "game": None, "last_seen": last or None, "legacy": True}
+    await _ensure_player_id(acct)
+    return {"username": acct["username"], "display_name": acct.get("display_name") or acct["username"],
+            "player_id": acct.get("player_id"), "club": acct.get("club"),
+            **_presence_view(acct, viewer)}
+
+class FriendSearchRequest(BaseModel):
+    username: str
+    token: str
+    query: str = ""
+
+class FriendTargetRequest(BaseModel):
+    username: str
+    token: str
+    target: str
+
+class FriendRespondRequest(BaseModel):
+    username: str
+    token: str
+    request_id: str
+    accept: bool = True
+
+class PrivacyRequest(BaseModel):
+    username: str
+    token: str
+    who_can_add: str = "everyone"
+    show_presence: bool = True
+
+class RoomInviteRequest(BaseModel):
+    username: str
+    token: str
+    friend: str
+    game: str = "لعبة"
+    room_code: Optional[str] = None
+    url: str = "/"
+
+class NotificationsReadRequest(BaseModel):
+    username: str
+    token: str
+    ids: Optional[list] = None
+
+async def _social_state(acct):
+    me = acct["username"]
+    friends = [await _friend_view(f, me) for f in _clean_friends(acct.get("friends", []), me)]
+    incoming = [r for r in acct.get("friend_requests_in", []) if r.get("status") == "pending"]
+    outgoing = [r for r in acct.get("friend_requests_out", []) if r.get("status") == "pending"]
+    blocked = [await _friend_view(b, me) for b in acct.get("blocked", [])]
+    notes = list(reversed(acct.get("notifications", [])[-50:]))
+    return {"player_id": acct.get("player_id"), "friends": friends,
+            "incoming_requests": incoming, "outgoing_requests": outgoing,
+            "blocked": blocked, "privacy": _privacy(acct), "notifications": notes,
+            "unread": sum(1 for n in acct.get("notifications", []) if not n.get("read"))}
+
+@app.post("/friends/state", tags=["Friends"])
+@app.post("/api/friends/state", tags=["Friends"])
+async def friends_state(req: TokenRequest):
+    acct = await _auth_acct(req.username, req.token)
+    await _save_acct(acct)
+    return {"success": True, "data": {**_public_profile(acct), **await _social_state(acct)}}
+
+@app.post("/friends/search", tags=["Friends"])
+@app.post("/api/friends/search", tags=["Friends"])
+async def friends_search(req: FriendSearchRequest):
+    me = await _auth_acct(req.username, req.token)
+    q = req.query.strip().lower()
+    if len(q) < 2:
+        return {"success": True, "data": []}
+    digits = "".join(ch for ch in q if ch.isdigit())
+    my_friends = set(_clean_friends(me.get("friends", []), me["username"]))
+    my_blocked = set(me.get("blocked", []))
+    pending_out = {r["to"] for r in me.get("friend_requests_out", []) if r.get("status") == "pending"}
+    pending_in = {r["from"] for r in me.get("friend_requests_in", []) if r.get("status") == "pending"}
+    out = []
+    try:
+        keys = await storage.list_keys("ACCT-*")
+    except Exception:
+        keys = []
+    for k in (keys or [])[:1000]:
+        acct = await storage.load(k)
+        if not acct or acct["username"] == me["username"]:
+            continue
+        if me["username"] in (acct.get("blocked") or []):
+            continue
+        await _ensure_player_id(acct)
+        hay = " ".join([acct["username"], acct.get("display_name") or "",
+                        acct.get("player_id") or ""]).lower()
+        if q not in hay and not (digits and digits in (acct.get("player_id") or "")):
+            continue
+        view = await _friend_view(acct["username"], me["username"])
+        view["relation"] = ("friend" if acct["username"] in my_friends else
+                            "blocked" if acct["username"] in my_blocked else
+                            "pending_out" if acct["username"] in pending_out else
+                            "pending_in" if acct["username"] in pending_in else "none")
+        out.append(view)
+        if len(out) >= 20:
+            break
+    return {"success": True, "data": out}
+
+async def _accept_friendship(a, b):
+    for x, y in ((a, b), (b, a)):
+        friends = _clean_friends(x.get("friends", []), x["username"])
+        if y["username"] not in friends:
+            friends.append(y["username"])
+        x["friends"] = friends[:100]
+        for r in x.get("friend_requests_in", []):
+            if r.get("from") == y["username"] and r.get("status") == "pending":
+                r["status"] = "accepted"
+        for r in x.get("friend_requests_out", []):
+            if r.get("to") == y["username"] and r.get("status") == "pending":
+                r["status"] = "accepted"
+
+@app.post("/friends/request", tags=["Friends"])
+@app.post("/api/friends/request", tags=["Friends"])
+async def friends_request(req: FriendTargetRequest):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.target)
+    if not target:
+        raise HTTPException(status_code=404, detail="ما لقينا لاعب بهذا الاسم أو رقم ID")
+    await _ensure_player_id(target)
+    if target["username"] == me["username"]:
+        raise HTTPException(status_code=400, detail="ما تقدر تضيف نفسك يا بطل")
+    if target["username"] in _clean_friends(me.get("friends", []), me["username"]):
+        raise HTTPException(status_code=409, detail="هو صديقك أصلًا 👥")
+    if target["username"] in (me.get("blocked") or []):
+        raise HTTPException(status_code=409, detail="أنت حاظره، فك الحظر أول")
+    if me["username"] in (target.get("blocked") or []):
+        raise HTTPException(status_code=403, detail="ما تقدر ترسل طلب لهذا اللاعب")
+    who = _privacy(target)["who_can_add"]
+    if who == "nobody":
+        raise HTTPException(status_code=403, detail="هذا اللاعب قافل طلبات الصداقة")
+    if who == "friends_of_friends":
+        mine = set(_clean_friends(me.get("friends", []), me["username"]))
+        theirs = set(_clean_friends(target.get("friends", []), target["username"]))
+        if not (mine & theirs):
+            raise HTTPException(status_code=403, detail="هذا اللاعب يستقبل طلبات أصدقاء الأصدقاء بس")
+    # طلب عكسي معلق؟ قبول فوري للطرفين
+    if any(r.get("from") == target["username"] and r.get("status") == "pending"
+           for r in me.get("friend_requests_in", [])):
+        await _accept_friendship(me, target)
+        _notify(target, "friend_accepted", "صارت صداقة 👥",
+                f"{me.get('display_name') or me['username']} قبل طلبك", "/")
+        await _save_acct(me); await _save_acct(target)
+        return {"success": True, "data": {"status": "accepted", **await _social_state(me)}}
+    if any(r.get("to") == target["username"] and r.get("status") == "pending"
+           for r in me.get("friend_requests_out", [])):
+        raise HTTPException(status_code=409, detail="طلبك واصله وينتظر قبوله ⏳")
+    rid = _secrets.token_hex(6)
+    base = {"id": rid, "ts": time.time(), "status": "pending"}
+    me.setdefault("friend_requests_out", []).append(
+        {**base, "to": target["username"], "to_id": target.get("player_id"),
+         "to_name": target.get("display_name") or target["username"]})
+    target.setdefault("friend_requests_in", []).append(
+        {**base, "from": me["username"], "from_id": me.get("player_id"),
+         "from_name": me.get("display_name") or me["username"]})
+    _notify(target, "friend_request", "طلب صداقة جديد 👥",
+            f"{me.get('display_name') or me['username']} ({me.get('player_id')}) يبي يضيفك",
+            "/", {"request_id": rid, "from": me["username"]})
+    await _save_acct(me); await _save_acct(target)
+    return {"success": True, "data": {"status": "pending", "request_id": rid,
+                                      **await _social_state(me)}}
+
+@app.post("/friends/respond", tags=["Friends"])
+@app.post("/api/friends/respond", tags=["Friends"])
+async def friends_respond(req: FriendRespondRequest):
+    me = await _auth_acct(req.username, req.token)
+    incoming = next((r for r in me.get("friend_requests_in", [])
+                     if r.get("id") == req.request_id and r.get("status") == "pending"), None)
+    if not incoming:
+        raise HTTPException(status_code=404, detail="الطلب مو موجود أو انحسم")
+    sender = await storage.load(_acct_key(incoming["from"]))
+    if req.accept:
+        if not sender:
+            raise HTTPException(status_code=404, detail="حساب المرسل مو موجود")
+        await _ensure_player_id(sender)
+        await _accept_friendship(me, sender)
+        _notify(sender, "friend_accepted", "انقبل طلبك 👥",
+                f"{me.get('display_name') or me['username']} صار صديقك", "/")
+        await _save_acct(sender)
+    else:
+        incoming["status"] = "rejected"
+        if sender:
+            for r in sender.get("friend_requests_out", []):
+                if r.get("id") == req.request_id:
+                    r["status"] = "rejected"
+            await _save_acct(sender)
+    await _save_acct(me)
+    return {"success": True, "data": await _social_state(me)}
+
+@app.post("/friends/remove", tags=["Friends"])
+@app.post("/api/friends/remove", tags=["Friends"])
+async def friends_remove(req: FriendTargetRequest):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.target)
+    name = target["username"] if target else req.target.strip()
+    me["friends"] = [f for f in _clean_friends(me.get("friends", []), me["username"]) if f != name]
+    await _save_acct(me)
+    if target:
+        target["friends"] = [f for f in _clean_friends(target.get("friends", []), name)
+                             if f != me["username"]]
+        await _save_acct(target)
+    return {"success": True, "data": await _social_state(me)}
+
+@app.post("/friends/block", tags=["Friends"])
+@app.post("/api/friends/block", tags=["Friends"])
+async def friends_block(req: FriendTargetRequest):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.target)
+    if not target:
+        raise HTTPException(status_code=404, detail="ما لقينا هذا اللاعب")
+    if target["username"] == me["username"]:
+        raise HTTPException(status_code=400, detail="ما تحظر نفسك")
+    blocked = list(dict.fromkeys((me.get("blocked") or []) + [target["username"]]))
+    me["blocked"] = blocked[:100]
+    me["friends"] = [f for f in _clean_friends(me.get("friends", []), me["username"])
+                     if f != target["username"]]
+    for r in me.get("friend_requests_in", []):
+        if r.get("from") == target["username"] and r.get("status") == "pending":
+            r["status"] = "rejected"
+    for r in me.get("friend_requests_out", []):
+        if r.get("to") == target["username"] and r.get("status") == "pending":
+            r["status"] = "cancelled"
+    target["friends"] = [f for f in _clean_friends(target.get("friends", []), target["username"])
+                         if f != me["username"]]
+    await _save_acct(me); await _save_acct(target)
+    return {"success": True, "data": await _social_state(me)}
+
+@app.post("/friends/unblock", tags=["Friends"])
+@app.post("/api/friends/unblock", tags=["Friends"])
+async def friends_unblock(req: FriendTargetRequest):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.target)
+    name = target["username"] if target else req.target.strip()
+    me["blocked"] = [b for b in (me.get("blocked") or []) if b != name]
+    await _save_acct(me)
+    return {"success": True, "data": await _social_state(me)}
+
+@app.post("/friends/privacy", tags=["Friends"])
+@app.post("/api/friends/privacy", tags=["Friends"])
+async def friends_privacy(req: PrivacyRequest):
+    me = await _auth_acct(req.username, req.token)
+    if req.who_can_add not in ("everyone", "friends_of_friends", "nobody"):
+        raise HTTPException(status_code=400, detail="خيار خصوصية غير معروف")
+    me["privacy"] = {"who_can_add": req.who_can_add, "show_presence": bool(req.show_presence)}
+    await _save_acct(me)
+    return {"success": True, "data": await _social_state(me)}
+
+@app.post("/friends/invite-room", tags=["Friends"])
+@app.post("/api/friends/invite-room", tags=["Friends"])
+async def friends_invite_room(req: RoomInviteRequest):
+    me = await _auth_acct(req.username, req.token)
+    target = await _find_account(req.friend)
+    if not target:
+        raise HTTPException(status_code=404, detail="ما لقينا صديقك")
+    if target["username"] not in _clean_friends(me.get("friends", []), me["username"]):
+        raise HTTPException(status_code=403, detail="ادعُ أصدقاءك بس، أضفه أول")
+    if me["username"] in (target.get("blocked") or []):
+        raise HTTPException(status_code=403, detail="ما تقدر تدعو هذا اللاعب")
+    url = (req.url or "/").strip()
+    if not url.startswith("/") or url.startswith("//"):
+        url = "/"
+    game = (req.game or "لعبة").strip()[:40]
+    note = _notify(target, "room_invite", f"دعوة لعب: {game} 🎮",
+                   f"{me.get('display_name') or me['username']} يدعوك الحين، اضغط وادخل على طول",
+                   url, {"from": me["username"], "game": game,
+                         "room_code": (req.room_code or "")[:20]})
+    await _save_acct(target)
+    return {"success": True, "data": {"notification_id": note["id"],
+                                      "friend": target["username"], "url": url}}
+
+@app.post("/notifications/read", tags=["Friends"])
+@app.post("/api/notifications/read", tags=["Friends"])
+async def notifications_read(req: NotificationsReadRequest):
+    me = await _auth_acct(req.username, req.token)
+    ids = set(req.ids or [])
+    for n in me.get("notifications", []):
+        if not ids or n.get("id") in ids:
+            n["read"] = True
+    await _save_acct(me)
+    return {"success": True, "data": await _social_state(me)}
+
+
 @app.get("/leaderboard", tags=["Auth"])
 @app.get("/api/leaderboard", tags=["Auth"])
 async def leaderboard():
@@ -1562,6 +1985,7 @@ async def leaderboard():
         played = sum(int((v or {}).get("played", 0)) for v in stats.values() if isinstance(v, dict))
         if played:
             rows.append({"name": acct.get("display_name") or acct.get("username"),
+                         "player_id": acct.get("player_id"),
                          "points": pts, "wins": wins, "played": played})
     rows.sort(key=lambda r: (-r["points"], -r["wins"]))
     return {"success": True, "data": rows[:20]}

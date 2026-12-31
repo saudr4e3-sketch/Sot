@@ -125,7 +125,8 @@ def _build_words():
 
 
 WORDS, WORDS_QUARANTINE = _build_words()
-ROOMS = {}
+from app.room_store import load_rooms as _load_rooms
+ROOMS = _load_rooms("fannia")
 
 
 def _norm(text: str) -> str:

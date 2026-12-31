@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
 import { useRouter } from 'next/navigation'
 
 // بدء «مزاد المحنكين» داخل اللعبة: الاسم من الحساب، واللعب مع شخص بدعوة من الأصدقاء.
@@ -35,16 +36,25 @@ export default function MazadStart() {
     setBusy(true)
     const link = `${window.location.origin}/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}`
     try {
-      await fetch(`${API_BASE}/chat`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: me.trim(), recipient: friend, text: `⚔️ أدعوك لمباراة مزاد المحنكين! ادخل من هنا: ${link}` }),
-      })
+      const token = localStorage.getItem('mzad-token') || ''
+      if (token) {
+        await fetch(`${API_BASE}/friends/invite-room`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: me.trim(), token, friend, game: 'مزاد المحنكين', url: `/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}` }),
+        })
+      } else {
+        await fetch(`${API_BASE}/chat`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: me.trim(), recipient: friend, text: `⚔️ أدعوك لمباراة مزاد المحنكين! ادخل من هنا: ${link}` }),
+        })
+      }
     } catch { /* الدعوة بالمحادثة اختيارية، الغرفة تشتغل بالرابط */ }
     router.push(`/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}`)
   }
 
   return (
     <main className="min-h-screen bg-dark-bg text-white px-4 py-6">
+      <SocialPresence game="مزاد المحنكين" />
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>

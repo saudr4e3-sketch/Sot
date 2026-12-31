@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from app.basta_data import FEUD, HUROOF, SHANKARA, bank_stats, matches, norm, record
 
 router = APIRouter(tags=["Basta"])
-ROOMS = {}
+from app.room_store import load_rooms as _load_rooms
+ROOMS = _load_rooms("basta")
 GAMES = ("huroof", "shankara", "feud")
 BOT_NAMES = ["بوت بسطة 🤖", "بوت فطين 🤖", "بوت نبيه 🤖", "بوت شكاك 🤖", "بوت هادي 🤖"]
 LETTERS_EASY = list("ابتجحدرسشصطعفقكلمنهوي")

@@ -105,11 +105,15 @@ class PostgresKVStorage:
 
         def _op(conn):
             with conn.cursor() as cur:
-                # استبعاد مفاتيح الحسابات حتى لا تُستعاد كجلسات لعب عند الإقلاع
-                cur.execute(
-                    "SELECT key FROM kv_store WHERE key LIKE %s AND key NOT LIKE 'ACCT-%%'",
-                    (like,),
-                )
+                # النمط العام يستبعد الحسابات والفهارس حتى لا تُستعاد كجلسات،
+                # أما نمط صريح مثل ACCT-* فيرجع كما طُلب (بحث الأصدقاء والصدارة)
+                if pattern == "*":
+                    cur.execute(
+                        "SELECT key FROM kv_store WHERE key NOT LIKE 'ACCT-%' "
+                        "AND key NOT LIKE 'PLAYERID-%' AND key NOT LIKE 'ROOMS-%'"
+                    )
+                else:
+                    cur.execute("SELECT key FROM kv_store WHERE key LIKE %s", (like,))
                 return [r[0] for r in cur.fetchall()]
 
         return self._run(_op)

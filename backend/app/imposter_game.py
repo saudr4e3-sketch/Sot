@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from app.drawing_game import WORDS, guess_matches
 
 router = APIRouter(tags=["Imposter"])
-ROOMS = {}
+from app.room_store import load_rooms as _load_rooms
+ROOMS = _load_rooms("imposter")
 BOT_NAMES = ["بوت فطين 🤖", "بوت نبيه 🤖", "بوت حذر 🤖", "بوت شكاك 🤖"]
 CLUE_POOL = {
     "رمضان": ["أجواء الشهر", "قبل المغرب", "سهرة عائلية"],

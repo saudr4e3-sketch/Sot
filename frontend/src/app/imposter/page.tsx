@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
+import FriendInviteButtons from '@/components/FriendInviteButtons'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
@@ -101,6 +103,7 @@ export default function Imposter() {
 
   return (
     <main className="min-h-screen bg-dark-bg text-white px-4 py-6" dir="rtl">
+      <SocialPresence game="مين المحتال؟" />
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -192,6 +195,7 @@ export default function Imposter() {
         {state && (
           <section className={`${card} bg-[#12275A] space-y-4 text-center`}>
             <p className="font-black">غرفة {state.code} · جولة {state.round} · {state.players.join('، ')}</p>
+            <FriendInviteButtons game="مين المحتال؟" url={`/imposter?code=${state.code}`} roomCode={state.code} />
             <p className="font-bold text-white/85">{Object.entries(state.scores).map(([n, s]: any) => `${n}: ${s}`).join(' · ')}</p>
             {state.waiting && (<>
               <p className="font-black text-xl">شارك الكود {state.code} مع خوياك، تحتاجون ٣ على الأقل 👥</p>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
 
 // لعبة رقم 3 «تخمين الصور»: لغز تركيبي صوتي، جماعي أحمر/أزرق على شاشة واحدة وفردي.
 // بنك ألغاز أصلي بعناصر إيموجي آمنة، لا صور أو نصوص من أي موقع.
@@ -306,6 +307,7 @@ export default function Takhmeen() {
 
   return (
     <main className="min-h-screen text-white px-4 py-6" style={{ background: 'radial-gradient(circle at 15% 10%, rgba(255,255,255,.09) 2px, transparent 3px) 0 0/30px 30px, #232A5E' }}>
+      <SocialPresence game="تخمين الصور" />
       <div className="max-w-6xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>

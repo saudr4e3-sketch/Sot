@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 
@@ -134,8 +135,14 @@ export default function PictureChallenge() {
     if (!data?.code) return
     const link = `${window.location.origin}/picture?code=${data.code}`
     try {
-      await fetch(`${API_BASE}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: name.trim(), recipient: friend, text: `🖼️ أدعوك للعبة تحدي الصور! ادخل من هنا: ${link}` }) })
+      const token = localStorage.getItem('mzad-token') || ''
+      if (token) {
+        await fetch(`${API_BASE}/friends/invite-room`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: name.trim(), token, friend, game: 'تحدي الصور', room_code: data.code, url: `/picture?code=${data.code}` }) })
+      } else {
+        await fetch(`${API_BASE}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: name.trim(), recipient: friend, text: `🖼️ أدعوك للعبة تحدي الصور! ادخل من هنا: ${link}` }) })
+      }
       setMicMsg(`انرسلت دعوة تحدي الصور إلى ${friend} 📩`)
     } catch { setMicMsg(`رابط الدعوة: ${link}`) }
   }
@@ -172,6 +179,7 @@ export default function PictureChallenge() {
 
   return (
     <main className="min-h-screen text-white px-4 py-6" style={{ background: 'radial-gradient(circle at 15% 10%, rgba(255,255,255,.09) 2px, transparent 3px) 0 0/30px 30px, #232A5E' }}>
+      <SocialPresence game="تحدي الصور" />
       <div className="max-w-6xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
