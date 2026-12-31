@@ -251,6 +251,11 @@ class OSMDualBattle:
         
         if session["status"] == "active" and session.get("current_card"):
             return {"success": True, "card": session["current_card"], "status": "bidding"}
+        # أونلاين: ما يبدأ المزاد ولا المؤقت قبل دخول الخصم فعليًا
+        real_players = [p for p in session["players"] if p != "Bot_AI"]
+        if not session.get("vs_bot") and len(real_players) < 2:
+            session["status"] = "waiting"
+            return {"success": False, "status": "waiting", "error": "ننتظر دخول خصمك"}
         session["status"] = "active"
         result = self.load_next_card(session["session_id"])
         self._bot_opening_bid(session)

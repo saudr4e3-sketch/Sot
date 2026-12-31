@@ -31,13 +31,18 @@ function GamePageInner() {
   const searchParams = useSearchParams();
   const botDifficulty = searchParams?.get('difficulty') || 'normal';
   const [me, setMe] = useState(player1);
+  const [identityReady, setIdentityReady] = useState(false);
+  const [identityMismatch, setIdentityMismatch] = useState('');
   useEffect(() => {
     try {
       const u = JSON.parse(localStorage.getItem('mzad-user') || 'null');
-      const name = u?.name || localStorage.getItem('mazad-player-name') || '';
+      const name = u?.name || localStorage.getItem('hanka-guest') || localStorage.getItem('mazad-player-name') || '';
       if (name === player1 || name === player2) setMe(name);
+      else if (name && !vsBot) setIdentityMismatch(name);
+      else if (name) setMe(name);
     } catch { /* */ }
-  }, [player1, player2]);
+    setIdentityReady(true);
+  }, [player1, player2, vsBot]);
   const opponent = vsBot ? 'Bot_AI' : (me === player1 ? player2 : player1);
   const opponentLabel = vsBot ? 'البوت 🤖' : opponent;
   const [myClub, setMyClub] = useState<any>(null);
@@ -50,7 +55,7 @@ function GamePageInner() {
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [state, setState] = useState<any>(null);
-  const [phase, setPhase] = useState<'waking' | 'playing' | 'error'>('waking');
+  const [phase, setPhase] = useState<'waking' | 'waiting' | 'playing' | 'error'>('waking');
   const [wakeMsg, setWakeMsg] = useState('نتصل بالخادم ونسترجع مباراتك…');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,64 +121,76 @@ function GamePageInner() {
     }
     // 2) إنشاء جلسة: ضد البوت جلسة جديدة دائمًا، أونلاين كود ثابت للخصم
     //    وإذا كانت الجلسة القديمة منتهية نبدأ واحدة جديدة بدل التعليق عليها.
-    const saveKey = `mzad-session-${player1}-${player2}-${botDifficulty}`;
+    const saveKey = `mzad-session-${[player1, player2].sort().join('-')}-${botDifficulty}`;
     let savedSid = '';
     try { savedSid = localStorage.getItem(saveKey) || ''; } catch { /* */ }
-    let sid = savedSid || (vsBot ? `${player1}-BOT-${suffixRef.current}` : `${player1}-${player2}`);
+    // كود موحّد بأي ترتيب للرابط، والهوية من حسابك/ضيفك لا من أول اسم بالرابط
+    let sid = savedSid || (vsBot ? `${me}-BOT-${suffixRef.current}` : [player1, player2].sort().join('-'));
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(`${API_BASE}/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, vs_bot: vsBot, session_id: sid, bot_difficulty: botDifficulty }),
+        body: JSON.stringify({ player_id: me, vs_bot: vsBot, session_id: sid, bot_difficulty: botDifficulty }),
       });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.detail || 'فشل إنشاء الجلسة');
       sid = j?.session_id || j?.data?.session_id || sid;
       const existing = j?.data;
       if (existing?.status === 'finished') {
-        sid = `${player1}-${player2}-${suffixRef.current}${attempt}`;
+        sid = `${[player1, player2].sort().join('-')}-R${Math.floor(Number(existing?.created_at) || 0)}`;
         try { localStorage.setItem(saveKey, sid); } catch { /* */ }
         continue;
       }
       try { localStorage.setItem(saveKey, sid); } catch { /* */ }
       break;
     }
-    if (!vsBot) {
-      await fetch(`${API_BASE}/session/join`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: sid, player_id: player2 }),
-      }).catch(() => null);
-    }
-    await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/start`, { method: 'POST' }).catch(() => null);
     setSessionId(sid);
+    const s = await fetchState(sid);
+    const joined = Object.keys(s?.players || {}).filter((p) => p !== 'Bot_AI');
+    if (!vsBot && joined.length < 2) { setPhase('waiting'); return; }
+    await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/start`, { method: 'POST' }).catch(() => null);
     await fetchState(sid);
     setPhase('playing');
-    setSeconds(30);
-  }, [player1, player2, vsBot, botDifficulty, fetchState]);
+  }, [player1, player2, vsBot, botDifficulty, fetchState, me]);
 
   useEffect(() => {
-    if (startedRef.current) return;
+    if (!identityReady || identityMismatch || startedRef.current) return;
     startedRef.current = true;
     start().catch((e) => { setError(e?.message || 'تعذر الاتصال'); setPhase('error'); });
-  }, [start]);
+  }, [start, identityReady, identityMismatch]);
 
   // تحديث دوري + WebSocket: أيهما وصل أولًا يحدّث الشاشة
   useEffect(() => {
     if (!sessionId) return;
-    const poll = setInterval(() => { fetchState(sessionId).catch(() => null); }, 2500);
+    const poll = setInterval(() => { fetchState(sessionId).catch(() => null); }, 1500);
     let ws: WebSocket | null = null;
     try {
       ws = new WebSocket(`${WS_BASE}/api/ws/game/${encodeURIComponent(sessionId)}/${encodeURIComponent(me)}`);
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg?.data && typeof msg.data === 'object' && msg.data.current_card !== undefined) setState(msg.data);
+          if (msg?.type === 'emoji' && msg.data?.player && msg.data.player !== me) {
+            emojiTsRef.current = msg.data.ts || Date.now() / 1000;
+            setEmojiPop({ emoji: msg.data.emoji, from: opponentLabel });
+            setTimeout(() => setEmojiPop(null), 2600);
+          }
+          else if (msg?.data && typeof msg.data === 'object' && msg.data.current_card !== undefined) setState(msg.data);
           else fetchState(sessionId).catch(() => null);
         } catch { /* ignore */ }
       };
     } catch { /* polling يكفي */ }
     return () => { clearInterval(poll); try { ws?.close(); } catch { /* */ } };
   }, [sessionId, me, fetchState]);
+
+  // انتظار الخصم: أول ما يدخل يبدأ المزاد عند الطرفين، والمؤقت ما يمشي قبله
+  useEffect(() => {
+    if (phase !== 'waiting' || !sessionId) return;
+    const joined = Object.keys(state?.players || {}).filter((p) => p !== 'Bot_AI');
+    if (joined.length >= 2 || state?.status === 'active') {
+      fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/start`, { method: 'POST' })
+        .then(() => fetchState(sessionId)).then(() => setPhase('playing')).catch(() => null);
+    }
+  }, [phase, sessionId, state?.players, state?.status, fetchState]);
 
   useEffect(() => {
     const r = state?.last_emoji;
@@ -216,23 +233,26 @@ function GamePageInner() {
   const myTurn = !state?.turn || state.turn === me;
   const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && myTurn && !busy;
 
-  // مؤقّت الجولة: عند الانتهاء يُحسم لصاحب أعلى عرض بالانسحاب من الخاسر
-  const cardKeyRef = useRef<string>('');
+  // مؤقّت موحّد: يُحسب من موعد الخادم النهائي، فكل الشاشات ترى نفس الرقم
+  const serverOffsetRef = useRef(0);
   useEffect(() => {
-    const k = `${card?.id || ''}-${card?.name || ''}-${round}`;
-    if (k !== cardKeyRef.current) { cardKeyRef.current = k; setSeconds(30); }
-    else setSeconds((sec) => Math.min(30, Math.max(sec, 10)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card?.id, card?.name, price, highestBidder]);
+    if (state?.server_now) serverOffsetRef.current = state.server_now * 1000 - Date.now();
+  }, [state?.server_now]);
   useEffect(() => {
     if (phase !== 'playing' || finished) return;
-    const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
+    const tick = () => {
+      const deadline = stateRef.current?.round_deadline;
+      if (deadline) setSeconds(Math.max(0, Math.ceil(deadline - (Date.now() + serverOffsetRef.current) / 1000)));
+    };
+    tick();
+    const t = setInterval(tick, 250);
     return () => clearInterval(t);
-  }, [phase, finished, card?.id]);
-  const timeoutRoundRef = useRef(0);
+  }, [phase, finished, state?.round_deadline]);
+  const timeoutRoundRef = useRef('');
   useEffect(() => {
-    if (seconds === 0 && state?.status === 'active' && sessionId && timeoutRoundRef.current !== round) {
-      timeoutRoundRef.current = round;
+    const key = `${round}-${state?.round_deadline || ''}`;
+    if (seconds === 0 && state?.status === 'active' && sessionId && state?.round_deadline && timeoutRoundRef.current !== key) {
+      timeoutRoundRef.current = key;
       act('timeout', {}, 'انتهى الوقت، نحسم الجولة…');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,10 +336,10 @@ function GamePageInner() {
   const emojiWidget = (
     <>
       {emojiPop && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
-          <div className="text-center" style={{ animation: 'emojiPop .45s ease both' }}>
-            <div className="text-[110px] leading-none drop-shadow-2xl">{emojiPop.emoji}</div>
-            <p className="font-black text-white text-lg drop-shadow">{emojiPop.from}</p>
+        <div className="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none">
+          <div className="text-center rounded-3xl bg-[#06122E]/85 px-5 py-2 shadow-2xl" style={{ animation: 'emojiPop .45s ease both' }}>
+            <div className="text-6xl leading-none drop-shadow-2xl">{emojiPop.emoji}</div>
+            <p className="font-black text-white text-base">{emojiPop.from}</p>
           </div>
           <style>{`@keyframes emojiPop{0%{opacity:0;transform:scale(.4) rotate(-10deg)}60%{opacity:1;transform:scale(1.15) rotate(4deg)}100%{opacity:1;transform:scale(1)}}`}</style>
         </div>
@@ -340,6 +360,27 @@ function GamePageInner() {
     </>
   );
 
+  if (identityMismatch) {
+    return (
+      <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF' }}>
+        <p className="text-xl font-black">هذا الرابط لمباراة {player1} ضد {player2}</p>
+        <p className="font-bold text-[#DBEAFE]">وأنت داخل باسم {identityMismatch}، فما دخلناك بهوية غيرك.</p>
+        <a href="/mazad" className="px-8 py-3 rounded-full font-black text-[#0B1E4B]" style={{ background: '#FFC800' }}>روح للمزاد وادعُ صديقك</a>
+      </main>
+    );
+  }
+  if (phase === 'waiting') {
+    return (
+      <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF' }}>
+        {emojiWidget}
+        <div className="text-6xl animate-bounce">⏳</div>
+        <p className="text-2xl font-black">ننتظر دخول {opponentLabel}…</p>
+        <p className="font-bold text-[#DBEAFE]">الدعوة وصلته، والمزاد والمؤقت ما يبدون إلا إذا دخل. كود الغرفة: {sessionId}</p>
+        <button onClick={() => { try { navigator.clipboard.writeText(window.location.href) } catch { /* */ } }}
+          className="px-8 py-3 rounded-full font-black text-[#0B1E4B]" style={{ background: '#FFC800' }}>📋 انسخ رابط الدعوة</button>
+      </main>
+    );
+  }
   if (phase === 'waking') {
     return (
       <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF', backgroundImage: 'linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)', backgroundSize: '44px 44px' }}>

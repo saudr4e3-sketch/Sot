@@ -144,6 +144,11 @@ def public_state(state):
             for v in obj:
                 _strip(v)
     _strip(s)
+    # مؤقت واحد من الخادم: كل الشاشات تحسب من نفس الموعد النهائي
+    import time as _t
+    s["server_now"] = _t.time()
+    deadline = s.get("round_deadline")
+    s["seconds_left"] = max(0, round(deadline - s["server_now"], 1)) if deadline else None
     return s
 
 # ==================== إعداد التسجيل المتقدم ====================
@@ -1340,6 +1345,9 @@ async def start_auction(session_id: str):
     clean_id = normalize_room_code(session_id)
     await ensure_session_loaded(clean_id)
     result = game.start_auction(clean_id)
+    if result.get("status") == "waiting":
+        state = game.get_auction_state(clean_id)
+        return {"success": False, "status": "waiting", "data": public_state(state)}
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     state = game.get_auction_state(clean_id)
@@ -1844,7 +1852,7 @@ async def friends_stream(req: TokenRequest):
                     last = sig
                     yield "data: " + _json.dumps(data, ensure_ascii=False) + "\n\n"
                 if not ev.is_set():
-                    await asyncio.wait_for(ev.wait(), timeout=10)
+                    await asyncio.wait_for(ev.wait(), timeout=5)
             except asyncio.TimeoutError:
                 yield ": ping\n\n"
             finally:
@@ -2078,6 +2086,9 @@ async def notifications_read(req: NotificationsReadRequest):
 # ==================== دردشة صديق كاملة: تاريخ دائم وقراءة وكتابة ====================
 CHAT_TYPING = {}
 CHAT_EVENTS = {}  # مفتاح المحادثة -> asyncio.Event لبث لحظي بلا فحص متكرر من الجوال
+CHAT_LOCKS = {}  # قفل لكل محادثة: رسالتان بنفس اللحظة ما تمسح وحدة الثانية
+def _chat_lock(a, b):
+    return CHAT_LOCKS.setdefault(_chat_key(a, b), asyncio.Lock())
 def _chat_bump(a, b):
     for ev in list(CHAT_EVENTS.get(_chat_key(a, b), ())):
         ev.set()
@@ -2122,6 +2133,10 @@ async def _chat_pair(req):
     return me, target
 
 async def _chat_state(me, target, mark_read=True):
+    async with _chat_lock(me["username"], target["username"]):
+        return await _chat_state_locked(me, target, mark_read)
+
+async def _chat_state_locked(me, target, mark_read=True):
     thread = await _load_chat_thread(me["username"], target["username"])
     now = time.time(); changed = False
     for m in thread["messages"]:
@@ -2161,17 +2176,18 @@ async def friend_chat_send(req: FriendChatRequest):
     text = (req.text or "").strip()[:1000]
     if not text:
         raise HTTPException(status_code=400, detail="اكتب رسالة أول")
-    thread = await _load_chat_thread(me["username"], target["username"])
-    cid = (req.client_id or "")[:64] or None
-    if cid:
-        old = next((m for m in thread["messages"] if m.get("client_id") == cid and m.get("from") == me["username"]), None)
-        if old:
-            return {"success": True, "data": {"message": old}}
-    now = time.time()
-    msg = {"id": _secrets.token_hex(8), "client_id": cid, "from": me["username"], "to": target["username"],
-           "text": text, "ts": now, "delivered_at": now, "read_at": None}
-    thread["messages"] = (thread["messages"] + [msg])[-300:]
-    await storage.save(_chat_key(me["username"], target["username"]), thread)
+    async with _chat_lock(me["username"], target["username"]):
+        thread = await _load_chat_thread(me["username"], target["username"])
+        cid = (req.client_id or "")[:64] or None
+        if cid:
+            old = next((m for m in thread["messages"] if m.get("client_id") == cid and m.get("from") == me["username"]), None)
+            if old:
+                return {"success": True, "data": {"message": old}}
+        now = time.time()
+        msg = {"id": _secrets.token_hex(8), "client_id": cid, "from": me["username"], "to": target["username"],
+               "text": text, "ts": now, "delivered_at": now, "read_at": None}
+        thread["messages"] = (thread["messages"] + [msg])[-300:]
+        await storage.save(_chat_key(me["username"], target["username"]), thread)
     CHAT_TYPING.pop((me["username"], target["username"]), None)
     # البث للمستقبل فور حفظ الرسالة، قبل حفظ الإشعار — لا نؤخّر الوصول برحلة قاعدة إضافية
     _chat_bump(me["username"], target["username"])
@@ -2213,7 +2229,7 @@ async def friend_chat_stream(req: FriendChatRequest):
                     last = sig
                     yield "data: " + _json.dumps(state, ensure_ascii=False) + "\n\n"
                 if not ev.is_set():
-                    await asyncio.wait_for(ev.wait(), timeout=10)
+                    await asyncio.wait_for(ev.wait(), timeout=5)
             except asyncio.TimeoutError:
                 yield ": ping\n\n"
             finally:

@@ -105,3 +105,17 @@ def test_timeout_awards_once_winner_not_withdrawn():
     assert not g.timeout_round(s["session_id"])["success"]  # حسم مرة واحدة
     assert len(s["players"]["A"]["squad"]) == 1
     assert not [e for e in s["bid_log"] if e["action"] == "withdraw" and e["player"] == "A"]
+
+
+def test_auction_waits_for_opponent_before_timer():
+    g = OSMDualBattle()
+    s = g.create_session("A", vs_bot=False)
+    r = g.start_auction(s["session_id"])
+    assert r["status"] == "waiting"
+    assert s["status"] == "waiting"
+    assert s["current_card"] is None
+    assert s["round_deadline"] is None
+    g.join_session(s["session_id"], "B")
+    assert g.start_auction(s["session_id"])["success"]
+    assert s["status"] == "active"
+    assert s["round_deadline"] > time.time()
