@@ -200,6 +200,7 @@ class OSMDualBattle:
             "current_bid": 0,
             "highest_bidder": None,
             "timer": 30,
+            "round_deadline": None,
             "players": players,
             "bid_log": [],
             "last_result": None,
@@ -264,6 +265,7 @@ class OSMDualBattle:
             session["current_bid"] = session["current_card"]["base_price"]
             session["highest_bidder"] = None
             session["timer"] = 30
+            session["round_deadline"] = time.time() + 30
             session["current_round"] += 1
             return {"success": True, "card": session["current_card"], "status": "bidding"}
         else:
@@ -313,7 +315,7 @@ class OSMDualBattle:
         card["replacement_tier"] = tier
         return card
 
-    def _award_current_card(self, session, winner, price):
+    def _award_current_card(self, session, winner, price, allow_replacement=True):
         card = session.get("current_card")
         if not card or winner not in session["players"]:
             return
@@ -323,7 +325,7 @@ class OSMDualBattle:
         # الخاسر (المنسحب) يحصل بديلًا مجانيًا من نفس المركز حسب الحظ
         replacement = None
         losers = [p for p in session["players"] if p != winner]
-        if losers:
+        if losers and allow_replacement:
             loser = losers[0]
             repl = self._replacement_card(session, card.get("position"))
             if repl:
@@ -407,6 +409,7 @@ class OSMDualBattle:
             session["current_bid"] = nxt
             session["highest_bidder"] = "Bot_AI"
             session["timer"] = min(30, max(session.get("timer", 30), 10))
+            session["round_deadline"] = max(session.get("round_deadline") or 0, time.time() + 10)
             self._log(session, "bid", "Bot_AI", nxt)
         else:
             self._log(session, "withdraw", "Bot_AI")
@@ -441,6 +444,7 @@ class OSMDualBattle:
         session["highest_bidder"] = player_id
         # المؤقت يُمدَّد لحد أدنى 10 ثوانٍ فقط، لا يُصفَّر إلى 30 مع كل مزايدة
         session["timer"] = min(30, max(session.get("timer", 30), 10))
+        session["round_deadline"] = max(session.get("round_deadline") or 0, time.time() + 10)
         self._log(session, "bid", player_id, amount)
         self._bot_respond(session)
 
@@ -466,13 +470,16 @@ class OSMDualBattle:
 
         other_players = [p for p in session["players"].keys() if p != player_id]
         card = session["current_card"]
+        if session.get("highest_bidder") == player_id:
+            return {"success": False, "result": {"error": "أنت صاحب أعلى مزايدة، ما تقدر تنسحب وتكسب البطاقة"}}
         self._log(session, "withdraw", player_id)
         if session["highest_bidder"] and card:
             winner = session["highest_bidder"]
             self._award_current_card(session, winner, session["current_bid"])
         elif other_players and card:
+            # انسحاب قبل أي مزايدة: الخصم يأخذها بالسعر الأساسي والمنسحب بلا بديل مجاني (منع الاستغلال)
             winner = other_players[0]
-            self._award_current_card(session, winner, card.get("base_price", 5))
+            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=False)
         else:
             winner = session["host"]
 
@@ -483,6 +490,28 @@ class OSMDualBattle:
             "message": f"انتهت الجولة لصالح {winner}",
             "next_card_data": next_result
         }
+
+    def timeout_round(self, session_id: str) -> Dict[str, Any]:
+        """حسم الجولة عند انتهاء المؤقت حتى لو الخصم غير متصل."""
+        session = self.get_session(session_id)
+        if not session or session["status"] != "active" or not session.get("current_card"):
+            return {"success": False, "result": {"error": "لا توجد جولة فعالة"}}
+        deadline = session.get("round_deadline")
+        if deadline and time.time() < deadline - 1:
+            return {"success": False, "result": {"error": "المؤقت ما انتهى بعد"}}
+        card = session["current_card"]
+        if session.get("highest_bidder"):
+            winner = session["highest_bidder"]
+            self._award_current_card(session, winner, session["current_bid"])
+        else:
+            # ما أحد زايد: البطاقة تروح للضيف/البوت بالأساسي وبلا بديل، حتى لا تعلق الجولة
+            others = [p for p in session["players"] if p != session["host"]]
+            winner = others[0] if others else session["host"]
+            self._award_current_card(session, winner, card.get("base_price", 5), allow_replacement=False)
+        self._log(session, "timeout", winner, session.get("current_bid"))
+        next_result = self.load_next_card(session["session_id"])
+        self._bot_opening_bid(session)
+        return {"success": True, "message": f"انتهى الوقت وحُسمت الجولة لصالح {winner}", "next_card_data": next_result}
 
     def get_auction_state(self, session_id: str) -> Dict[str, Any]:
         session = self.get_session(session_id)
@@ -650,6 +679,15 @@ class OSMDualBattle:
                     break
             penalties = pens
 
+        # لاعب خرج بتبديل ما يسجل بعده، وبديله ما يسجل قبله
+        subs=[e for e in events if e.get("type")=="sub"]
+        for e in events:
+            if e.get("type") in ("goal","chance","yellow"):
+                for s in subs:
+                    if s.get("team")!=e.get("team"): continue
+                    if e.get("player")==s.get("player") and e["minute"]>s["minute"]: e["player"]=s.get("player_in")
+                    elif e.get("player")==s.get("player_in") and e["minute"]<s["minute"]: e["player"]=s.get("player")
+                    if e.get("assist")==s.get("player") and e["minute"]>s["minute"]: e["assist"]=s.get("player_in")
         label={p1:p1, p2:("البوت" if p2=="Bot_AI" else p2)}
         commentary=["🏟️ انطلقت مباراة المحاكاة النهائية، والتشكيلتان على الملعب!"]
         for e in events:

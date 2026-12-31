@@ -1,6 +1,8 @@
 """لعبة «حصة الفنية»: رسام يختار من 4 كلمات (أو 4 بديلة فرصة أخيرة) ويرسم،
 وصديقه يكتب التقريبي. حكم قواعدي: تطبيع عربي ومرادفات وتقارب إملائي.
 """
+import copy
+import math
 import random
 import re
 import time
@@ -219,6 +221,15 @@ class GuessReq(BaseModel):
     text: str = Field(..., max_length=80)
 
 
+class GalleryVoteReq(BaseModel):
+    name: str
+    round: int
+    category: str = Field(..., max_length=30)
+
+
+GALLERY_CATEGORIES = ["أوضح رسمة", "أضحك رسمة", "أجمل رسمة"]
+
+
 # رسومات بوت معروفة للكلمات الشائعة: خطوط بسيطة لكن تشبه الشيء
 def _circle(cx, cy, r, n=16):
     import math
@@ -289,6 +300,7 @@ def _start_round(room):
     room["bot_guess_at"] = None
     room["bot_wrong"] = 0
     room["paid_hints"] = 0
+    room["bot_drawing"] = False
     room["constraint"] = random.choice(CONSTRAINTS)
     room["feedback"] = None
     _options(room)
@@ -302,7 +314,8 @@ def _new_room(host, vs_bot):
         code = "".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789", k=5))
     room = {"code": code, "players": [host] + ([BOT] if vs_bot else []), "vs_bot": vs_bot,
             "drawer": host, "round": 1, "scores": {host: 0, BOT: 0} if vs_bot else {host: 0},
-            "used": set(), "messages": [], "finished": False, "winner": None, "created": time.time()}
+            "used": set(), "messages": [], "finished": False, "winner": None, "created": time.time(),
+            "gallery": [], "gallery_votes": {c: {} for c in GALLERY_CATEGORIES}, "last_round": None}
     ROOMS[code] = room
     _start_round(room)
     _msg(room, "referee", "الحكم ⚖️", "بدأت حصة الفنية! الرسام يختار كلمة من أربع ويرسم، والثاني يكتب التقريبي.")
@@ -343,8 +356,30 @@ def _choose(room, name, word_id):
          f"🎨 {name} يرسم الآن! التصنيف: {item['cat']} · الحروف: {len(item['word'].replace(' ', ''))}")
 
 
+def _bot_strokes(room, full=False):
+    word = room.get("word")
+    if not room.get("bot_drawing") or not word:
+        return []
+    shapes = BOT_DRAWINGS.get(word["word"],
+                              [[(20, 80), (50, 20), (80, 80), (20, 80)], [(35, 80), (35, 55), (65, 55), (65, 80)],
+                               [(50, 20), (50, 8)], [(15, 90), (85, 90)], [(30, 40), (42, 40)], [(58, 40), (70, 40)]])
+    if full:
+        n = len(shapes)
+    else:
+        elapsed = ROUND_SECONDS - max(0, (room["deadline"] or time.time()) - time.time())
+        n = min(len(shapes), 1 + int(elapsed // 6))
+    return [{"points": [{"x": x, "y": y} for x, y in sh], "color": "#111827", "width": 4, "erase": False}
+            for sh in shapes[:n]]
+
+
 def _end_round(room, guesser):
     word = room["word"]
+    # حفظ رسم الجولة في المعرض قبل الانتقال، عشان ما يضيع مع الجولة التالية
+    entry = {"round": room["round"], "drawer": room["drawer"],
+             "word": word["word"] if word else None, "guesser": guesser,
+             "strokes": copy.deepcopy(room["strokes"]) + _bot_strokes(room, full=True)}
+    room.setdefault("gallery", []).append(entry)
+    room["last_round"] = entry
     if guesser:
         left = max(0, int((room["deadline"] or time.time()) - time.time()))
         pts = 50 + word["diff"] * 20 + left
@@ -385,7 +420,7 @@ def _tick(room):
             return
         else:
             room["bot_guess_at"] = now + 10
-    if room.get("deadline") and now > room["deadline"]:
+    if room.get("deadline") and now >= room["deadline"]:  # صفر ثانية يعني انتهت، ما تعلّق
         _end_round(room, None)
 
 
@@ -409,18 +444,10 @@ def _revealed(room, word):
 
 
 def state_for(room, name):
+    _tick(room)  # انتقال الجولة عند الصفر حتى لو ما وصل طلب ثاني
     is_drawer = name == room["drawer"]
     word = room.get("word")
-    bot_strokes = []
-    if room.get("bot_drawing") and room["phase"] == "draw":
-        # شكل بوت بسيط يظهر تدريجيًا حسب الوقت
-        elapsed = ROUND_SECONDS - max(0, (room["deadline"] or time.time()) - time.time())
-        n = min(len(shapes), 1 + int(elapsed // 6))
-        shapes = BOT_DRAWINGS.get(word["word"] if word else "",
-                                  [[(20, 80), (50, 20), (80, 80), (20, 80)], [(35, 80), (35, 55), (65, 55), (65, 80)],
-                                   [(50, 20), (50, 8)], [(15, 90), (85, 90)], [(30, 40), (42, 40)], [(58, 40), (70, 40)]])
-        bot_strokes = [{"points": [{"x": x, "y": y} for x, y in s], "color": "#111827", "width": 4, "erase": False}
-                       for s in shapes[:n]]
+    bot_strokes = _bot_strokes(room) if room["phase"] == "draw" else []
     return {
         "code": room["code"], "players": room["players"], "vs_bot": room["vs_bot"],
         "drawer": room["drawer"], "round": room["round"], "rounds_total": ROUNDS,
@@ -438,7 +465,13 @@ def state_for(room, name):
                  if word and room["phase"] == "draw" else None),
         "feedback": room.get("feedback"),
         "strokes": room["strokes"] + bot_strokes,
-        "seconds_left": max(0, int((room["deadline"] or time.time()) - time.time())) if room["phase"] == "draw" else None,
+        "seconds_left": max(0, math.ceil((room["deadline"] or time.time()) - time.time())) if room["phase"] == "draw" else None,
+        "gallery": [{**e, "votes": {c: sum(1 for r in room.get("gallery_votes", {}).get(c, {}).values() if r == e["round"])
+                                     for c in GALLERY_CATEGORIES}}
+                    for e in room.get("gallery", [])],
+        "gallery_categories": GALLERY_CATEGORIES,
+        "my_gallery_votes": {c: room.get("gallery_votes", {}).get(c, {}).get(name) for c in GALLERY_CATEGORIES},
+        "last_round": room.get("last_round"),
         "messages": room["messages"][-80:],
         "bank_total": len(WORDS),
     }
@@ -580,4 +613,21 @@ async def paid_hint(code: str, req: NameReq):
     room["scores"][name] = room["scores"].get(name, 0) - cost
     room["paid_hints"] = room.get("paid_hints", 0) + 1
     _msg(room, "referee", "الحكم ⚖️", f"💡 {name} اشترى حرفًا بـ{cost} نقطة، فوق الحرف المجاني اللي ينكشف كل ٣٠ ثانية")
+    return {"success": True, "data": state_for(room, name)}
+
+
+@router.post("/fannia/{code}/gallery-vote")
+@router.post("/api/fannia/{code}/gallery-vote")
+async def gallery_vote(code: str, req: GalleryVoteReq):
+    """تصويت معرض على رسومات محفوظة فعليًا، صوت واحد لكل اسم بكل فئة."""
+    room = _room(code)
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="اكتب اسمك أول")
+    if req.category not in GALLERY_CATEGORIES:
+        raise HTTPException(status_code=400, detail="فئة تصويت غير معروفة")
+    if not any(e["round"] == req.round for e in room.get("gallery", [])):
+        raise HTTPException(status_code=400, detail="ما في رسمة محفوظة بهالجولة بعد")
+    room.setdefault("gallery_votes", {c: {} for c in GALLERY_CATEGORIES})
+    room["gallery_votes"].setdefault(req.category, {})[name] = req.round
     return {"success": True, "data": state_for(room, name)}

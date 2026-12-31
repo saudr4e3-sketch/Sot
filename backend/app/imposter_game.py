@@ -14,7 +14,12 @@ from app.drawing_game import WORDS, guess_matches
 router = APIRouter(tags=["Imposter"])
 from app.room_store import load_rooms as _load_rooms
 ROOMS = _load_rooms("imposter")
-BOT_NAMES = ["بوت فطين 🤖", "بوت نبيه 🤖", "بوت حذر 🤖", "بوت شكاك 🤖"]
+BOT_NAMES = ["بوت فطين 🤖", "بوت نبيه 🤖", "بوت حذر 🤖", "بوت شكاك 🤖",
+             "بوت هادي 🤖", "بوت سريع 🤖", "بوت دقيق 🤖"]
+MIN_PLAYERS = 3
+MAX_PLAYERS = 8
+DEFAULT_BOTS = 3
+DEFAULT_TOTAL_WITH_BOTS = 1 + DEFAULT_BOTS  # أنت + ٣ بوتات = ٤ افتراضيًا
 CLUE_POOL = {
     "رمضان": ["أجواء الشهر", "قبل المغرب", "سهرة عائلية"],
     "يوم وطني": ["احتفال أخضر", "فخر وطن", "مناسبة سنوية"],
@@ -53,6 +58,8 @@ NEAR_PAIRS = {
     "قطة نائمة على كنبة": "قطة تحمل مظلة", "جمل يشرب من بئر": "جمل يركب دراجة",
 }
 DEFAULT_CLUES = ["معروف عندنا", "تشوفه بحياتك", "قريب منك"]
+_EXTRA_CLUES = ["لو شفته تعرفه على طول", "يخطر ببالك بسرعة", "مرّ عليك قبل كذا",
+                "له حضور واضح", "مو غريب على أحد", "تفكر فيه بدون ما تدور"]
 
 
 def _code():
@@ -75,11 +82,20 @@ def _pick_word(used):
 
 def _bot_clue(room, bot):
     cat = room["word"]["cat"]
-    pool = CLUE_POOL.get(cat, DEFAULT_CLUES)
-    if bot == room["imposter"]:
-        return random.choice(pool)
-    # البوت الصادق يلمّح من التصنيف دون كشف الكلمة
-    return random.choice(pool + [f"من عالم {cat}", "أعرفه زين"])
+    pool = list(CLUE_POOL.get(cat, DEFAULT_CLUES)) + _EXTRA_CLUES
+    if bot != room["imposter"]:
+        pool += [f"من عالم {cat}", "أعرفه زين", f"تصنيفه {cat} ويمثّله زين"]
+    else:
+        near_cat = room["near"]["cat"]
+        pool += [f"قريب من عالم {near_cat}", "أحسّه مألوف"]
+    # تنويع فعلي: ما يكرر تلميح انقال بالجولة، ويدوّر البداية حسب البوت
+    used = set(room["clues"].values())
+    fresh = [c for c in pool if c not in used and not guess_matches(c, room["word"])]
+    if not fresh:
+        fresh = [c for c in pool if not guess_matches(c, room["word"])] or DEFAULT_CLUES
+    offset = BOT_NAMES.index(bot) % len(fresh) if bot in BOT_NAMES else 0
+    rotated = fresh[offset:] + fresh[:offset]
+    return random.choice(rotated[:max(3, len(rotated) // 2)])
 
 
 def _bot_vote(room, bot):
@@ -155,10 +171,10 @@ def _start_round(room):
     _advance(room)
 
 
-def _new_room(host, with_bots):
+def _new_room(host, with_bots, bots=DEFAULT_BOTS):
     players = [host]
     if with_bots:
-        players += BOT_NAMES[:3]
+        players += BOT_NAMES[:max(2, min(int(bots or DEFAULT_BOTS), MAX_PLAYERS - 1))]
     room = {"code": _code(), "host": host, "players": players, "scores": {host: 0},
             "used": set(), "round": 1, "phase": "lobby", "word": None, "near": None,
             "imposter": None, "clues": {}, "votes": {}, "accused": [],
@@ -174,13 +190,19 @@ def _new_room(host, with_bots):
 def state_for(room, name):
     mine_imposter = name == room["imposter"] and room["phase"] != "lobby"
     reveal = room["phase"] == "result"
+    # الكلمة السرية ما تبقى مكشوفة: تظهر وقت التلميح قبل تثبيته بس
+    word_visible = bool(room["word"]) and room["phase"] == "clue" and name not in room["clues"]
     return {
         "code": room["code"], "host": room["host"], "players": room["players"],
         "scores": room["scores"], "round": room["round"], "phase": room["phase"],
         "waiting": room["phase"] == "lobby",
         "my_role": ("imposter" if mine_imposter else "honest") if room["phase"] != "lobby" else None,
         "my_word": (room["near"]["word"] if mine_imposter else room["word"]["word"])
-                   if room["word"] and room["phase"] != "lobby" else None,
+                   if word_visible else None,
+        "word_visible": word_visible,
+        "player_count": len(room["players"]), "min_players": MIN_PLAYERS,
+        "max_players": MAX_PLAYERS, "default_bots": DEFAULT_BOTS,
+        "default_total_with_bots": DEFAULT_TOTAL_WITH_BOTS,
         "cat": room["word"]["cat"] if room["word"] else None,
         "clues": room["clues"], "clued": sorted(room["clues"].keys()),
         "voted": sorted(room["votes"].keys()),
@@ -196,6 +218,7 @@ def state_for(room, name):
 class CreateReq(BaseModel):
     name: str
     with_bots: bool = False
+    bots: int = Field(default=DEFAULT_BOTS, ge=2, le=MAX_PLAYERS - 1)
 
 
 class JoinReq(BaseModel):
@@ -225,7 +248,9 @@ async def local_setup():
     """إعداد جولة شاشة وحدة: كلمة وسرية وقريبة وتصنيف من البنك الحالي."""
     word, near = _pick_word(set())
     return {"success": True, "data": {"word": word["word"], "alts": word["alts"],
-                                      "near": near["word"], "cat": word["cat"]}}
+                                      "near": near["word"], "cat": word["cat"],
+                                      "min_players": MIN_PLAYERS, "max_players": MAX_PLAYERS,
+                                      "default_count": DEFAULT_TOTAL_WITH_BOTS}}
 
 
 @router.post("/imposter/create")
@@ -234,7 +259,7 @@ async def create(req: CreateReq):
     name = req.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="اكتب اسمك أول")
-    room = _new_room(name, req.with_bots)
+    room = _new_room(name, req.with_bots, req.bots)
     return {"success": True, "data": state_for(room, name)}
 
 
@@ -248,7 +273,7 @@ async def join(req: JoinReq):
     if name not in room["players"]:
         if room["phase"] != "lobby":
             raise HTTPException(status_code=400, detail="الجولة بدأت، انتظر جولة الانتقام أو غرفة جديدة")
-        if len(room["players"]) >= 8:
+        if len(room["players"]) >= MAX_PLAYERS:
             raise HTTPException(status_code=400, detail="الغرفة مليانة (٨ لاعبين)")
         room["players"].append(name)
         room["scores"].setdefault(name, 0)
@@ -267,7 +292,7 @@ async def start(code: str, req: NameReq):
     room = _room(code)
     if req.name.strip() != room["host"]:
         raise HTTPException(status_code=400, detail="المضيف هو اللي يبدأ")
-    if len(room["players"]) < 3:
+    if len(room["players"]) < MIN_PLAYERS:
         raise HTTPException(status_code=400, detail="تحتاجون ٣ لاعبين على الأقل")
     _start_round(room)
     return {"success": True, "data": state_for(room, req.name.strip())}

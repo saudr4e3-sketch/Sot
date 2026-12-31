@@ -20,3 +20,11 @@ export function feedback(kind: 'buzz'|'correct'|'wrong'|'win'|'click'|'pick'|'co
 export function addSessionPoints(n:number){
   try{const v=Number(localStorage.getItem('hanka-session-points')||0)+n;localStorage.setItem('hanka-session-points',String(v));window.dispatchEvent(new Event('hanka-points'))}catch{}
 }
+export function awardSessionOnce(key: string, n: number) {
+  try {
+    const seen = JSON.parse(localStorage.getItem('hanka-awarded') || '[]') as string[]
+    if (seen.includes(key)) return false
+    localStorage.setItem('hanka-awarded', JSON.stringify([...seen.slice(-199), key]))
+    addSessionPoints(n); return true
+  } catch { return false }
+}

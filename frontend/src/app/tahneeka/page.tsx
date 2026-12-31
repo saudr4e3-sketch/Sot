@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
+import { awardSessionOnce } from '@/lib/feedback'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const INK = '#17233B'
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] shadow-[0_4px_0_#17233B] active:translate-y-0.5 disabled:opacity-40 cursor-pointer'
 const card = 'rounded-[22px] border-[3px] shadow-[0_6px_0_#17233B] p-4'
@@ -58,19 +59,20 @@ export default function Tahneeka() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (!r.ok) throw new Error(j?.detail || j?.error?.message || 'صار خطأ، جرّب مرة ثانية')
       setState(j.data)
       return j.data
     } catch (e: any) { setError(e?.message || 'الخادم يصحى، جرّب بعد شوي'); return null }
   }
 
-  const create = () => {
+  const create = (vsBot = false) => {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     if (!me) setName(n)
-    call('/tahneeka/create', { name: n, team_name: teamName, icon, color })
+    call('/tahneeka/create', { name: n, team_name: teamName, icon, color, vs_bot: vsBot })
   }
   const toggleCat = (c: string) =>
     setCats(cats.includes(c) ? cats.filter((x) => x !== c) : cats.length < 5 ? [...cats, c] : cats)
+  useEffect(()=>{ if(state?.phase==='finished'&&state?.code) awardSessionOnce('tahneeka:'+state.code, Math.max(1,Math.min(50,Math.round((state.scores?.[myTeam]||0)/100)||1))) },[state?.phase,state?.code])
   const g = state?.g
   const myTurn = g && g.turn === myTeam && state.phase === 'playing'
 
@@ -86,7 +88,7 @@ export default function Tahneeka() {
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>
         </header>
-        <section className={`${card} bg-white flex flex-wrap items-center justify-center gap-2`} style={{borderColor:INK}}><span className="font-black">الصعوبة:</span>{['سهل','متوسط','صعب'].map(d=><button key={d} type="button" onClick={()=>setDifficulty(d)} className={`px-4 py-2 rounded-full border-[3px] font-black ${difficulty===d?'bg-[#24104d] text-white':'bg-white'}`} style={{borderColor:INK}}>{d}</button>)}<span className="font-black">🔥 سلسلة يومية: {streak}</span><button type="button" className="px-4 py-2 rounded-full border-[3px] bg-[#ffc93c] font-black" style={{borderColor:INK}} onClick={()=>{const v=streak+1;setStreak(v);try{localStorage.setItem('tahneeka-streak',String(v))}catch{}}}>سجّل تحدي اليوم</button></section>
+        <section className={`${card} bg-white flex flex-wrap items-center justify-center gap-2`} style={{borderColor:INK}}><span className="font-black">الصعوبة:</span>{['سهل','متوسط','صعب'].map(d=><button key={d} type="button" onClick={()=>setDifficulty(d)} className={`px-4 py-2 rounded-full border-[3px] font-black ${difficulty===d?'bg-[#24104d] text-white':'bg-white'}`} style={{borderColor:INK}}>{d}</button>)}<span className="font-black">🔥 سلسلة يومية: {streak}</span><button type="button" className="px-4 py-2 rounded-full border-[3px] bg-[#ffc93c] font-black" style={{borderColor:INK}} onClick={async()=>{try{const r=await fetch(`${API_BASE}/tahneeka/daily`);const j=await r.json();setMsg(j?.data?`تحدي اليوم: ${j.data.question||j.data.cat||'جاهز'} — خمّن أكبر الإجابات`:'تحدي اليوم ما جهز بعد')}catch{setError('تعذر جلب تحدي اليوم، جرّب ثانية')}}}>تحدي اليوم</button></section>
         {error && <p className="rounded-2xl bg-[#C05621] text-white border-[3px] px-4 py-2 font-black text-center" style={{ borderColor: INK }}>{error}</p>}
         {msg && <p className="rounded-2xl bg-[#F2B705] border-[3px] px-4 py-2 font-black text-center" style={{ borderColor: INK }}>{msg}</p>}
 
@@ -110,11 +112,12 @@ export default function Tahneeka() {
               <input type="color" value={color} aria-label="لون الفريق" onChange={(e) => setColor(e.target.value)}
                 className="w-14 h-14 rounded-full border-[3px] cursor-pointer mx-auto" style={{ borderColor: INK }} />
             </div>
-            <button type="button" onClick={create} className={`${btn} bg-[#C05621] text-white text-lg w-full`} style={{ borderColor: INK }}>
-              ⭐ أنشئ غرفة تحنيكة
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onClick={() => create(true)} className={`${btn} bg-[#22C55E] text-white text-lg`} style={{ borderColor: INK }}>العب ضد البوت</button>
+              <button type="button" onClick={() => create(false)} className={`${btn} bg-[#C05621] text-white text-lg`} style={{ borderColor: INK }}>أنشئ غرفة تحنيكة</button>
+            </div>
             <div className="flex flex-wrap gap-2 items-center justify-center pt-2 border-t-[3px] border-dashed" style={{ borderColor: INK }}>
-              <input type="text" placeholder="كود الغرفة" value={joinCode} maxLength={5}
+              <input type="text" placeholder="كود الغرفة (٥ رموز)" value={joinCode} maxLength={5}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 className="w-36 text-lg font-black text-center rounded-full border-[3px] px-4 py-3 tracking-[0.3em]" style={{ borderColor: INK }} />
               <select value={joinTeam} onChange={(e) => setJoinTeam(Number(e.target.value))}

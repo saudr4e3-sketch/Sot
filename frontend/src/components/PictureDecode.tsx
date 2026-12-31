@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { awardSessionOnce } from '@/lib/feedback'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
 const card = 'rounded-3xl border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] p-4'
 
@@ -15,7 +16,7 @@ async function fetchTimeout(path: string, body?: any, ms = 9000) {
       ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
     })
     const j = await r.json().catch(() => null)
-    if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+    if (!r.ok) throw new Error(j?.detail || j?.error?.message || 'صار خطأ، جرّب مرة ثانية')
     return j?.data
   } finally { clearTimeout(t) }
 }
@@ -30,7 +31,7 @@ function Equation({ parts, big }: { parts: any[]; big?: boolean }) {
             return (
               <span key={i} className="rounded-2xl border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] overflow-hidden bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={part.img} alt={part.label} className={`${big ? 'w-56 h-44' : 'w-36 h-28 sm:w-44 sm:h-32'} object-cover`} />
+                <img src={part.img} alt="صورة من معادلة اللغز" loading="lazy" decoding="async" className={`${big ? 'w-56 h-44' : 'w-36 h-28 sm:w-44 sm:h-32'} object-cover`} />
               </span>
             )
           }
@@ -48,7 +49,7 @@ function Equation({ parts, big }: { parts: any[]; big?: boolean }) {
       {credits.length > 0 && (
         <p className="text-[11px] font-bold text-center mt-2 opacity-70">
           📷 صور حقيقية: {credits.map((c: any, i: number) => (
-            <span key={i}>{i ? ' · ' : ''}<a href={c.source} target="_blank" rel="noreferrer" className="underline">{c.label}</a> ({c.credit}، {c.license})</span>
+            <span key={i}>{i ? ' · ' : ''}<a href={c.source} target="_blank" rel="noreferrer" className="underline">مصدر الصورة</a> ({c.credit}، {c.license})</span>
           ))}
         </p>
       )}
@@ -278,7 +279,7 @@ export default function PictureDecode({ name }: { name: string }) {
           )}
           <button type="button" disabled={busy} onClick={createRoom} className={`${btn} bg-[#F97316] text-white text-lg w-full`}>⚔️ أنشئ غرفة فك الصورة</button>
           <div className="flex gap-2">
-            <input type="text" value={joinCode} maxLength={8} placeholder="كود الغرفة"
+            <input type="text" value={joinCode} maxLength={5} placeholder="كود الغرفة (٥ رموز)"
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               className="flex-1 min-w-0 text-[#0B1E4B] font-black text-center tracking-widest" />
             <select value={joinTeam} onChange={(e) => setJoinTeam(Number(e.target.value))}

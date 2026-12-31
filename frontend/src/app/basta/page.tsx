@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
 import FriendInviteButtons from '@/components/FriendInviteButtons'
-import { feedback, addSessionPoints } from '@/lib/feedback'
+import { feedback, awardSessionOnce } from '@/lib/feedback'
+import GameArt from '@/components/GameArt'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const INK = '#17233B'
@@ -12,9 +13,9 @@ const btn = 'px-5 py-3 min-h-[48px] rounded-full font-black border-2 shadow-[0_4
 const card = 'rounded-[18px] border-2 shadow-[0_4px_0_#17233B] p-4 text-[#17233B]'
 
 const GAMES: any = {
-  huroof: { t: 'حروف مع سعود', e: 'ح', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
-  shankara: { t: 'شنكرة بسطة', e: '🎭', d: 'اكتب جواباً غلطاً مقنعاً وشنكر الشلة', c: '#FF6B4A' },
-  feud: { t: 'فيود بسطة', e: '🏆', d: 'أشهب الإجابات، ثلاث غلطات وسرقة البنك', c: '#6C5CE7' },
+  huroof: { t: 'حروف مع سعود', e: 'huroof', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
+  shankara: { t: 'شنكرة بسطة', e: 'shankara', d: 'اكتب جواباً غلطاً مقنعاً وشنكر الشلة', c: '#FF6B4A' },
+  feud: { t: 'فيود بسطة', e: 'feud', d: 'أشهب الإجابات، ثلاث غلطات وسرقة البنك', c: '#6C5CE7' },
 }
 
 
@@ -83,10 +84,11 @@ export default function Basta() {
           .then((j) => { if (j?.data?.code) setJoinCode(j.data.code) }).catch(() => {})
       }
       const savedRoom = localStorage.getItem('basta-room')
-      if (savedRoom && saved) {
+      const wantGame = q.get('game')
+      if (savedRoom && saved && !q.get('code')) {
         const { code } = JSON.parse(savedRoom)
         fetch(`${API_BASE}/basta/${code}?name=${encodeURIComponent(saved)}&view=player`)
-          .then((r) => r.json()).then((j) => { if (j?.data) setState(j.data) }).catch(() => {})
+          .then((r) => r.json()).then((j) => { if (j?.data && (!wantGame || j.data.game === wantGame)) setState(j.data); else if (j?.data) localStorage.removeItem('basta-room') }).catch(() => {})
       }
     } catch { /* */ }
   }, [])
@@ -114,14 +116,14 @@ export default function Basta() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       const j = await r.json().catch(() => null)
-      if (!r.ok) throw new Error(j?.detail || 'صار خطأ، جرّب مرة ثانية')
+      if (!r.ok) throw new Error(j?.detail || j?.error?.message || 'صار خطأ، جرّب مرة ثانية')
       setState(j.data)
       try { localStorage.setItem('basta-room', JSON.stringify({ code: j.data.code })) } catch { /* */ }
       return j.data
     } catch (e: any) { setError(e?.message || 'الخادم يصحى، جرّب بعد شوي'); return null }
   }
   const act = (action: string, payload: any = {}) =>
-    state?.code && call(`/basta/${state.code}/action`, { name: me || state.host, action, payload })
+    state?.code ? call(`/basta/${state.code}/action`, { name: me || state.host, action, payload }) : Promise.resolve(null)
   const create = (mode: string) => {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     if (!me) setName(n)
@@ -134,12 +136,13 @@ export default function Basta() {
   }
   const g = state?.g
   const prevBuzz = useRef('')
+  const myTeamRef = useRef(0); myTeamRef.current = state?.players?.find((p: any) => p.name === me)?.team ?? 0
   const prevLast = useRef('')
   const prevCell=useRef<any>(null); useEffect(()=>{ if(g?.cell!=null&&g.cell!==prevCell.current) feedback('pick'); prevCell.current=g?.cell },[g?.cell])
   const prevCount=useRef(99); useEffect(()=>{ const d=g?.deadline?Math.ceil(g.deadline-now):99; if(d<=5&&d>0&&d!==prevCount.current) feedback('count'); prevCount.current=d },[g?.deadline,now])
   const prevPath=useRef(0); useEffect(()=>{ const n=(g?.winning_path||[]).length; if(n&&n!==prevPath.current) feedback('path'); prevPath.current=n },[g?.winning_path])
-  useEffect(()=>{ const b=g?.buzz?.name||''; if(b&&b!==prevBuzz.current) feedback('buzz'); prevBuzz.current=b },[g?.buzz?.name])
-  useEffect(()=>{ const l=g?.last||state?.result||''; if(l&&l!==prevLast.current){ if(/صح|كسب|فاز/.test(l)){feedback(state?.phase==='result'?'win':'correct');addSessionPoints(10)} else if(/غلط|ما حد/.test(l)) feedback('wrong') } prevLast.current=l },[g?.last,state?.result,state?.phase])
+  useEffect(()=>{ const b=g?.buzz?.name||''; if(b&&b!==prevBuzz.current){ feedback('buzz'); if(g?.buzz?.team===myTeamRef.current){ window.dispatchEvent(new Event('hanka-buzzer-open')); setTimeout(()=>document.querySelector<HTMLInputElement>('input[placeholder^="جواب فريق"]')?.focus(),150) } } prevBuzz.current=b },[g?.buzz?.name])
+  useEffect(()=>{ const l=g?.last||state?.result||''; if(l&&l!==prevLast.current){ if(/صح|كسب|فاز/.test(l)){feedback(state?.phase==='result'?'win':'correct');awardSessionOnce(`basta:${state?.code}:${l}:${JSON.stringify(state?.scores||g?.scores||'')}`,10)} else if(/غلط|ما حد/.test(l)) feedback('wrong') } prevLast.current=l },[g?.last,state?.result,state?.phase])
   const deadline = g?.deadline ? Math.max(0, Math.ceil(g.deadline - now)) : null
   const myTeam = state?.players?.find((p: any) => p.name === me)?.team ?? 0
   const joinUrl = state?.code && typeof window !== 'undefined'
@@ -167,7 +170,7 @@ export default function Basta() {
                 <button key={key} type="button" onClick={() => setGame(key)}
                   className={`${card} text-right cursor-pointer transition-transform hover:-translate-y-1 ${game === key ? 'ring-4 ring-[#F2B705]' : ''}`}
                   style={{ background: v.c, borderColor: INK, color: '#fff' }}>
-                  <p className="text-5xl">{v.e}</p>
+                  <GameArt kind={v.e} size={64} />
                   <h2 className="text-3xl font-black mt-2">{v.t}</h2>
                   <p className="font-bold mt-1">{v.d}</p>
                 </button>
@@ -244,7 +247,7 @@ export default function Basta() {
                   style={{ borderColor: INK }}>🎤 لوحة تحكم جهاز واحد</button>
               </div>
               <div className="flex flex-wrap gap-2 items-center justify-center pt-2 border-t-2 border-dashed" style={{ borderColor: INK }}>
-                <input type="text" placeholder="كود الغرفة" value={joinCode} maxLength={5}
+                <input type="text" placeholder="كود الغرفة (٥ رموز)" value={joinCode} maxLength={5}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   className="w-36 text-lg font-black text-center rounded-full border-2 px-4 py-3 tracking-[0.3em]" style={{ borderColor: INK }} />
                 <select value={team} onChange={(e) => setTeam(Number(e.target.value))}
@@ -381,8 +384,8 @@ export default function Basta() {
                             </p>
                             {(view === 'host' || state.mode === 'device') && (
                               <div className="flex flex-wrap justify-center gap-2">
-                                <button type="button" onClick={() => act('grant', { team: 0 })} className={`${btn} text-white`} style={{ background: '#0E7C7B', borderColor: INK }}>امنحها لفريق ١ 🟢</button>
-                                <button type="button" onClick={() => act('grant', { team: 1 })} className={`${btn} text-white`} style={{ background: '#FF6B4A', borderColor: INK }}>امنحها لفريق ٢ 🟠</button>
+                                <button type="button" onClick={() => act('grant', { team: 0 })} className={`${btn} text-white`} style={{ background: state.teams?.[0]?.color||'#0E7C7B', borderColor: INK }}>امنحها لـ{state.teams?.[0]?.name||'فريق ١'}</button>
+                                <button type="button" onClick={() => act('grant', { team: 1 })} className={`${btn} text-white`} style={{ background: state.teams?.[1]?.color||'#FF6B4A', borderColor: INK }}>امنحها لـ{state.teams?.[1]?.name||'فريق ٢'}</button>
                                 <button type="button" onClick={() => act('grant', { team: null })} className={`${btn} bg-white`} style={{ borderColor: INK }}>تخطي ⏭️</button>
                               </div>
                             )}
@@ -399,9 +402,9 @@ export default function Basta() {
                             {view !== 'display' && <div className="flex gap-2 max-w-md mx-auto w-full">
                               <input type="text" value={text} onChange={(e) => setText(e.target.value)}
                                 placeholder={`جواب فريق ${g.answering + 1} يبدأ بحرف ${g.letters[g.cell]}`}
-                                onKeyDown={(e) => { if (e.key === 'Enter') { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') } }}
+                                onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam })).then((r:any)=>{ if(r) setText('') }) } }}
                                 className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
-                              <button type="button" onClick={() => { act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam }); setText('') }}
+                              <button type="button" onClick={() => { Promise.resolve(act('answer', { text, team: state.mode === 'device' ? g.answering : myTeam })).then((r:any)=>{ if(r) setText('') }) }}
                                 className={`${btn} bg-[#0E7C7B] text-white`} style={{ borderColor: INK }}>جاوب</button>
                             </div>}
                             {(view === 'host' || state.mode === 'device') && (
@@ -440,17 +443,17 @@ export default function Basta() {
                     <div className="relative px-4 py-3 overflow-x-auto">
                       <div className="flex justify-stretch gap-0 mb-0 px-6" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#16A34A' }} />
+                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: state.teams?.[0]?.color||'#16A34A' }} />
                         ))}
                       </div>
                       <div className="absolute top-7 bottom-7 right-0 flex flex-col justify-stretch gap-0" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: '#F97316' }} />
+                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: state.teams?.[1]?.color||'#F97316' }} />
                         ))}
                       </div>
                       <div className="absolute top-7 bottom-7 left-0 flex flex-col justify-stretch gap-0" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: '#F97316' }} />
+                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: state.teams?.[1]?.color||'#F97316' }} />
                         ))}
                       </div>
                       <div>
@@ -483,7 +486,7 @@ export default function Basta() {
                       </div>
                       <div className="flex justify-stretch gap-0 mt-0 px-6" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-half-bottom inline-block flex-1 h-7" style={{ background: '#16A34A' }} />
+                          <span key={i} className="aziz-half-bottom inline-block flex-1 h-7" style={{ background: state.teams?.[0]?.color||'#16A34A' }} />
                         ))}
                       </div>
                     </div>
@@ -572,9 +575,9 @@ export default function Basta() {
                       : <div className="flex gap-2 max-w-md mx-auto">
                           <input type="text" value={text} maxLength={60} onChange={(e) => setText(e.target.value)}
                             placeholder="جواب غلط مقنع يشنكرهم"
-                            onKeyDown={(e) => { if (e.key === 'Enter') { act('write', { text }); setText('') } }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('write', { text })).then((r:any)=>{ if(r) setText('') }) } }}
                             className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center" style={{ borderColor: INK }} />
-                          <button type="button" onClick={() => { act('write', { text }); setText('') }}
+                          <button type="button" onClick={() => { Promise.resolve(act('write', { text })).then((r:any)=>{ if(r) setText('') }) }}
                             className={`${btn} bg-[#FF6B4A] text-white`} style={{ borderColor: INK }}>شنكرهم</button>
                         </div>
                   )}
@@ -613,7 +616,7 @@ export default function Basta() {
                   {[0, 1].map((t) => (
                     <div key={t} className={`${card} ${g.control === t ? 'ring-4 ring-[#F2B705]' : ''}`}
                       style={{ background: t ? '#FF6B4A' : '#0E7C7B', borderColor: INK, color: '#fff', order: t ? 3 : 1 }}>
-                      <p className="text-xl font-black">{t ? '🟠 فريق ٢' : '🟢 فريق ١'}</p>
+                      <p className="text-xl font-black">{state.teams?.[t]?.name || (t ? 'فريق ٢' : 'فريق ١')}</p>
                       <p className="text-3xl font-black">{state.team_scores[t]}</p>
                       {g.control === t && <p className="font-black">{'❌'.repeat(g.strikes)}</p>}
                     </div>
@@ -650,9 +653,9 @@ export default function Basta() {
                   <div className="flex gap-2 max-w-lg mx-auto">
                     <input type="text" value={text} onChange={(e) => setText(e.target.value)}
                       placeholder={g.phase === 'faceoff' ? 'جواب المواجهة 🔔' : g.phase === 'steal' ? 'جواب السرقة 🥷' : 'تخمين فريقك'}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { act('buzz_guess', { text, team: state.mode === 'device' ? (g.phase === 'steal' ? 1 - g.control : g.control ?? 0) : myTeam }); setText('') } }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { Promise.resolve(act('buzz_guess', { text, team: state.mode === 'device' ? (g.phase === 'steal' ? 1 - g.control : g.control ?? 0) : myTeam })).then((r:any)=>{ if(r) setText('') }) } }}
                       className="flex-1 min-w-0 rounded-full border-2 px-4 py-3 font-black text-center bg-white" style={{ borderColor: INK }} />
-                    <button type="button" onClick={() => { act('buzz_guess', { text, team: state.mode === 'device' ? (g.phase === 'steal' ? 1 - g.control : g.control ?? 0) : myTeam }); setText('') }}
+                    <button type="button" onClick={() => { Promise.resolve(act('buzz_guess', { text, team: state.mode === 'device' ? (g.phase === 'steal' ? 1 - g.control : g.control ?? 0) : myTeam })).then((r:any)=>{ if(r) setText('') }) }}
                       className={`${btn} bg-[#6C5CE7] text-white`} style={{ borderColor: INK }}>خمّن</button>
                   </div>
                 )}

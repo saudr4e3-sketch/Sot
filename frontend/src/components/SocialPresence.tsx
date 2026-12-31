@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 
 // إشعار فوري داخل أي لعبة عند طلب صداقة أو دعوة غرفة، وحالة «داخل لعبة» للأصدقاء.
 export default function SocialPresence({ game }: { game: string }) {

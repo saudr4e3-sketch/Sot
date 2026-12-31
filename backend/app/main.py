@@ -1369,9 +1369,23 @@ async def skip_turn(session_id: str, skip: SkipRequest):
     await ensure_session_loaded(clean_id)
     result = game.skip_turn(clean_id, skip.player_id)
     if not result.get("success"):
-        raise HTTPException(status_code=400, detail="فشل التخطي")
+        raise HTTPException(status_code=400, detail=result.get("result", {}).get("error", "فشل التخطي"))
     state = game.get_auction_state(clean_id)
     await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
+    await storage.save(clean_id, state)
+    return public_state(result)
+
+
+@app.post("/session/{session_id}/timeout", tags=["Auction"])
+@app.post("/api/session/{session_id}/timeout", tags=["Auction"])
+async def timeout_round(session_id: str):
+    clean_id = normalize_room_code(session_id)
+    await ensure_session_loaded(clean_id)
+    result = game.timeout_round(clean_id)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("result", {}).get("error", "تعذر حسم الجولة"))
+    state = game.get_auction_state(clean_id)
+    await ws_manager.broadcast(clean_id, {"type": "round_timeout", "data": public_state(state)})
     await storage.save(clean_id, state)
     return public_state(result)
 

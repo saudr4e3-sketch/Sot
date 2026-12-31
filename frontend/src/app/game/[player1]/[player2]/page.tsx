@@ -2,9 +2,10 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
+import { awardSessionOnce } from '@/lib/feedback';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '');
-const WS_BASE = (process.env.NEXT_PUBLIC_WS_URL || 'https://osm-fut-backend.onrender.com')
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '');
+const WS_BASE = (process.env.NEXT_PUBLIC_WS_URL || 'https://sot-4.onrender.com')
   .replace(/\/+$/, '')
   .replace(/^https:\/\//, 'wss://')
   .replace(/^http:\/\//, 'ws://');
@@ -41,7 +42,7 @@ function GamePageInner() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [state, setState] = useState<any>(null);
   const [phase, setPhase] = useState<'waking' | 'playing' | 'error'>('waking');
-  const [wakeMsg, setWakeMsg] = useState('نصحّي الخادم من نومه… ثواني ويبدأ المزاد 😴');
+  const [wakeMsg, setWakeMsg] = useState('نتصل بالخادم ونسترجع مباراتك…');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState('');
@@ -101,12 +102,15 @@ function GamePageInner() {
         const r = await fetch(`${API_BASE}/health`, { cache: 'no-store' });
         if (r.ok) break;
       } catch { /* نائم */ }
-      setWakeMsg(`جاري إيقاظ الخادم… محاولة ${i + 1}`);
+      setWakeMsg(`الاتصال بطيء، نعيد المحاولة ${i + 1} ونحفظ تقدمك`);
       await sleep(3000);
     }
     // 2) إنشاء جلسة: ضد البوت جلسة جديدة دائمًا، أونلاين كود ثابت للخصم
     //    وإذا كانت الجلسة القديمة منتهية نبدأ واحدة جديدة بدل التعليق عليها.
-    let sid = vsBot ? `${player1}-BOT-${suffixRef.current}` : `${player1}-${player2}`;
+    const saveKey = `mzad-session-${player1}-${player2}-${botDifficulty}`;
+    let savedSid = '';
+    try { savedSid = localStorage.getItem(saveKey) || ''; } catch { /* */ }
+    let sid = savedSid || (vsBot ? `${player1}-BOT-${suffixRef.current}` : `${player1}-${player2}`);
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(`${API_BASE}/session`, {
         method: 'POST',
@@ -119,8 +123,10 @@ function GamePageInner() {
       const existing = j?.data;
       if (existing?.status === 'finished') {
         sid = `${player1}-${player2}-${suffixRef.current}${attempt}`;
+        try { localStorage.setItem(saveKey, sid); } catch { /* */ }
         continue;
       }
+      try { localStorage.setItem(saveKey, sid); } catch { /* */ }
       break;
     }
     if (!vsBot) {
@@ -214,9 +220,10 @@ function GamePageInner() {
     return () => clearInterval(t);
   }, [phase, finished, card?.id]);
   useEffect(() => {
-    if (seconds === 0 && state?.status === 'active' && highestBidder && !iAmHighest && sessionId) {
-      doWithdraw();
-    } else if (seconds === 0) setSeconds(30);
+    if (seconds === 0 && state?.status === 'active' && sessionId) {
+      act('timeout', {}, 'انتهى الوقت، نحسم الجولة…');
+      setSeconds(30);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
 
@@ -252,7 +259,9 @@ function GamePageInner() {
       try {
         const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/match`, { method: 'POST' });
         const j = await r.json().catch(() => null);
-        setMatch(j?.data?.match_result || j?.match_result || j?.data || null);
+        const mr = j?.data?.match_result || j?.match_result || j?.data || null;
+        setMatch(mr);
+        if (mr) awardSessionOnce('mazad:' + sessionId, mr.winner === player1 ? 25 : 5);
       } catch { setError('تعذرت المحاكاة، حدّث الصفحة'); }
     })();
   }, [finished, sessionId]);

@@ -630,6 +630,11 @@ class GuessReq(BaseModel):
     text: str = Field(..., max_length=80)
 
 
+class RevealReq(BaseModel):
+    name: str
+    level: int = Field(..., ge=0, le=3)
+
+
 def _msg(room, kind, sender, text):
     room["messages"].append({"kind": kind, "from": sender, "text": text, "ts": time.time()})
     del room["messages"][:-200]
@@ -671,7 +676,7 @@ def _new_room(host: str, vs_bot: bool):
         "code": code, "players": [host], "spectators": [], "vs_bot": vs_bot,
         "pictures": {host: picks[0]}, "turn": host, "pending": None,
         "questions_done": 0, "hint_shown": False, "finished": False,
-        "winner": None, "messages": [], "bot_known": {}, "bot_asked": [],
+        "winner": None, "messages": [], "bot_known": {}, "bot_asked": [], "reveal_levels": {},
         "created": time.time(),
     }
     if vs_bot:
@@ -695,6 +700,25 @@ def _public_item(item):
     return {"name": item["name"], "emoji": item["emoji"], "image": item["image"]}
 
 
+REVEAL_BLUR_PX = [12, 8, 4, 0]
+REVEAL_POINTS = [100, 75, 50, 25]
+
+
+def _hint_tier(room, name):
+    """التلميحات وحدة وحدة: تصنيف عند 10، أول حرف عند 12، التلميح عند 14،
+    أو أبكر بكشف يدوي 1-3 مقابل نقاط أقل. ما تجي دفعة واحدة أبدًا."""
+    q = room["questions_done"]
+    auto = 0 if q < 10 else 1 if q < 12 else 2 if q < 14 else 3
+    return max(auto, room.get("reveal_levels", {}).get(name, 0))
+
+
+def _hints_for(item, tier):
+    hints = [f"تصنيف صورتك: {item['cat']}",
+             f"أول حرف: «{item['name'][0]}» وعدد حروفها {len(item['name'].replace(' ', ''))}",
+             item["hint"]]
+    return hints[:tier]
+
+
 def state_for(room, name: str):
     players = room["players"]
     is_player = name in players
@@ -712,10 +736,14 @@ def state_for(room, name: str):
         "waiting": len(players) < 2,
         "opponent": opponent,
         "opponent_picture": _public_item(room["pictures"][opponent]) if opponent and opponent in room["pictures"] else None,
-        "my_hint": room["pictures"][name]["hint"] if (is_player and room["hint_shown"] and name in room["pictures"]) else None,
-        "my_hints": ([f"تصنيف صورتك: {room['pictures'][name]['cat']}",
-                      f"أول حرف: «{room['pictures'][name]['name'][0]}» وعدد حروفها {len(room['pictures'][name]['name'].replace(' ', ''))}",
-                      room["pictures"][name]["hint"]] if (is_player and room["hint_shown"] and name in room["pictures"]) else []),
+        "my_hint": (_hints_for(room["pictures"][name], _hint_tier(room, name)) or [None])[-1]
+                   if (is_player and name in room["pictures"]) else None,
+        "my_hints": _hints_for(room["pictures"][name], _hint_tier(room, name))
+                    if (is_player and name in room["pictures"]) else [],
+        "hint_tier": _hint_tier(room, name) if is_player else 0,
+        "my_reveal_level": room.get("reveal_levels", {}).get(name, 0) if is_player else 0,
+        "reveal_blur_px": REVEAL_BLUR_PX[room.get("reveal_levels", {}).get(name, 0)] if is_player else REVEAL_BLUR_PX[0],
+        "reveal_points": REVEAL_POINTS[room.get("reveal_levels", {}).get(name, 0)] if is_player else REVEAL_POINTS[0],
         "explanation": ({p: room["pictures"][p]["hint"] for p in players if p in room["pictures"]} if reveal else None),
         "reveal": {p: _public_item(room["pictures"][p]) for p in players if p in room["pictures"]} if reveal else None,
         "spectator_view": None,
@@ -741,7 +769,7 @@ def _maybe_hint_or_finish(room):
     if room["questions_done"] >= MAX_QUESTIONS_BEFORE_HINT and not room["hint_shown"]:
         room["hint_shown"] = True
         _msg(room, "referee", "الحكم ⚖️",
-             "خلصت 10 جولات! ظهر تلميح لكل لاعب عن صورته، وعندكم 5 جولات زيادة.")
+             "خلصت 10 جولات! يظهر أول تلميح (التصنيف) بس، والباقي وحدة وحدة مع الجولات. عندكم 5 جولات زيادة.")
     elif room["hint_shown"] and room["questions_done"] >= MAX_QUESTIONS_BEFORE_HINT + EXTRA_QUESTIONS:
         _finish(room, None)
 
@@ -768,13 +796,13 @@ def _bot_turn(room):
         room["turn"] = _other(room, BOT)
         return
     # ترتيب بالتلميح إذا ظهر: تشابه كلمات تلميح البوت مع تلميحات المرشحين
-    if room["hint_shown"]:
+    if _hint_tier(room, BOT) >= 3:
         hint_words = set(_norm(room["pictures"][BOT]["hint"]).split())
         cands = sorted(cands, key=lambda it: -len(hint_words & set(_norm(it["hint"]).split())))
     confidence = round(100 / len(cands))
     late = room["questions_done"] >= 12
-    if len(cands) <= 1 or (len(cands) <= 3 and late) or (room["hint_shown"] and len(cands) <= 2):
-        pick = cands[0] if room["hint_shown"] else random.choice(cands)
+    if len(cands) <= 1 or (len(cands) <= 3 and late) or (_hint_tier(room, BOT) >= 2 and len(cands) <= 2):
+        pick = cands[0] if _hint_tier(room, BOT) >= 3 else random.choice(cands)
         _msg(room, "guess", BOT, f"أخمن بثقة {confidence}% إن صورتي: {pick['name']}")
         if guess_matches(pick["name"], room["pictures"][BOT]):
             _finish(room, BOT)
@@ -878,8 +906,8 @@ async def ask(code: str, req: AskReq):
         raise HTTPException(status_code=400, detail="سؤال غير معروف")
     target = _other(room, name)
     _msg(room, "question", name, Q_TEXT[req.key])
-    if target == BOT:  # البوت يجاوب بصدق من صفات صورته
-        truth = req.key in room["pictures"][BOT]["attrs"]
+    if target == BOT:  # البوت يجاوب عن صورة السائل المخفية عنه، اللي البوت يشوفها
+        truth = req.key in room["pictures"][name]["attrs"]
         _msg(room, "answer", BOT, "إي ✅" if truth else "لا ❌")
         room["questions_done"] += 1
         room["turn"] = BOT
@@ -898,7 +926,7 @@ async def answer(code: str, req: AnswerReq):
     pending = room["pending"]
     if not pending or pending["target"] != name:
         raise HTTPException(status_code=400, detail="ما في سؤال موجه لك")
-    truth = pending["key"] in room["pictures"][name]["attrs"]
+    truth = pending["key"] in room["pictures"][pending["asker"]]["attrs"]  # صورة السائل، لا المجيب
     _msg(room, "answer", name, "إي ✅" if req.answer else "لا ❌")
     if req.answer != truth:
         _msg(room, "referee", "الحكم ⚖️",
@@ -906,7 +934,7 @@ async def answer(code: str, req: AnswerReq):
              f"{'إي' if req.answer else 'لا'}، والصح حسب صفات الصورة "
              f"{'إي' if truth else 'لا'}. الصح بينحسب، ولا نكشف الصورة نفسها.")
     if pending["asker"] == BOT:
-        room["bot_known"][pending["key"]] = truth
+        room["bot_known"][pending["key"]] = pending["key"] in room["pictures"][BOT]["attrs"]
     room["pending"] = None
     room["questions_done"] += 1
     room["turn"] = name  # المجيب يصير دوره يسأل أو يخمن
@@ -942,6 +970,26 @@ async def guess(code: str, req: GuessReq):
     return {"success": True, "data": state_for(room, name)}
 
 
+@router.post("/picture/{code}/reveal")
+@router.post("/api/picture/{code}/reveal")
+async def reveal(code: str, req: RevealReq):
+    """كشف 1-3 فعلي: كل مستوى يفتح تلميحًا واحدًا ويقلل نقاط الجولة، ولا يرجع."""
+    room = _room(code)
+    name = req.name.strip()
+    if room["finished"]:
+        raise HTTPException(status_code=400, detail="اللعبة خلصت")
+    if name not in room["players"]:
+        raise HTTPException(status_code=400, detail="الكشف للاعبين بس")
+    current = room.setdefault("reveal_levels", {}).get(name, 0)
+    if req.level < current:
+        raise HTTPException(status_code=400, detail="الكشف ما يرجع لورا، اللي انكشف انكشف")
+    room["reveal_levels"][name] = req.level
+    if req.level > current:
+        _msg(room, "referee", "الحكم ⚖️",
+             f"👁️ {name} كشف مستوى {req.level}: تلميح جديد ونقاطه {REVEAL_POINTS[req.level]} بدل 100.")
+    return {"success": True, "data": state_for(room, name)}
+
+
 @router.post("/picture/{code}/chat")
 @router.post("/api/picture/{code}/chat")
 async def chat(code: str, req: ChatReq):
@@ -954,7 +1002,7 @@ async def chat(code: str, req: ChatReq):
     # جواب نعم/لا بالشات على سؤال منتظر: الحكم يفحص الصدق
     if pending and pending["target"] == name and _norm(text) in (_YES_WORDS | _NO_WORDS):
         said_yes = _norm(text) in _YES_WORDS
-        truth = _truth(room["pictures"][name], pending["key"], pending.get("negated", False))
+        truth = _truth(room["pictures"][pending["asker"]], pending["key"], pending.get("negated", False))
         if truth is None:
             truth = said_yes  # لون غير مسجل: لا نتهم اللاعب بالكذب
         _msg(room, "answer", name, "إي ✅" if said_yes else "لا ❌")
@@ -964,7 +1012,7 @@ async def chat(code: str, req: ChatReq):
                  f"{'إي' if said_yes else 'لا'}، والصح حسب صفات الصورة "
                  f"{'إي' if truth else 'لا'}. الصح بينحسب، ولا نكشف الصورة نفسها.")
         if pending["asker"] == BOT and not pending["key"].startswith("color:"):
-            room["bot_known"][pending["key"]] = (pending["key"] in room["pictures"][name]["attrs"])
+            room["bot_known"][pending["key"]] = (pending["key"] in room["pictures"][BOT]["attrs"])
         room["pending"] = None
         room["questions_done"] += 1
         room["turn"] = name
@@ -980,7 +1028,7 @@ async def chat(code: str, req: ChatReq):
             target = _other(room, name)
             _msg(room, "question", name, text)
             if target == BOT:
-                truth = _truth(room["pictures"][BOT], key, negated)
+                truth = _truth(room["pictures"][name], key, negated)  # صورة السائل
                 if truth is None:
                     _msg(room, "referee", "الحكم ⚖️",
                          "لونها مو مسجل عندي فما أجاوب غلط 🤔 اسأل عن صفة ثانية، ودورك ما راح.")

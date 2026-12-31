@@ -3,13 +3,15 @@
 """
 import copy
 import random
+import re
 import string
 import time
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.basta_data import FEUD, HUROOF, SHANKARA, bank_stats, matches, norm, record
+from app.basta_data import (FEUD, HUROOF, SHANKARA, bank_stats,
+                            canonical_category, matches, norm, record)
 
 router = APIRouter(tags=["Basta"])
 from app.room_store import load_rooms as _load_rooms
@@ -47,11 +49,54 @@ def _snapshot(room):
     room["undo"] = copy.deepcopy({k: v for k, v in room.items() if k != "undo"})
 
 
+# ================================================================ فرق وفئات
+TEAM_DEFAULT_NAMES = ["فريق ١", "فريق ٢"]
+TEAM_DEFAULT_COLORS = ["#16A34A", "#F97316"]
+
+
+def _clean_team_names(names):
+    out = []
+    for t in (0, 1):
+        raw = names[t] if isinstance(names, (list, tuple)) and t < len(names) else ""
+        out.append(str(raw or "").strip()[:24] or TEAM_DEFAULT_NAMES[t])
+    return out
+
+
+def _clean_team_colors(colors):
+    out = []
+    for t in (0, 1):
+        raw = colors[t] if isinstance(colors, (list, tuple)) and t < len(colors) else ""
+        raw = str(raw or "").strip()
+        out.append(raw if re.fullmatch(r"#[0-9a-fA-F]{6}", raw) else TEAM_DEFAULT_COLORS[t])
+    if out[0].lower() == out[1].lower():  # لون واحد للفريقين يضيّع التمييز
+        out[1] = next(c for c in TEAM_DEFAULT_COLORS if c.lower() != out[0].lower())
+    return out
+
+
+def _team_names(room):
+    return _clean_team_names(room["settings"].get("team_names"))
+
+
+def _team_name(room, team):
+    return _team_names(room)[team] if team in (0, 1) else f"فريق {team}"
+
+
+def _cats(room):
+    """فئات مختارة موحّدة الاسم (أكلات قديمة ← طعام) بلا تكرار."""
+    seen, out = set(), []
+    for c in room["settings"].get("categories") or []:
+        c = canonical_category(str(c))
+        if c and c not in seen:
+            seen.add(c)
+            out.append(c)
+    return out
+
+
 # ================================================================ حروف
 def _huroof_new(room):
     size = room["settings"].get("size", 5)
     pool = LETTERS_CLASSIC if room["settings"].get("classic", True) else (LETTERS_EASY if room["settings"].get("difficulty", 1) <= 1 else LETTERS_ALL)
-    cats = room["settings"].get("categories") or []
+    cats = _cats(room)
     if cats:  # تغطية حرف×فئة: لا حرف على اللوح بلا سؤال من الفئات المختارة
         covered = [c for c in pool if any(q["letter"] == c and q["cat"] in cats for q in HUROOF)]
         if len(covered) >= min(size * size, 16): pool = covered
@@ -102,7 +147,7 @@ def _huroof_win(g, team):
 
 def _huroof_question(room, letter):
     used = room["used"]
-    cats = room["settings"].get("categories") or []
+    cats = _cats(room)
     pool = [q for q in HUROOF if q["letter"] == letter and q["id"] not in used
             and (not cats or q["cat"] in cats)]
     if not pool:
@@ -125,7 +170,7 @@ def _huroof_pick(room, team, cell):
         _err("اختر خلية فارغة")
     if cell in g.get("jokers", []):
         # خلية جوكر: سؤال من أي حرف وفئة مختارة
-        cats = room["settings"].get("categories") or []
+        cats = _cats(room)
         pool = [x for x in HUROOF if x["id"] not in room["used"] and (not cats or x["cat"] in cats)] or HUROOF
         q = random.choice(pool)
         room["used"].add(q["id"])
@@ -147,16 +192,16 @@ def _huroof_award(room, team):
     q = g["question"]
     g["owners"][g["cell"]] = team
     g.setdefault("stats", {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}})[team]["correct"] += 1
-    g["last"] = f"صح! الخلية لفريق {team + 1} 🎉 الجواب: {q['answer']}"
+    g["last"] = f"صح! الخلية لـ{_team_name(room, team)} 🎉 الجواب: {q['answer']}"
     if _huroof_win(g, team):
         g["wins"][team] += 1
         room["phase"] = "result"
-        room["result"] = f"فريق {team + 1} وصل حافتيه وكسب حروف مع سعود 🏆"
+        room["result"] = f"{_team_name(room, team)} وصل حافتيه وكسب حروف مع سعود 🏆"
         g["phase"] = "done"
         g["deadline"] = None
         return
     g["turn"] = 1 - team
-    g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+    g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None, hint_level=0)
 
 
 def _huroof_buzz(room, name, team):
@@ -173,15 +218,17 @@ def _huroof_buzz(room, name, team):
     st["fastest_ms"] = elapsed if st["fastest_ms"] is None else min(st["fastest_ms"], elapsed)
     g["answering"] = team
     g["deadline"] = time.time() + (10 if room["settings"].get("steal_timer", True) else 20)
-    g["last"] = f"🔔 {name} ضغط الجرس أول، الجواب عند فريق {team + 1}"
+    g["last"] = f"🔔 {name} ضغط الجرس أول، الجواب عند {_team_name(room, team)}"
 
 
 def _huroof_reveal(room):
     g = room["g"]
     if g["phase"] != "answer":
         _err("الكشف وقت السؤال بس")
+    g["bot_at"] = None  # المنح قرار المقدّم، لا فعل بوت معلّق
     g.update(phase="reveal", deadline=None,
-             last=f"الجواب: {g['question']['answer']} — امنح الخلية أو تخطَّ")
+             last=(f"الجواب: {g['question']['answer']} — امنح الخلية لـ"
+                   f"{_team_name(room, 0)} أو {_team_name(room, 1)} أو تخطَّ"))
 
 
 def _huroof_grant(room, team):
@@ -191,7 +238,7 @@ def _huroof_grant(room, team):
     if team is None:  # تخطي: الخلية تبقى فارغة والدور ينتقل
         g["last"] = f"تخطينا، الجواب كان: {g['question']['answer']}"
         g["turn"] = 1 - g["turn"]
-        g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+        g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None, hint_level=0)
         _maybe_bot(room)
         return
     _huroof_award(room, team)
@@ -218,7 +265,7 @@ def _huroof_answer(room, team, text, host_judge=None):
         else:
             g["last"] = f"ما حد جاوب، الجواب كان: {q['answer']}"
             g["turn"] = 1 - g["turn"]
-            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None, hint_level=0)
     _maybe_bot(room)
 
 
@@ -230,7 +277,8 @@ def _shankara_round(room):
     used.add(q["id"])
     record(q["id"])
     room["g"] = {"question": q, "phase": "write", "fakes": {}, "votes": {},
-                 "options": [], "deadline": time.time() + 45, "revealed": False}
+                 "options": [], "deadline": time.time() + 45, "revealed": False,
+                 "auto": []}  # من مُلئ جوابه عند انتهاء الوقت، لا يُنسب له
     for p in room["players"]:
         if p["bot"]:
             room["g"]["fakes"][p["name"]] = random.choice(q["decoys"])
@@ -238,29 +286,54 @@ def _shankara_round(room):
     _shankara_advance(room)
 
 
+def _option_authors(opt):
+    """كل كاتبي الخيار؛ غرف قديمة فيها author مفرد فقط."""
+    authors = opt.get("authors")
+    if authors is None:
+        authors = [opt["author"]] if opt.get("author") else []
+    return list(authors)
+
+
 def _shankara_advance(room):
     g = room["g"]
     if g["phase"] == "write" and len(g["fakes"]) >= len(room["players"]):
-        opts = [{"text": g["question"]["answer"], "author": None, "correct": True}]
+        opts = [{"text": g["question"]["answer"], "author": None, "authors": [],
+                 "correct": True}]
+        auto = set(g.get("auto") or [])
         for name, fake in g["fakes"].items():
+            if name in auto:
+                continue  # حشو انتهاء الوقت لا يُنسب للاعب لم يكتبه
             if matches(fake, g["question"]["answer"], g["question"]["aliases"]):
                 room["scores"][name] = room["scores"].get(name, 0) + 1
-                g.setdefault("wrote_correct", []).append(name)
-            elif norm(fake) not in [norm(o["text"]) for o in opts]:
-                opts.append({"text": fake, "author": name, "correct": False})
-        # بوت يملأ حتى ٦ خيارات
+                if name not in g.setdefault("wrote_correct", []):
+                    g["wrote_correct"].append(name)
+                continue
+            # المكرر يُنسب لكل كاتبيه: البوتات تكتب أولًا، فحذف المكرر
+            # كان يُظهر إجابة البشر باسم البوت ويضيّع نسبته ونقاطه.
+            twin = next((o for o in opts[1:]
+                         if norm(o["text"]).replace(" ", "") == norm(fake).replace(" ", "")),
+                        None)
+            if twin is not None:
+                if name not in twin["authors"]:
+                    twin["authors"].append(name)
+                    twin["author"] = "، ".join(twin["authors"])
+            else:
+                opts.append({"text": fake, "author": name, "authors": [name],
+                             "correct": False})
+        # حشو حتى ٦ خيارات بلا مؤلف لاعب: لا يأخذ نقاط أحد ولا يُنسب لاسم بوت لاعب
         for d in g["question"]["decoys"]:
             if len(opts) >= 6:
                 break
-            if norm(d) not in [norm(o["text"]) for o in opts]:
-                opts.append({"text": d, "author": "بوت بسطة 🤖", "correct": False})
+            if norm(d).replace(" ", "") not in [norm(o["text"]).replace(" ", "") for o in opts]:
+                opts.append({"text": d, "author": None, "authors": [], "correct": False})
         random.shuffle(opts)
         g["options"] = opts
         g["phase"] = "vote"
         g["deadline"] = time.time() + 30
         for p in room["players"]:
             if p["bot"]:
-                choices = [i for i, o in enumerate(opts) if o["author"] != p["name"]]
+                choices = [i for i, o in enumerate(opts)
+                           if p["name"] not in _option_authors(o)]
                 # بوت يختار الصحيح أحياناً
                 correct_i = next(i for i, o in enumerate(opts) if o["correct"])
                 g["votes"][p["name"]] = correct_i if random.random() < 0.35 else random.choice(choices)
@@ -273,8 +346,10 @@ def _shankara_advance(room):
             if opt["correct"]:
                 room["scores"][name] = room["scores"].get(name, 0) + 2
                 record(g["question"]["id"], True)
-            elif opt["author"] and opt["author"] in room["scores"]:
-                room["scores"][opt["author"]] += 1
+            else:
+                for author in _option_authors(opt):
+                    if author in room["scores"]:
+                        room["scores"][author] += 1
 
 
 # ================================================================ فيود
@@ -294,8 +369,20 @@ def _feud_round(room):
 
 
 def _feud_match(g, text):
+    """المطابقة التامة أولًا على كل اللوحة، ثم المتسامحة الصارمة.
+
+    بدونها قد يلتقط ترتيب اللوحة إجابة قريبة الشكل قبل الإجابة المقصودة
+    نفسها (الأحياء تُحسب الإحصاء)، وتخمين إجابة مكشوفة قد يكشف غيرها.
+    """
+    guess = norm(text).replace(" ", "")
+    if not guess:
+        return None
     for i, a in enumerate(g["question"]["answers"]):
-        if not g["revealed"][i] and matches(text, a["text"], a["aliases"]):
+        if any(norm(c).replace(" ", "") == guess
+               for c in [a["text"]] + list(a["aliases"] or [])):
+            return None if g["revealed"][i] else i
+    for i, a in enumerate(g["question"]["answers"]):
+        if not g["revealed"][i] and matches(text, a["text"], a["aliases"], strict=True):
             return i
     return None
 
@@ -314,49 +401,69 @@ def _feud_end_round(room, winner_team):
     room["team_scores"][winner_team] += g["bank"]
     g["revealed"] = [True] * len(g["revealed"])
     g["phase"] = "round_end"
-    g["last"] = f"البنك {g['bank']} نقطة راح لفريق {winner_team + 1} 🏆"
+    g["last"] = f"البنك {g['bank']} نقطة راح لـ{_team_name(room, winner_team)} 🏆"
     if room["round"] >= 5:
         room["phase"] = "result"
         a, b = room["team_scores"]
         room["result"] = ("تعادل مثير في فيود بسطة 🤝" if a == b else
-                          f"فريق {'١' if a > b else '٢'} كسب فيود بسطة {max(a, b)} مقابل {min(a, b)} 🏆")
+                          f"{_team_name(room, 0 if a > b else 1)} كسب فيود بسطة {max(a, b)} مقابل {min(a, b)} 🏆")
 
 
 def _feud_guess(room, team, text, host_idx=None, host_strike=False):
     g = room["g"]
+    text = str(text or "").strip()
+    if host_idx is None and not host_strike and not text:
+        _err("اكتب تخمينك أول، الإدخال الفاضي ما ينحسب غلطة")
+    if host_idx is not None and not (0 <= host_idx < len(g["question"]["answers"])):
+        _err("اختر إجابة من اللوحة")
     if g["phase"] == "faceoff":
+        first = g.get("faceoff_guess")
+        if first is not None and first["team"] == team:
+            _err(f"المواجهة الحين عند {_team_name(room, 1 - team)}، إدخالك ما انحسب")
         idx = host_idx if host_idx is not None else (None if host_strike else _feud_match(g, text))
-        if idx is None:
-            if g["faceoff_guess"] is None:
+        # كل تخمين يُسجَّل حتى لا يضيع إدخال المواجهة عند انتقال الدور
+        g.setdefault("guesses", []).append(
+            {"team": team, "text": text, "ok": idx is not None, "phase": "faceoff"})
+        if first is None:
+            if idx is None:
                 g["faceoff_guess"] = {"team": team, "idx": None}
-                g["last"] = "غلط! فرصة المواجهة للفريق الثاني 🔔"
-                _maybe_bot(room)
-                return
-            # الاثنان غلط: يبدأ الفريق الأول اللعب
-            g.update(control=0, phase="play", strikes=0, last="ما حد صابها، فريق ١ يبدأ اللعب")
+                g["last"] = f"غلط! فرصة المواجهة لـ{_team_name(room, 1 - team)} 🔔"
+            elif idx == 0:
+                pts = _feud_reveal(room, idx)
+                g.update(faceoff_winner=team, phase="choose",
+                         last=f"أعلى إجابة! +{pts} والمواجهة لـ{_team_name(room, team)}")
+            else:
+                pts = _feud_reveal(room, idx)
+                g["faceoff_guess"] = {"team": team, "idx": idx}
+                g["last"] = (f"إجابة على اللوحة +{pts}، نشوف "
+                             f"{_team_name(room, 1 - team)} يجيب أعلى؟")
             _maybe_bot(room)
             return
-        pts = _feud_reveal(room, idx)
-        if g["faceoff_guess"] and g["faceoff_guess"]["idx"] is not None:
-            # قارن الرتبة
-            first = g["faceoff_guess"]
-            winner = first["team"] if first["idx"] < idx else team
-            g.update(faceoff_winner=winner, phase="choose",
-                     last=f"إجابة على اللوحة +{pts}، والمواجهة لفريق {winner + 1}")
-        elif idx == 0:
-            g.update(faceoff_winner=team, phase="choose", last=f"أعلى إجابة! +{pts} والمواجهة لك")
+        # التخمين الثاني يحسم المواجهة دائمًا، حتى لو أخطأ الأول
+        if idx is not None:
+            pts = _feud_reveal(room, idx)
+        if first["idx"] is None and idx is None:
+            g.update(control=0, phase="play", strikes=0,
+                     last=f"ما حد صابها، {_team_name(room, 0)} يبدأ اللعب")
         else:
-            g["faceoff_guess"] = {"team": team, "idx": idx}
-            g["last"] = f"إجابة على اللوحة +{pts}، نشوف الفريق الثاني يجيب أعلى؟"
+            if first["idx"] is None:
+                winner = team
+            elif idx is None:
+                winner = first["team"]
+            else:
+                winner = first["team"] if first["idx"] < idx else team
+            g.update(faceoff_winner=winner, phase="choose",
+                     last=f"المواجهة لـ{_team_name(room, winner)}، يلعب أو يمرّر؟")
         _maybe_bot(room)
         return
     if g["phase"] in ("play", "steal"):
         if g["control"] != team and g["phase"] == "play":
-            _err("مو دور فريقك")
+            _err("مو دور فريقك، إدخالك ما انحسب")
         if g["phase"] == "steal" and team == g["control"]:
-            _err("السرقة للفريق الثاني")
+            _err("السرقة للفريق الثاني، إدخالك ما انحسب")
         idx = host_idx if host_idx is not None else (None if host_strike else _feud_match(g, text))
-        g["guesses"].append({"team": team, "text": text, "ok": idx is not None})
+        g.setdefault("guesses", []).append(
+            {"team": team, "text": text, "ok": idx is not None, "phase": g["phase"]})
         if idx is not None:
             pts = _feud_reveal(room, idx)
             g["last"] = f"على اللوحة! +{pts} للبنك 🎉"
@@ -373,7 +480,8 @@ def _feud_guess(room, team, text, host_idx=None, host_strike=False):
                 g["last"] = f"غلط! ❌ ({g['strikes']}/3)"
                 if g["strikes"] >= 3:
                     g["phase"] = "steal"
-                    g["last"] = "ثلاث غلطات! فرصة السرقة للفريق الثاني 🥷"
+                    g["last"] = (f"ثلاث غلطات! فرصة السرقة لـ"
+                                 f"{_team_name(room, 1 - g['control'])} 🥷")
         _maybe_bot(room)
         return
     _err("مو وقت التخمين الحين")
@@ -391,7 +499,9 @@ def _maybe_bot(room):
     g = room["g"]
     due = False
     if room["game"] == "huroof":
-        due = _bot_team(room, g["turn"] if g["phase"] == "pick" else g.get("answering", -1))
+        # pick/answer فقط: reveal منحُ مقدّم، لا فعل بوت يعلّق أو يسرق القرار
+        due = ((g["phase"] == "pick" and _bot_team(room, g["turn"])) or
+               (g["phase"] == "answer" and _bot_team(room, g.get("answering", -1))))
     elif room["game"] == "feud":
         if g["phase"] == "faceoff":
             due = not (g["faceoff_guess"] and g["faceoff_guess"]["team"] == 1)
@@ -423,6 +533,8 @@ def _run_bot(room):
         q = g["question"]
         hidden = [i for i, r in enumerate(g["revealed"]) if not r]
         if g["phase"] == "faceoff":
+            if g.get("faceoff_guess") and g["faceoff_guess"]["team"] == 1:
+                return  # البوت خمّن خلاص، الدور للبشر
             if random.random() < 0.75 and hidden:
                 idx = random.choice(hidden[:3])
                 _feud_guess(room, 1, q["answers"][idx]["text"])
@@ -454,8 +566,8 @@ def state_for(room, name="", view="player"):
         "broadcast": room.get("broadcast", False), "is_host": name == room["host"],
         "bank_counts": {"huroof": len(HUROOF), "shankara": len(SHANKARA), "feud": len(FEUD)},
         "buzzer_code": room.get("buzzer_code"),
-        "teams": [{"name": room["settings"].get("team_names", ["فريق ١", "فريق ٢"])[t],
-                   "color": room["settings"].get("team_colors", ["#16A34A", "#F97316"])[t],
+        "teams": [{"name": _clean_team_names(room["settings"].get("team_names"))[t],
+                   "color": _clean_team_colors(room["settings"].get("team_colors"))[t],
                    "players": [p["name"] for p in room["players"] if p.get("team") == t],
                    "online": [p["name"] for p in room["players"]
                               if p.get("team") == t and (p.get("bot") or time.time() - p.get("seen", 0) < 20)]}
@@ -466,6 +578,12 @@ def state_for(room, name="", view="player"):
         out["g"] = {k: g[k] for k in ("size", "letters", "owners", "turn", "phase", "cell",
                                       "answering", "chances", "deadline", "wins", "last")}
         out["g"]["buzz"] = g.get("buzz")
+        # مسار واضح خصوصًا ضد البوت: من يجاوب، هل البوت على وشك، ومن يُمنح
+        out["g"]["bot_pending"] = bool(g.get("bot_at"))
+        out["g"]["turn_team_name"] = _team_name(room, g.get("turn"))
+        out["g"]["answering_team_name"] = (_team_name(room, g["answering"])
+                                           if g.get("answering") in (0, 1) else None)
+        out["g"]["grant_teams"] = [0, 1] if g["phase"] == "reveal" else []
         out["g"]["hint_level"] = g.get("hint_level", 0)
         out["g"]["jokers"] = g.get("jokers", [])
         out["g"]["winning_path"] = g.get("winning_path", [])
@@ -490,12 +608,14 @@ def state_for(room, name="", view="player"):
                     "written": sorted(g["fakes"].keys()), "voted": sorted(g["votes"].keys()),
                     "my_fake": g["fakes"].get(name), "my_vote": g["votes"].get(name),
                     "options": [{"text": o["text"],
-                                 "author": o["author"] if g["revealed"] else None,
+                                 "author": ("، ".join(_option_authors(o)) or None)
+                                           if g["revealed"] else None,
+                                 "authors": _option_authors(o) if g["revealed"] else [],
                                  "correct": o["correct"] if g["revealed"] else None,
-                                 "mine": o["author"] == name,
-                                 "voters": [n for n, i in g["votes"].items()
-                                            if g["options"].index(o) == i] if g["revealed"] else []}
-                                for o in g["options"]],
+                                 "mine": name in _option_authors(o),
+                                 "voters": [n for n, v in g["votes"].items()
+                                            if v == i] if g["revealed"] else []}
+                                for i, o in enumerate(g["options"])],
                     "answer": q["answer"] if g["revealed"] or host else None,
                     "explain": q["explain"] if g["revealed"] else None,
                     "wrote_correct": g.get("wrote_correct", []) if g["revealed"] else []}
@@ -503,7 +623,13 @@ def state_for(room, name="", view="player"):
         q = g["question"]
         out["g"] = {"phase": g["phase"], "bank": g["bank"], "strikes": g["strikes"],
                     "control": g["control"], "faceoff_winner": g["faceoff_winner"],
-                    "double": g["double"], "last": g["last"], "guesses": g["guesses"][-8:],
+                    "double": g["double"], "last": g["last"],
+                    "guesses": g.get("guesses", [])[-8:],
+                    "last_guess": (g.get("guesses") or [None])[-1],
+                    "faceoff_turn": ((1 - g["faceoff_guess"]["team"])
+                                     if g["phase"] == "faceoff" and g.get("faceoff_guess")
+                                     else None),
+                    "bot_pending": bool(g.get("bot_at")),
                     "question": q["question"], "cat": q["cat"],
                     "answers": [{"text": a["text"] if (g["revealed"][i] or host) else None,
                                  "points": a["points"], "revealed": g["revealed"][i]}
@@ -562,10 +688,9 @@ async def basta_create(req: CreateReq):
     settings["size"] = min(6, max(4, int(settings["size"])))
     if settings.get("more_questions"):
         settings["difficulty"] = 2
-    names = [str(x).strip()[:24] for x in (settings.get("team_names") or [])][:2]
-    settings["team_names"] = (names + ["فريق ١", "فريق ٢"])[:2]
-    colors = [str(x)[:9] for x in (settings.get("team_colors") or [])][:2]
-    settings["team_colors"] = (colors + ["#16A34A", "#F97316"])[:2]
+    settings["team_names"] = _clean_team_names(settings.get("team_names"))
+    settings["team_colors"] = _clean_team_colors(settings.get("team_colors"))
+    settings["categories"] = _cats({"settings": settings})
     players = [{"name": name, "team": 0, "bot": False}]
     if mode == "bots":
         if req.game == "shankara":
@@ -629,8 +754,9 @@ async def basta_state(code: str, name: str = "", view: str = "player"):
     if g.get("deadline") and time.time() > g["deadline"] and room["phase"] == "playing":
         if room["game"] == "shankara":
             for p in room["players"]:
-                if g["phase"] == "write":
-                    g["fakes"].setdefault(p["name"], random.choice(g["question"]["decoys"]))
+                if g["phase"] == "write" and p["name"] not in g["fakes"]:
+                    g["fakes"][p["name"]] = random.choice(g["question"]["decoys"])
+                    g.setdefault("auto", []).append(p["name"])
                 elif g["phase"] == "vote":
                     g["votes"].setdefault(p["name"], 0)
             _shankara_advance(room)
@@ -667,6 +793,25 @@ async def basta_action(code: str, req: ActionReq):
         if not is_host:
             _err("المضيف بس")
         room["broadcast"] = bool(p.get("on"))
+    elif act == "teams":
+        if not is_host:
+            _err("أسماء وألوان الفرق للمضيف بس")
+        old_names = _team_names(room)
+        if p.get("team_names") is not None:
+            room["settings"]["team_names"] = _clean_team_names(p["team_names"])
+        if p.get("team_colors") is not None:
+            room["settings"]["team_colors"] = _clean_team_colors(p["team_colors"])
+        if room["mode"] == "device" and room["game"] != "shankara":
+            # لاعبا الجهاز هما الفريقان: الاسم الجديد يمشي على اللاعب والنقاط
+            for t in (0, 1):
+                new_name = room["settings"]["team_names"][t]
+                for pl in room["players"]:
+                    if pl.get("team") == t and pl["name"] == old_names[t]:
+                        pl["name"] = new_name
+                if old_names[t] != new_name and old_names[t] in room["scores"]:
+                    room["scores"][new_name] = room["scores"].pop(old_names[t])
+                if room["host"] == old_names[t]:
+                    room["host"] = new_name
     elif act == "rematch":
         room["scores"] = {pl["name"]: 0 for pl in room["players"]}
         room["team_scores"] = [0, 0]
@@ -674,9 +819,13 @@ async def basta_action(code: str, req: ActionReq):
         _start(room)
     elif room["game"] == "huroof":
         team = int(p["team"]) if p.get("team") is not None else (me["team"] if me else 0)
+        if me and room["mode"] != "device":
+            team = me["team"]
         if act == "pick":
             _huroof_pick(room, team, int(p.get("cell", -1)))
         elif act == "answer":
+            if not str(p.get("text", "")).strip():
+                _err("اكتب جوابك أول، الإدخال الفاضي ما ينحسب غلطة")
             _huroof_answer(room, team, str(p.get("text", "")))
         elif act == "judge":
             if not is_host:
@@ -704,7 +853,7 @@ async def basta_action(code: str, req: ActionReq):
                 _err("التخطي وقت السؤال بس")
             g["last"] = f"تخطينا السؤال، الجواب كان: {g['question']['answer']} ⏭️"
             g["turn"] = 1 - g["turn"]
-            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None, hint_level=0)
             _maybe_bot(room)
         elif act == "switch_turn":
             if not is_host:
@@ -726,6 +875,9 @@ async def basta_action(code: str, req: ActionReq):
                 g["hint_level"] = 0
                 g["buzz"] = None
                 g["deadline"] = time.time() + 20
+                g["question_started"] = time.time()
+                g["last"] = "بدّلنا السؤال 🔄"  # يمسح تلميح السؤال القديم
+                _maybe_bot(room)
         elif act == "power":
             kind = p.get("kind")
             if not g["powers"][team].get(kind):
@@ -735,7 +887,7 @@ async def basta_action(code: str, req: ActionReq):
                 cell = int(p.get("cell", -1))
                 if 0 <= cell < len(g["owners"]) and g["owners"][cell] == 1 - team:
                     g["owners"][cell] = None
-                    g["last"] = f"فريق {team + 1} مسح خلية خصمه 🧹"
+                    g["last"] = f"{_team_name(room, team)} مسح خلية خصمه 🧹"
                 else:
                     g["powers"][team][kind] = True
                     _err("اختر خلية للخصم تمسحها")
@@ -761,7 +913,7 @@ async def basta_action(code: str, req: ActionReq):
             if g["phase"] != "vote" or not me:
                 _err("مو وقت التصويت")
             idx = int(p.get("index", -1))
-            if not (0 <= idx < len(g["options"])) or g["options"][idx]["author"] == name:
+            if not (0 <= idx < len(g["options"])) or name in _option_authors(g["options"][idx]):
                 _err("صوّت على جواب غير جوابك")
             g["votes"][name] = idx
             _shankara_advance(room)
@@ -777,6 +929,8 @@ async def basta_action(code: str, req: ActionReq):
             _err("فعل غير معروف")
     elif room["game"] == "feud":
         team = int(p.get("team", me["team"] if me else 0))
+        if me and room["mode"] != "device":
+            team = me["team"]
         if act == "buzz_guess":
             _feud_guess(room, team, str(p.get("text", "")))
         elif act == "choose":
@@ -784,18 +938,19 @@ async def basta_action(code: str, req: ActionReq):
                 _err("مو وقت الاختيار")
             winner = g["faceoff_winner"]
             g.update(control=winner if p.get("play", True) else 1 - winner,
-                     phase="play", strikes=0,
-                     last=f"فريق {g['control'] + 1} يلعب الجولة" if False else "")
-            g["last"] = f"فريق {g['control'] + 1} يلعب الجولة 🎯"
+                     phase="play", strikes=0)
+            g["last"] = f"{_team_name(room, g['control'])} يلعب الجولة 🎯"
             _maybe_bot(room)
         elif act == "judge":
             if not is_host:
                 _err("الحكم للمقدّم")
+            judge_team = int(p.get("team", g.get("control") or 0))
+            if g["phase"] == "faceoff" and g.get("faceoff_guess"):
+                judge_team = 1 - g["faceoff_guess"]["team"]  # دور المواجهة الثاني
             if p.get("strike"):
-                _feud_guess(room, int(p.get("team", g.get("control") or 0)), "", host_strike=True)
+                _feud_guess(room, judge_team, "", host_strike=True)
             else:
-                _feud_guess(room, int(p.get("team", g.get("control") or 0)), "",
-                            host_idx=int(p.get("index", -1)))
+                _feud_guess(room, judge_team, "", host_idx=int(p.get("index", -1)))
         elif act == "next":
             if g["phase"] != "round_end":
                 _err("خلّصوا الجولة أول")
