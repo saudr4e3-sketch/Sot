@@ -186,8 +186,11 @@ class FriendChatFlow(unittest.TestCase):
         run(main.friend_chat_typing(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", typing=True)))
         st = run(main.friend_chat_state(main.FriendChatRequest(username="chatb", token=b["token"], friend="chata")))["data"]
         self.assertTrue(st["typing"]); self.assertTrue(st["friend"]["online"])
-        sent = run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="هلا مشاري")))["data"]
-        self.assertIsNotNone(sent["messages"][-1]["delivered_at"]); self.assertIsNone(sent["messages"][-1]["read_at"])
+        sent = run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="هلا مشاري", client_id="c-1")))["data"]
+        self.assertIsNotNone(sent["message"]["delivered_at"]); self.assertIsNone(sent["message"]["read_at"])
+        # إعادة إرسال بنفس client_id لا تكرر الرسالة (إرسال تفاؤلي آمن)
+        dup = run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="هلا مشاري", client_id="c-1")))["data"]
+        self.assertEqual(dup["message"]["id"], sent["message"]["id"])
         sb = run(main.friends_state(main.TokenRequest(username="chatb", token=b["token"])))["data"]
         self.assertEqual(sb["chat_unread"], 1); self.assertEqual(sb["friends"][0]["unread_chat"], 1)
         self.assertEqual(sb["notifications"][0]["action_url"], "/?chat=chata")
