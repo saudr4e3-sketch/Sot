@@ -435,7 +435,8 @@ QUICK_QUESTIONS = [
 ]
 Q_TEXT = {q["key"]: q["text"] for q in QUICK_QUESTIONS}
 
-ROOMS = {}
+from app.room_store import load_rooms as _load_rooms
+ROOMS = _load_rooms("picture")
 BOT = "البوت 🤖"
 MAX_QUESTIONS_BEFORE_HINT = 10
 EXTRA_QUESTIONS = 5

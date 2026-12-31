@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
+import FriendInviteButtons from '@/components/FriendInviteButtons'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const INK = '#17233B'
@@ -121,6 +123,7 @@ export default function Basta() {
   return (
     <main className="min-h-screen px-4 py-6" dir="rtl"
       style={{ background: '#FFF6E9', color: INK, fontFamily: "'Segoe UI', Tahoma, Arial, sans-serif" }}>
+      <SocialPresence game="بسطة" />
       <div className="max-w-5xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3 flex-wrap">
           <div>
@@ -505,6 +508,10 @@ export default function Basta() {
               </section>
             )}
 
+            {state.code && (
+              <FriendInviteButtons game={GAMES[state.game]?.t || 'بسطة'}
+                url={`/basta?game=${state.game}&code=${state.code}`} roomCode={state.code} />
+            )}
             <section className="flex flex-wrap justify-center gap-2">
               {joinUrl && state.code && (
                 <button type="button" onClick={() => { navigator.clipboard?.writeText(joinUrl).catch(() => {}) }}

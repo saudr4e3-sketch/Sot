@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import SocialPresence from '@/components/SocialPresence'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://osm-fut-backend.onrender.com').replace(/\/+$/, '')
 const btn = 'px-5 py-3 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 disabled:opacity-40'
@@ -127,10 +128,18 @@ export default function HessaFannia() {
     if (!code) return
     const link = `${window.location.origin}/fannia?code=${code}`
     try {
-      await fetch(`${API_BASE}/chat`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: me, recipient: friend, text: `🎨 تعال حصة الفنية! ادخل غرفتي: ${link} (الكود ${code})` }),
-      })
+      const token = localStorage.getItem('mzad-token') || ''
+      if (token) {
+        await fetch(`${API_BASE}/friends/invite-room`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: me, token, friend, game: 'حصة الفنية', room_code: code, url: `/fannia?code=${code}` }),
+        })
+      } else {
+        await fetch(`${API_BASE}/chat`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: me, recipient: friend, text: `🎨 تعال حصة الفنية! ادخل غرفتي: ${link} (الكود ${code})` }),
+        })
+      }
       setInviteMsg(`وصلت دعوة حصة الفنية لـ ${friend} 📩`)
     } catch { setInviteMsg(`رابط الغرفة: ${link}`) }
   }
@@ -206,6 +215,7 @@ export default function HessaFannia() {
 
   return (
     <main className="min-h-screen bg-[#0B1E4B] text-white p-4" dir="rtl">
+      <SocialPresence game="حصة الفنية" />
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-black">🎨 حصة الفنية</h1>
