@@ -26,7 +26,7 @@ export default function MazadStart() {
       const name = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '') // حساب أو ضيف
       setMe(name)
       const f = localStorage.getItem('mzad-friends')
-      if (f) setFriends(JSON.parse(f))
+      if (f) setFriends([...new Set(JSON.parse(f) as string[])].filter((x) => x && x !== name))
       const friend = new URLSearchParams(window.location.search).get('friend')
       if (friend) setMsg(`اختر ${friend} من أصدقائك تحت وادعه للمزاد ⚔️`)
     } catch { /* */ }
@@ -34,23 +34,25 @@ export default function MazadStart() {
 
   const inviteFriend = async (friend: string) => {
     if (!me.trim() || busy) return
-    setBusy(true)
+    setBusy(true); setMsg(`⏳ نرسل الدعوة إلى ${friend}…`)
     const link = `${window.location.origin}/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}`
     try {
       const token = localStorage.getItem('mzad-token') || ''
-      if (token) {
-        await fetch(`${API_BASE}/friends/invite-room`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: me.trim(), token, friend, game: 'مزاد المحنكين', url: `/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}` }),
-        })
-      } else {
-        await fetch(`${API_BASE}/chat`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sender: me.trim(), recipient: friend, text: `⚔️ أدعوك لمباراة مزاد المحنكين! ادخل من هنا: ${link}` }),
-        })
-      }
-    } catch { /* الدعوة بالمحادثة اختيارية، الغرفة تشتغل بالرابط */ }
-    router.push(`/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}`)
+      const r = token
+        ? await fetch(`${API_BASE}/friends/invite-room`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: me.trim(), token, friend, game: 'مزاد المحنكين', url: `/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}` }),
+          })
+        : await fetch(`${API_BASE}/chat`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sender: me.trim(), recipient: friend, text: `⚔️ أدعوك لمباراة مزاد المحنكين! ادخل من هنا: ${link}` }),
+          })
+      if (!r.ok) throw new Error('invite')
+      setMsg(`✅ تم إرسال الدعوة إلى ${friend}، نجهّز غرفتك وننتظره يدخل`)
+    } catch {
+      setMsg(`⚠️ ما تأكد وصول الدعوة إلى ${friend}، نجهّز الغرفة وانسخ رابطها له`)
+    }
+    setTimeout(() => router.push(`/game/${encodeURIComponent(me.trim())}/${encodeURIComponent(friend)}`), 700)
   }
 
   return (
