@@ -27,7 +27,15 @@
     {"name": "Caoimhín Kelleher", "rating": 84, "club": "Brentford", "nationality": "Ireland", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Caoimh%C3%ADn_Kelleher.jpg/500px-Caoimh%C3%ADn_Kelleher.jpg"},
     {"name": "Lucas Chevalier", "rating": 85, "club": "Paris Saint-Germain", "nationality": "France", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Chevalier_ASSE_losc_2425_%28cropped%29.jpg/500px-Chevalier_ASSE_losc_2425_%28cropped%29.jpg"},
     {"name": "Joan García", "rating": 85, "club": "Barcelona", "nationality": "Spain", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Joan%20Garcia%20France%20v%20Spain%207.24.26-031.jpg?width=500"},
-    {"name": "James Trafford", "rating": 83, "club": "Manchester City", "nationality": "England", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/James_Trafford_England_v_Ghana_23_June_2026-027.jpg/500px-James_Trafford_England_v_Ghana_23_June_2026-027.jpg"}
+    {"name": "James Trafford", "rating": 83, "club": "Manchester City", "nationality": "England", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/James_Trafford_England_v_Ghana_23_June_2026-027.jpg/500px-James_Trafford_England_v_Ghana_23_June_2026-027.jpg"},
+    {"name": "Mohammed Al-Owais", "rating": 80, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Nawaf Al-Aqidi", "rating": 78, "club": "Al-Nassr", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "André Onana", "rating": 84, "club": "Manchester United", "nationality": "Cameroon", "image": ""},
+    {"name": "Hugo Lloris", "rating": 82, "club": "LAFC", "nationality": "France", "image": ""},
+    {"name": "Samir Handanović", "rating": 80, "club": "Inter", "nationality": "Slovenia", "image": ""},
+    {"name": "Sergio Rico", "rating": 76, "club": "PSG", "nationality": "Spain", "image": ""},
+    {"name": "Rui Patrício", "rating": 79, "club": "Atalanta", "nationality": "Portugal", "image": ""},
+    {"name": "Kasper Schmeichel", "rating": 79, "club": "Celtic", "nationality": "Denmark", "image": ""}
   ],
   "DEF": [
     {"name": "Virgil van Dijk", "rating": 90, "club": "Liverpool", "nationality": "Netherlands", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/20160604_AUT_NED_8876_%28cropped%29.jpg/500px-20160604_AUT_NED_8876_%28cropped%29.jpg"},
@@ -63,7 +71,15 @@
     {"name": "Jules Koundé", "rating": 87, "club": "Barcelona", "nationality": "France", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Jules_Kounde_France_v_Senegal_16_June_2026-449_%28cropped%29.jpg/500px-Jules_Kounde_France_v_Senegal_16_June_2026-449_%28cropped%29.jpg"},
     {"name": "Dani Carvajal", "rating": 86, "club": "Real Madrid", "nationality": "Spain", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/UEFA_EURO_qualifiers_Sweden_vs_Spain_20191015_Dani_Carvajal_10_%28cropped%29.jpg/500px-UEFA_EURO_qualifiers_Sweden_vs_Spain_20191015_Dani_Carvajal_10_%28cropped%29.jpg"},
     {"name": "Jeremie Frimpong", "rating": 85, "club": "Liverpool", "nationality": "Netherlands", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Jeremie_Frimpong_04012026_%283%29_%28cropped%29.jpg/500px-Jeremie_Frimpong_04012026_%283%29_%28cropped%29.jpg"},
-    {"name": "Milos Kerkez", "rating": 83, "club": "Liverpool", "nationality": "Hungary", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Milot_Kerkez_%28cropped%29.png/500px-Milot_Kerkez_%28cropped%29.png"}
+    {"name": "Milos Kerkez", "rating": 83, "club": "Liverpool", "nationality": "Hungary", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Milot_Kerkez_%28cropped%29.png/500px-Milot_Kerkez_%28cropped%29.png"},
+    {"name": "Saud Abdulhamid", "rating": 79, "club": "Roma", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Hassan Tambakti", "rating": 78, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Ali Al-Bulayhi", "rating": 77, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Sultan Al-Ghannam", "rating": 78, "club": "Al-Nassr", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Sergio Ramos", "rating": 84, "club": "Sevilla", "nationality": "Spain", "image": ""},
+    {"name": "Thiago Silva", "rating": 83, "club": "Fluminense", "nationality": "Brazil", "image": ""},
+    {"name": "Mats Hummels", "rating": 82, "club": "Roma", "nationality": "Germany", "image": ""},
+    {"name": "Pepe", "rating": 82, "club": "Porto", "nationality": "Portugal", "image": ""}
   ],
   "MID": [
     {"name": "Kevin De Bruyne", "rating": 91, "club": "Manchester City", "nationality": "Belgium", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Kevin_De_Bruyne_USMNT_v_Belgium_Mar_28_2026-64_%28cropped%29.jpg/500px-Kevin_De_Bruyne_USMNT_v_Belgium_Mar_28_2026-64_%28cropped%29.jpg"},
@@ -99,7 +115,15 @@
     {"name": "Vitinha", "rating": 88, "club": "Paris Saint-Germain", "nationality": "Portugal", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Vitinha_Croatia_v_Portugal_2_July_2026-183_%28cropped%29.jpg/500px-Vitinha_Croatia_v_Portugal_2_July_2026-183_%28cropped%29.jpg"},
     {"name": "João Neves", "rating": 86, "club": "Paris Saint-Germain", "nationality": "Portugal", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Joao_Neves_Croatia_v_Portugal_2_July_2026-102_%28cropped%29.jpg/500px-Joao_Neves_Croatia_v_Portugal_2_July_2026-102_%28cropped%29.jpg"},
     {"name": "Ryan Gravenberch", "rating": 86, "club": "Liverpool", "nationality": "Netherlands", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/2022-07-30_Fu%C3%9Fball%2C_M%C3%A4nner%2C_DFL-Supercup%2C_RB_Leipzig_-_FC_Bayern_M%C3%BCnchen_1DX_3342_by_Stepro_%28cropped%29.jpg/500px-2022-07-30_Fu%C3%9Fball%2C_M%C3%A4nner%2C_DFL-Supercup%2C_RB_Leipzig_-_FC_Bayern_M%C3%BCnchen_1DX_3342_by_Stepro_%28cropped%29.jpg"},
-    {"name": "Moisés Caicedo", "rating": 86, "club": "Chelsea", "nationality": "Ecuador", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Moises_Caicedo_Ecuador_v_Germany_25_June_2026-051_%28cropped%29.jpg/500px-Moises_Caicedo_Ecuador_v_Germany_25_June_2026-051_%28cropped%29.jpg"}
+    {"name": "Moisés Caicedo", "rating": 86, "club": "Chelsea", "nationality": "Ecuador", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Moises_Caicedo_Ecuador_v_Germany_25_June_2026-051_%28cropped%29.jpg/500px-Moises_Caicedo_Ecuador_v_Germany_25_June_2026-051_%28cropped%29.jpg"},
+    {"name": "Mohamed Kanno", "rating": 79, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Abdullah Al-Khaibari", "rating": 77, "club": "Al-Nassr", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Casemiro", "rating": 83, "club": "Manchester United", "nationality": "Brazil", "image": ""},
+    {"name": "Paul Pogba", "rating": 82, "club": "Juventus", "nationality": "France", "image": ""},
+    {"name": "Marco Verratti", "rating": 84, "club": "Al-Arabi", "nationality": "Italy", "image": ""},
+    {"name": "Ivan Rakitić", "rating": 82, "club": "Hajduk Split", "nationality": "Croatia", "image": ""},
+    {"name": "Sergio Busquets", "rating": 83, "club": "Inter Miami", "nationality": "Spain", "image": ""},
+    {"name": "Axel Witsel", "rating": 80, "club": "Atlético Madrid", "nationality": "Belgium", "image": ""}
   ],
   "ATT": [
     {"name": "Kylian Mbappé", "rating": 92, "club": "Real Madrid", "nationality": "France", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Kylian_Mbappe_France_v_Senegal_16_June_2026-391_%28cropped%29.jpg/500px-Kylian_Mbappe_France_v_Senegal_16_June_2026-391_%28cropped%29.jpg"},
@@ -135,7 +159,15 @@
     {"name": "Jhon Durán", "rating": 83, "club": "Fenerbahçe", "nationality": "Colombia", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Jhon_Dur%C3%A1n%2C_Esteghlal_FC_vs_Al-Nassr_FC_%28ACLElite%29%3B_3_Mar_2025.png/500px-Jhon_Dur%C3%A1n%2C_Esteghlal_FC_vs_Al-Nassr_FC_%28ACLElite%29%3B_3_Mar_2025.png"},
     {"name": "Alexander Sørloth", "rating": 85, "club": "Atlético Madrid", "nationality": "Norway", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Alexander_Sorloth_France_v_Norway_26_June_26-048.jpg/500px-Alexander_Sorloth_France_v_Norway_26_June_26-048.jpg"},
     {"name": "Omar Marmoush", "rating": 85, "club": "Manchester City", "nationality": "Egypt", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Omar_Marmoush_Argentina_v_Egypt_7_July_2026-018.jpg/500px-Omar_Marmoush_Argentina_v_Egypt_7_July_2026-018.jpg"},
-    {"name": "Khvicha Kvaratskhelia", "rating": 87, "club": "Paris Saint-Germain", "nationality": "Georgia", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Kvaratskhelia_asse_psg_2425.png/500px-Kvaratskhelia_asse_psg_2425.png"}
+    {"name": "Khvicha Kvaratskhelia", "rating": 87, "club": "Paris Saint-Germain", "nationality": "Georgia", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Kvaratskhelia_asse_psg_2425.png/500px-Kvaratskhelia_asse_psg_2425.png"},
+    {"name": "Salem Al-Dawsari", "rating": 83, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Firas Al-Brikan", "rating": 79, "club": "Al-Ahli", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Saleh Al-Shehri", "rating": 77, "club": "Al-Ittihad", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Abdullah Al-Hamdan", "rating": 76, "club": "Al-Hilal", "nationality": "Saudi Arabia", "image": ""},
+    {"name": "Luis Suárez", "rating": 84, "club": "Inter Miami", "nationality": "Uruguay", "image": ""},
+    {"name": "Edinson Cavani", "rating": 82, "club": "Boca Juniors", "nationality": "Uruguay", "image": ""},
+    {"name": "Zlatan Ibrahimović", "rating": 85, "club": "AC Milan", "nationality": "Sweden", "image": ""},
+    {"name": "Gareth Bale", "rating": 84, "club": "LAFC", "nationality": "Wales", "image": ""}
   ],
   "MGR": [
     {"name": "Pep Guardiola", "rating": 95, "club": "Manchester City", "nationality": "Spain", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Josep_Guardiola_2023-10-04_Fu%C3%9Fball%2C_M%C3%A4nner%2C_UEFA_Champions_League%2C_RB_Leipzig_-_Manchester_City_FC_1DX_2797_%28cropped%29.jpg/500px-Josep_Guardiola_2023-10-04_Fu%C3%9Fball%2C_M%C3%A4nner%2C_UEFA_Champions_League%2C_RB_Leipzig_-_Manchester_City_FC_1DX_2797_%28cropped%29.jpg"},
@@ -167,6 +199,14 @@
     {"name": "Roberto De Zerbi", "rating": 84, "club": "Marseille", "nationality": "Italy", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/%D0%9C%D0%B0%D1%82%D1%87_%C2%AB%D0%94%D0%B8%D0%BD%D0%B0%D0%BC%D0%BE%C2%BB_-_%C2%AB%D0%A8%D0%B0%D1%85%D1%82%D0%B0%D1%80%C2%BB_0-0._3_%D0%B6%D0%BE%D0%B2%D1%82%D0%BD%D1%8F_2021_%D1%80%D0%BE%D0%BA%D1%83_%E2%80%94_1279025_%28cropped%29.jpg/500px-%D0%9C%D0%B0%D1%82%D1%87_%C2%AB%D0%94%D0%B8%D0%BD%D0%B0%D0%BC%D0%BE%C2%BB_-_%C2%AB%D0%A8%D0%B0%D1%85%D1%82%D0%B0%D1%80%C2%BB_0-0._3_%D0%B6%D0%BE%D0%B2%D1%82%D0%BD%D1%8F_2021_%D1%80%D0%BE%D0%BA%D1%83_%E2%80%94_1279025_%28cropped%29.jpg"},
     {"name": "Oliver Glasner", "rating": 85, "club": "Crystal Palace", "nationality": "Austria", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/2022128173931_2022-05-08_Fussball_Eintracht_Frankfurt_vs_Borussia_M%C3%B6nchengladbach_-_Sven_-_1D_X_MK_II_-_2395_-_B70I8506_%28cropped%29.jpg/500px-2022128173931_2022-05-08_Fussball_Eintracht_Frankfurt_vs_Borussia_M%C3%B6nchengladbach_-_Sven_-_1D_X_MK_II_-_2395_-_B70I8506_%28cropped%29.jpg"},
     {"name": "Nuno Espírito Santo", "rating": 84, "club": "West Ham United", "nationality": "Portugal", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Nuno_Esp%C3%ADrito_Santo_%28cropped%29.jpg/500px-Nuno_Esp%C3%ADrito_Santo_%28cropped%29.jpg"},
-    {"name": "Fabian Hürzeler", "rating": 83, "club": "Brighton & Hove Albion", "nationality": "Germany", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Fabian_H%C3%BCrzeler_24012026_%288%29.jpg/500px-Fabian_H%C3%BCrzeler_24012026_%288%29.jpg"}
+    {"name": "Fabian Hürzeler", "rating": 83, "club": "Brighton & Hove Albion", "nationality": "Germany", "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Fabian_H%C3%BCrzeler_24012026_%288%29.jpg/500px-Fabian_H%C3%BCrzeler_24012026_%288%29.jpg"},
+    {"name": "Hervé Renard", "rating": 84, "club": "Saudi Arabia", "nationality": "France", "image": ""},
+    {"name": "Roberto Mancini", "rating": 85, "club": "Italy", "nationality": "Italy", "image": ""},
+    {"name": "Matthias Jaissle", "rating": 82, "club": "Al-Ahli", "nationality": "Germany", "image": ""},
+    {"name": "Laurent Blanc", "rating": 82, "club": "Al-Ittihad", "nationality": "France", "image": ""},
+    {"name": "Sérgio Conceição", "rating": 84, "club": "Porto", "nationality": "Portugal", "image": ""},
+    {"name": "Marcelo Gallardo", "rating": 85, "club": "River Plate", "nationality": "Argentina", "image": ""},
+    {"name": "Didier Deschamps", "rating": 87, "club": "France", "nationality": "France", "image": ""},
+    {"name": "Lionel Scaloni", "rating": 88, "club": "Argentina", "nationality": "Argentina", "image": ""}
   ]
 }
