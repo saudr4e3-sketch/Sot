@@ -35,9 +35,9 @@ MYSTERY_CARD_PROBABILITIES = {
 }
 
 MATCH_SIMULATION_WEIGHTS = {
-    "squad_strength": 0.30,
-    "manager_tactic": 0.30,
-    "luck": 0.40,
+    "squad_strength": 0.45,
+    "manager_tactic": 0.25,
+    "luck": 0.30,
 }
 
 PLAYER_RATING_RANGES = {

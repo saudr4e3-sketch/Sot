@@ -4,7 +4,7 @@ Match Simulation Engine with 30/30/40 Ratio
 Match outcome is determined by:
 - 30% Squad Strength: Combined player ratings
 - 30% Manager Tactic: Manager skill and formation synergy
-- 40% Luck: Random variance for exciting outcomes
+- 30% Luck: Random variance for exciting outcomes
 
 This ratio is STRICTLY ENFORCED and cannot be modified.
 
@@ -77,7 +77,7 @@ class MatchEngine:
     The simulation considers:
     - Squad strength (30%): Average player ratings normalized
     - Manager tactic (30%): Manager quality and formation synergy
-    - Luck factor (40%): Random variance for unpredictability
+    - Luck factor (30%): Random variance for unpredictability
     
     The engine generates:
     - Final match scores
@@ -172,19 +172,19 @@ class MatchEngine:
         """
         logger.info("Starting match simulation...")
         
-        # Step 1: Calculate squad strengths (30% weight)
+        # Step 1: Calculate squad strengths (45% weight)
         player1_strength = self._calculate_squad_strength(self.player1_team)
         player2_strength = self._calculate_squad_strength(self.player2_team)
         
         logger.info(f"Squad Strengths - Player1: {player1_strength:.2f}, Player2: {player2_strength:.2f}")
         
-        # Step 2: Calculate manager tactics (30% weight)
+        # Step 2: Calculate manager tactics (25% weight)
         player1_tactic = self._calculate_manager_tactic(self.player1_team)
         player2_tactic = self._calculate_manager_tactic(self.player2_team)
         
         logger.info(f"Manager Tactics - Player1: {player1_tactic:.2f}, Player2: {player2_tactic:.2f}")
         
-        # Step 3: Generate luck factors with controlled variance (40% weight)
+        # Step 3: Generate luck factors with controlled variance (30% weight)
         # Use triangular distribution for more realistic luck values
         player1_luck = self._generate_luck_factor(player1_strength, player1_tactic)
         player2_luck = self._generate_luck_factor(player2_strength, player2_tactic)
@@ -459,7 +459,7 @@ class MatchEngine:
         WEIGHTS (CANNOT BE MODIFIED):
         - 30% Squad Strength
         - 30% Manager Tactic  
-        - 40% Luck
+        - 30% Luck
         
         Args:
             strength: Squad strength (0-100)
@@ -486,16 +486,16 @@ class MatchEngine:
         
         # Calculate weighted score
         score = (
-            strength * MATCH_SIMULATION_WEIGHTS["squad_strength"] +  # 30%
-            tactic * MATCH_SIMULATION_WEIGHTS["manager_tactic"] +     # 30%
-            luck * MATCH_SIMULATION_WEIGHTS["luck"]                   # 40%
+            strength * MATCH_SIMULATION_WEIGHTS["squad_strength"] +  # 45%
+            tactic * MATCH_SIMULATION_WEIGHTS["manager_tactic"] +     # 25%
+            luck * MATCH_SIMULATION_WEIGHTS["luck"]                   # 30%
         )
         
         logger.debug(
             f"Final Score Calculation: {score:.2f} = "
             f"({strength:.2f} × 0.30) + "
             f"({tactic:.2f} × 0.30) + "
-            f"({luck:.2f} × 0.40)"
+            f"({luck:.2f} × 0.30)"
         )
         
         # Ensure score is within valid range

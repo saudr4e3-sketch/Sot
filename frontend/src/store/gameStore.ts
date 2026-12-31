@@ -219,9 +219,9 @@ const MYSTERY_BOX_PROBABILITIES = {
 // ==================== MATCH ENGINE WEIGHTS ====================
 
 const DEFAULT_MATCH_WEIGHTS = {
-  rating_weight: 0.30, // قوة الفريق 30٪
-  tactic_weight: 0.30, // تكتيك المدرب 30٪
-  momentum_weight: 0.40 // الحظ 40٪
+  rating_weight: 0.45, // قوة الفريق 45٪
+  tactic_weight: 0.25, // تكتيك المدرب 25٪
+  momentum_weight: 0.30 // الحظ 30٪
 }
 
 // ==================== AUCTION SEQUENCE ====================

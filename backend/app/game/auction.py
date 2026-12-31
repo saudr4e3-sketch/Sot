@@ -30,8 +30,8 @@ POSITION_DISPLAY = {
     "MGR": "مدرب"
 }
 
-# أوزان المباراة المعلنة: 40٪ حظ + 30٪ قوة الفريق + 30٪ تكتيك المدرب
-MATCH_WEIGHTS = {"luck": 0.40, "squad_strength": 0.30, "manager_tactic": 0.30}
+# أوزان المباراة المعتمدة من سعود: 45٪ قوة الفريق + 25٪ تكتيك المدرب + 30٪ حظ
+MATCH_WEIGHTS = {"luck": 0.30, "squad_strength": 0.45, "manager_tactic": 0.25}
 
 def compute_squad_ovr(squad):
     """قوة الفريق من التشكيلة المشتراة: متوسط OVR اللاعبين + دفعة المدرب."""
@@ -514,7 +514,7 @@ class OSMDualBattle:
             if pid in session["players"]:
                 session["players"][pid]["ovr"] = ovr[pid]
 
-        # النسب كما اتفق سعود: 40٪ حظ + 30٪ قوة + 30٪ تكتيك
+        # النسب المعتمدة من سعود: 45٪ قوة الفريق + 25٪ مدرب + 30٪ حظ
         luck = {pid: round(random.uniform(0, 100), 1) for pid in (p1, p2)}
         score = {pid: (MATCH_WEIGHTS["luck"] * luck[pid]
                        + MATCH_WEIGHTS["squad_strength"] * ovr[pid]
