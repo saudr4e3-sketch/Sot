@@ -58,3 +58,24 @@ def test_subbed_out_player_does_not_score_after_sub():
                     if sub["team"] == e["team"]:
                         assert not (e["player"] == sub["player"] and e["minute"] > sub["minute"])
                         assert not (e["player"] == sub["player_in"] and e["minute"] < sub["minute"])
+
+
+def test_turn_passes_after_bid_and_new_round_alternates():
+    g, s = _game()
+    assert s["turn"] == "A"
+    assert not g.place_bid(s["session_id"], "B", s["current_card"]["base_price"] + 1)["success"]
+    assert g.place_bid(s["session_id"], "A", s["current_card"]["base_price"] + 1)["success"]
+    assert s["turn"] == "B"
+    assert g.skip_turn(s["session_id"], "B")["success"]
+    assert s["turn"] == "B"  # جولة جديدة: الدور يتناوب
+    assert s["highest_bidder"] is None
+
+
+def test_timeout_awards_once_winner_not_withdrawn():
+    g, s = _game()
+    g.place_bid(s["session_id"], "A", s["current_card"]["base_price"] + 1)
+    s["round_deadline"] = time.time() - 1
+    assert g.timeout_round(s["session_id"])["success"]
+    assert not g.timeout_round(s["session_id"])["success"]  # حسم مرة واحدة
+    assert len(s["players"]["A"]["squad"]) == 1
+    assert not [e for e in s["bid_log"] if e["action"] == "withdraw" and e["player"] == "A"]

@@ -199,6 +199,8 @@ class OSMDualBattle:
             "current_card": None,
             "current_bid": 0,
             "highest_bidder": None,
+            "turn": player_id,
+            "awarded_cards": [],
             "timer": 30,
             "round_deadline": None,
             "players": players,
@@ -264,6 +266,8 @@ class OSMDualBattle:
             session["current_card"] = pool[session["current_round"]]
             session["current_bid"] = session["current_card"]["base_price"]
             session["highest_bidder"] = None
+            _players = list(session["players"].keys())
+            session["turn"] = _players[session["current_round"] % len(_players)] if _players else session["host"]
             session["timer"] = 30
             session["round_deadline"] = time.time() + 30
             session["current_round"] += 1
@@ -319,6 +323,9 @@ class OSMDualBattle:
         card = session.get("current_card")
         if not card or winner not in session["players"]:
             return
+        if card.get("id") in session.setdefault("awarded_cards", []):
+            return
+        session["awarded_cards"].append(card.get("id"))
         session["players"][winner]["squad"].append(card)
         session["players"][winner]["budget"] -= min(price, session["players"][winner]["budget"])
         session["players"][winner]["ovr"] = squad_breakdown(session["players"][winner]["squad"])["effective_ovr"]
@@ -391,6 +398,7 @@ class OSMDualBattle:
             if opening <= cap and random.random() < 0.75:
                 session["current_bid"] = opening
                 session["highest_bidder"] = "Bot_AI"
+                session["turn"] = session["host"]
                 self._log(session, "bid", "Bot_AI", opening)
 
     def _bot_respond(self, session):
@@ -408,6 +416,7 @@ class OSMDualBattle:
         if nxt <= cap and random.random() < 0.92:
             session["current_bid"] = nxt
             session["highest_bidder"] = "Bot_AI"
+            session["turn"] = human
             session["timer"] = min(30, max(session.get("timer", 30), 10))
             session["round_deadline"] = max(session.get("round_deadline") or 0, time.time() + 10)
             self._log(session, "bid", "Bot_AI", nxt)
@@ -427,6 +436,8 @@ class OSMDualBattle:
 
         if session.get("highest_bidder") == player_id:
             return {"success": False, "result": {"error": "أنت صاحب أعلى مزايدة بالفعل"}}
+        if session.get("turn") and session["turn"] != player_id:
+            return {"success": False, "result": {"error": f"الدور الآن عند {session['turn']}"}}
 
         # حجز حد أدنى لكل مركز متبقٍ بعد هذه الجولة حتى لا تُستنزف الميزانية
         remaining_rounds = max(0, len(session["auction_pool"]) - session["current_round"])
@@ -442,6 +453,8 @@ class OSMDualBattle:
 
         session["current_bid"] = amount
         session["highest_bidder"] = player_id
+        _others = [p for p in session["players"] if p != player_id]
+        session["turn"] = _others[0] if _others else player_id
         # المؤقت يُمدَّد لحد أدنى 10 ثوانٍ فقط، لا يُصفَّر إلى 30 مع كل مزايدة
         session["timer"] = min(30, max(session.get("timer", 30), 10))
         session["round_deadline"] = max(session.get("round_deadline") or 0, time.time() + 10)
@@ -452,6 +465,7 @@ class OSMDualBattle:
             "success": True,
             "current_bid": session["current_bid"],
             "highest_bidder": session["highest_bidder"],
+            "turn": session.get("turn"),
             "timer": session.get("timer", 30),
             "last_result": session.get("last_result"),
             "bid_log": session.get("bid_log", []),
@@ -472,6 +486,8 @@ class OSMDualBattle:
         card = session["current_card"]
         if session.get("highest_bidder") == player_id:
             return {"success": False, "result": {"error": "أنت صاحب أعلى مزايدة، ما تقدر تنسحب وتكسب البطاقة"}}
+        if session.get("turn") and session["turn"] != player_id:
+            return {"success": False, "result": {"error": f"الدور الآن عند {session['turn']}"}}
         self._log(session, "withdraw", player_id)
         if session["highest_bidder"] and card:
             winner = session["highest_bidder"]

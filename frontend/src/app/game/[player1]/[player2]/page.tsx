@@ -30,7 +30,16 @@ function GamePageInner() {
   const vsBot = ['Goat_Bot', 'Bot_AI'].includes(player2);
   const searchParams = useSearchParams();
   const botDifficulty = searchParams?.get('difficulty') || 'normal';
-  const opponentLabel = vsBot ? 'البوت 🤖' : player2;
+  const [me, setMe] = useState(player1);
+  useEffect(() => {
+    try {
+      const u = JSON.parse(localStorage.getItem('mzad-user') || 'null');
+      const name = u?.name || localStorage.getItem('mazad-player-name') || '';
+      if (name === player1 || name === player2) setMe(name);
+    } catch { /* */ }
+  }, [player1, player2]);
+  const opponent = vsBot ? 'Bot_AI' : (me === player1 ? player2 : player1);
+  const opponentLabel = vsBot ? 'البوت 🤖' : opponent;
   const [myClub, setMyClub] = useState<any>(null);
   const [showEmojis, setShowEmojis] = useState(false);
   const [emojiPop, setEmojiPop] = useState<any>(null);
@@ -154,7 +163,7 @@ function GamePageInner() {
     const poll = setInterval(() => { fetchState(sessionId).catch(() => null); }, 2500);
     let ws: WebSocket | null = null;
     try {
-      ws = new WebSocket(`${WS_BASE}/api/ws/game/${encodeURIComponent(sessionId)}/${encodeURIComponent(player1)}`);
+      ws = new WebSocket(`${WS_BASE}/api/ws/game/${encodeURIComponent(sessionId)}/${encodeURIComponent(me)}`);
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -164,11 +173,11 @@ function GamePageInner() {
       };
     } catch { /* polling يكفي */ }
     return () => { clearInterval(poll); try { ws?.close(); } catch { /* */ } };
-  }, [sessionId, player1, fetchState]);
+  }, [sessionId, me, fetchState]);
 
   useEffect(() => {
     const r = state?.last_emoji;
-    if (r && r.player !== player1 && r.ts > emojiTsRef.current) {
+    if (r && r.player !== me && r.ts > emojiTsRef.current) {
       emojiTsRef.current = r.ts;
       setEmojiPop({ emoji: r.emoji, from: opponentLabel });
       const t = setTimeout(() => setEmojiPop(null), 2600);
@@ -184,7 +193,7 @@ function GamePageInner() {
     if (sessionId) {
       fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/emoji`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player_id: player1, emoji }),
+        body: JSON.stringify({ player_id: me, emoji }),
       }).catch(() => null);
     }
     // ضد البوت: يرد بإيموجي أحيانًا
@@ -200,11 +209,12 @@ function GamePageInner() {
   const card = state?.current_card || state?.current_player || null;
   const price = Number(state?.current_bid ?? state?.highest_bid ?? card?.base_price ?? 0);
   const highestBidder = state?.highest_bidder ?? null;
-  const myBudget = Number(state?.players?.[player1]?.budget ?? 150);
+  const myBudget = Number(state?.players?.[me]?.budget ?? 150);
   const round = Math.min(Number(state?.current_round || 1), 9);
   const finished = state?.status === 'finished';
-  const iAmHighest = highestBidder === player1;
-  const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && !busy;
+  const iAmHighest = highestBidder === me;
+  const myTurn = !state?.turn || state.turn === me;
+  const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && myTurn && !busy;
 
   // مؤقّت الجولة: عند الانتهاء يُحسم لصاحب أعلى عرض بالانسحاب من الخاسر
   const cardKeyRef = useRef<string>('');
@@ -219,10 +229,11 @@ function GamePageInner() {
     const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [phase, finished, card?.id]);
+  const timeoutRoundRef = useRef(0);
   useEffect(() => {
-    if (seconds === 0 && state?.status === 'active' && sessionId) {
+    if (seconds === 0 && state?.status === 'active' && sessionId && timeoutRoundRef.current !== round) {
+      timeoutRoundRef.current = round;
       act('timeout', {}, 'انتهى الوقت، نحسم الجولة…');
-      setSeconds(30);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
@@ -232,7 +243,7 @@ function GamePageInner() {
     // استجابة فورية: حالة معالجة واضحة + تحديث متفائل قبل رد الخادم
     setBusy(true); setBusyLabel(label); setError(null);
     if (path === 'bid') {
-      setState((prev: any) => prev ? { ...prev, current_bid: body.amount, highest_bidder: player1 } : prev);
+      setState((prev: any) => prev ? { ...prev, current_bid: body.amount, highest_bidder: me } : prev);
     }
     try {
       const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sessionId)}/${path}`, {
@@ -248,8 +259,8 @@ function GamePageInner() {
       fetchState(sessionId).catch(() => null);
     } finally { setBusy(false); setBusyLabel(''); }
   };
-  const bid = (inc: number) => { if (canBid) act('bid', { player_id: player1, amount: price + inc }, `⏳ جاري تنفيذ مزايدتك ${money(price + inc)}…`); };
-  const doWithdraw = () => act('skip', { player_id: player1 }, '⏳ جاري الانسحاب…');
+  const bid = (inc: number) => { if (canBid) act('bid', { player_id: me, amount: price + inc }, `⏳ جاري تنفيذ مزايدتك ${money(price + inc)}…`); };
+  const doWithdraw = () => act('skip', { player_id: me }, '⏳ جاري الانسحاب…');
 
   // نهاية المزاد: المحاكاة تلقائيًا، القوة تظهر هنا فقط
   useEffect(() => {
@@ -261,13 +272,13 @@ function GamePageInner() {
         const j = await r.json().catch(() => null);
         const mr = j?.data?.match_result || j?.match_result || j?.data || null;
         setMatch(mr);
-        if (mr) awardSessionOnce('mazad:' + sessionId, mr.winner === player1 ? 25 : 5);
+        if (mr) awardSessionOnce('mazad:' + sessionId, mr.winner === me ? 25 : 5);
       } catch { setError('تعذرت المحاكاة، حدّث الصفحة'); }
     })();
   }, [finished, sessionId]);
 
-  const commentary: string[] = match ? (Array.isArray(match.commentary) && match.commentary.length ? match.commentary : buildCommentary(match, player1, vsBot ? 'Bot_AI' : player2, opponentLabel)) : [];
-  const simEvents: any[] = match ? (Array.isArray(match.events) && match.events.length ? [...match.events].sort((a, b) => a.minute - b.minute) : buildEvents(match, player1, vsBot ? 'Bot_AI' : player2)) : [];
+  const commentary: string[] = match ? (Array.isArray(match.commentary) && match.commentary.length ? match.commentary : buildCommentary(match, me, opponent, opponentLabel)) : [];
+  const simEvents: any[] = match ? (Array.isArray(match.events) && match.events.length ? [...match.events].sort((a, b) => a.minute - b.minute) : buildEvents(match, me, opponent)) : [];
   const commentaryDone = !!match && simPhase === 'done';
   // آخر دقيقة: 90 عادي، 120 أشواط إضافية، وبعدها البلنتيات
   const maxMinute = match ? Math.max(90, ...simEvents.map((e: any) => e.minute || 0)) : 90;
@@ -350,11 +361,11 @@ function GamePageInner() {
   }
 
   if (finished) {
-    const oppId = vsBot ? 'Bot_AI' : player2;
+    const oppId = opponent;
     const shownEvents = simEvents.filter((e) => e.minute <= simMinute);
-    const liveMy = shownEvents.filter((e) => e.type === 'goal' && e.team === player1).length;
+    const liveMy = shownEvents.filter((e) => e.type === 'goal' && e.team === me).length;
     const liveOpp = shownEvents.filter((e) => e.type === 'goal' && e.team === oppId).length;
-    const halfMy = simEvents.filter((e) => e.type === 'goal' && e.team === player1 && e.minute <= 45).length;
+    const halfMy = simEvents.filter((e) => e.type === 'goal' && e.team === me && e.minute <= 45).length;
     const halfOpp = simEvents.filter((e) => e.type === 'goal' && e.team === oppId && e.minute <= 45).length;
     const winner = match?.winner;
     const shield = (label: string, mine: boolean) => (
@@ -370,7 +381,7 @@ function GamePageInner() {
       </div>
     );
     const eventCard = (e: any, i: number) => {
-      const mine = e.team === player1 || !e.team;
+      const mine = e.team === me || !e.team;
       const icon = e.type === 'goal' ? '⚽' : e.type === 'chance' ? '❌' : e.type === 'yellow' ? '🟨'
         : e.type === 'save' ? '🧤' : e.type === 'sub' ? '🔁' : e.type === 'var' ? '📺'
         : e.type === 'penalty' ? (e.scored ? '🎯' : '🚫') : e.type === 'extra_time' ? '⏱️'
@@ -386,9 +397,9 @@ function GamePageInner() {
         : e.type === 'penalties_start' ? 'لسه تعادل! ضربات الترجيح 🎯'
         : `${e.player || ''}`;
       const sub = e.type === 'goal'
-        ? `${e.assist ? `صناعة: ${e.assist} · ` : ''}النتيجة ${e.score ? `${e.score[player1]}-${e.score[oppId]}` : ''}`
+        ? `${e.assist ? `صناعة: ${e.assist} · ` : ''}النتيجة ${e.score ? `${e.score[me]}-${e.score[oppId]}` : ''}`
         : e.type === 'sub' ? `يخرج: ${e.player}`
-        : e.type === 'penalty' ? `البلنتيات ${e.pens ? `${e.pens[player1]}-${e.pens[oppId]}` : ''}`
+        : e.type === 'penalty' ? `البلنتيات ${e.pens ? `${e.pens[me]}-${e.pens[oppId]}` : ''}`
         : !e.team ? 'الحسم قرب!'
         : mine ? 'لفريقك' : `لـ${opponentLabel}`;
       return (
@@ -428,7 +439,7 @@ function GamePageInner() {
           {/* الشريط العلوي: فريقك يسار، خصمك يمين، النتيجة تتحدث مباشرة */}
           <div dir="ltr" className="rounded-3xl bg-[#0B2A5B]/90 border border-white/20 shadow-2xl px-4 py-4">
             <div className="flex items-center justify-between gap-2">
-              {shield(player1, true)}
+              {shield(me, true)}
               <div className="text-center">
                 <div className="text-6xl font-black tracking-wider" style={{ animation: 'simPulse .5s ease' }} key={`${liveMy}-${liveOpp}`}>
                   {match ? `${liveMy} - ${liveOpp}` : '? - ?'}
@@ -438,19 +449,19 @@ function GamePageInner() {
                     : simMinute > 120 ? '🎯 ضربات الترجيح' : simMinute > 90 ? `⏱️ أشواط إضافية ${simMinute}'` : `⏱️ الدقيقة ${simMinute}'`}
                 </div>
                 {simMinute > 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
-                  return pens ? <div className="mt-1 font-black text-yellow-300">البلنتيات {pens[player1]} - {pens[oppId]}</div> : null; })()}
+                  return pens ? <div className="mt-1 font-black text-yellow-300">البلنتيات {pens[me]} - {pens[oppId]}</div> : null; })()}
               </div>
               {shield(opponentLabel, false)}
             </div>
             {match && commentaryDone && (
               <p className="mt-3 text-center text-xl font-black">
-                {winner === player1 ? '🏆 فزت! مبروك يا بطل' : winner === 'تعادل' ? '🤝 تعادل' : 'خسرت هذه المرة، العب من جديد'}
-                {match?.penalties ? ` بضربات الترجيح ${match.penalties[player1]}-${match.penalties[oppId]}` : match?.extra_time ? ' بعد الأشواط الإضافية' : ''}
+                {winner === me ? '🏆 فزت! مبروك يا بطل' : winner === 'تعادل' ? '🤝 تعادل' : 'خسرت هذه المرة، العب من جديد'}
+                {match?.penalties ? ` بضربات الترجيح ${match.penalties[me]}-${match.penalties[oppId]}` : match?.extra_time ? ' بعد الأشواط الإضافية' : ''}
               </p>
             )}
           </div>
 
-          {match && ((match?.squads?.[player1] || state?.players?.[player1]?.squad || []).length === 0) && (
+          {match && ((match?.squads?.[me] || state?.players?.[me]?.squad || []).length === 0) && (
             <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-3 text-center font-black shadow" role="alert">
               ⚠️ تنبيه: فريقك فارغ! ما خطفت أي لاعب في المزاد، فالمحاكاة انلعبت بدون تشكيلة. العب مباراة جديدة وزايد على اللاعبين.
             </p>
@@ -487,7 +498,7 @@ function GamePageInner() {
               <p className="text-4xl">🎙️📺</p>
               <h2 className="text-2xl font-black mt-1">استوديو الاستراحة</h2>
               <p className="font-bold opacity-90 mt-2">
-                نهاية الشوط الأول: {player1} {halfMy} - {halfOpp} {opponentLabel}.
+                نهاية الشوط الأول: {me} {halfMy} - {halfOpp} {opponentLabel}.
                 {halfMy > halfOpp ? ' فريقك متقدم، حافظ على التركيز في الشوط الثاني!'
                   : halfMy < halfOpp ? ' الخصم متقدم، الشوط الثاني فرصة العودة!'
                   : ' تعادل حتى الآن، الشوط الثاني يحسمها!'}
@@ -521,8 +532,8 @@ function GamePageInner() {
             <div className="relative">{shownEvents.map(eventCard)}</div>
             {commentaryDone && (
               <p className="relative text-center font-black text-lg mt-3 drop-shadow">
-                🏁 صافرة النهاية: {player1} {match?.[player1] ?? liveMy} - {match?.[oppId] ?? liveOpp} {opponentLabel}
-                {match?.penalties ? ` · البلنتيات ${match.penalties[player1]}-${match.penalties[oppId]}` : ''}
+                🏁 صافرة النهاية: {me} {match?.[me] ?? liveMy} - {match?.[oppId] ?? liveOpp} {opponentLabel}
+                {match?.penalties ? ` · البلنتيات ${match.penalties[me]}-${match.penalties[oppId]}` : ''}
               </p>
             )}
           </div>
@@ -535,9 +546,9 @@ function GamePageInner() {
                 <div className="absolute inset-x-0 bottom-0 h-[26%] pointer-events-none"
                   style={{ background: 'repeating-linear-gradient(0deg,rgba(18,128,95,0.8) 0 32px,rgba(14,107,87,0.8) 32px 64px)' }} />
                 <div className="relative grid grid-cols-2 gap-3">
-                  {[player1, oppId].map((pid) => (
+                  {[me, oppId].map((pid) => (
                     <div key={pid} className="space-y-2">
-                      <p className="text-center text-white font-black">{pid === player1 ? player1 : opponentLabel}</p>
+                      <p className="text-center text-white font-black">{pid === me ? me : opponentLabel}</p>
                       {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
                         <div key={i} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow text-[#0B1E4B]">
                           <img key={`${c.id || ''}-${c.name}`} src={c.image || avatarFallback(c.name)} alt={c.name} className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#D99A2B]" onError={imgFallback(c.name)} />
@@ -573,8 +584,8 @@ function GamePageInner() {
     );
   }
 
-  const mySquad = state?.players?.[player1]?.squad || [];
-  const oppSquad = state?.players?.[vsBot ? 'Bot_AI' : player2]?.squad || [];
+  const mySquad = state?.players?.[me]?.squad || [];
+  const oppSquad = state?.players?.[opponent]?.squad || [];
 
   return (
     <main dir="rtl" className="min-h-screen p-4 pb-10" style={{ background: '#0B1E4B', color: '#FFFFFF', backgroundImage: 'linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)', backgroundSize: '44px 44px' }}>
@@ -600,7 +611,7 @@ function GamePageInner() {
           style={{ background: iAmHighest ? '#047857' : highestBidder ? '#B91C1C' : '#FFC800', color: iAmHighest || highestBidder ? '#FFFFFF' : '#0B1E4B' }}>
           {iAmHighest ? '✅ أنت الأعلى الآن، انتظر الخصم'
             : highestBidder ? `⚠️ ${opponentLabel} أعلى منك، زايد أو انسحب`
-            : '👉 دورك: زايد على اللاعب أو انسحب'}
+            : myTurn ? '👉 دورك: زايد على اللاعب أو انسحب' : `⏳ دور ${opponentLabel} يزايد أو ينسحب`}
         </div>
 
         {/* بطاقة اللاعب */}
@@ -630,7 +641,7 @@ function GamePageInner() {
             </button>
           ))}
         </div>
-        <button onClick={doWithdraw} disabled={!canBid && !highestBidder}
+        <button onClick={doWithdraw} disabled={!canBid}
           className="w-full py-4 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-40"
           style={{ color: '#BE185D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
           {busy ? '⏳ جاري التنفيذ…' : 'خلاص، ما أبغاه 🙅'}
@@ -644,9 +655,9 @@ function GamePageInner() {
 
         {state?.last_result && (
           <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
-            🏆 الجولة {state.last_result.round}: فاز {state.last_result.winner === player1 ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
+            🏆 الجولة {state.last_result.round}: فاز {state.last_result.winner === me ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
             {state.last_result.replacement && (
-              <span className="block mt-1 text-sm">🎲 والبديل لـ{state.last_result.replacement.player === player1 ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}){state.last_result.replacement.replacement_tier ? ` · فئة ${state.last_result.replacement.replacement_tier}` : ''} مجانًا</span>
+              <span className="block mt-1 text-sm">🎲 والبديل لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}){state.last_result.replacement.replacement_tier ? ` · فئة ${state.last_result.replacement.replacement_tier}` : ''} مجانًا</span>
             )}
           </div>
         )}
@@ -655,7 +666,7 @@ function GamePageInner() {
             <p className="font-black mb-1.5">📜 سجل المزايدات</p>
             {state.bid_log.slice(-6).reverse().map((e: any, i: number) => (
               <p key={i} className="font-bold">
-                جولة {e.round}: {e.player === player1 ? 'أنت' : opponentLabel}
+                جولة {e.round}: {e.player === me ? 'أنت' : opponentLabel}
                 {e.action === 'bid' ? ` زايد ${money(e.amount)} على ${e.card_name || ''}`
                   : e.action === 'won' ? ` فاز بـ${e.card_name || ''} مقابل ${money(e.amount)}`
                   : e.action === 'replacement' ? ` جاه البديل بالحظ: ${e.card_name || ''} 🎲`
@@ -682,7 +693,7 @@ function GamePageInner() {
         </div>
         <p className="text-center text-xs font-bold text-[#DBEAFE] flex items-center justify-center gap-2">
           {myClub?.logo && <img src={myClub.logo} alt={myClub.name} className="w-6 h-6 object-contain inline" onError={imgFallback(myClub.name)} />}
-          {player1}{myClub?.name ? ` (${myClub.name})` : ''} ضد {opponentLabel} · كود الغرفة: {sessionId}
+          {me}{myClub?.name ? ` (${myClub.name})` : ''} ضد {opponentLabel} · كود الغرفة: {sessionId}
         </p>
       </div>
     </main>
