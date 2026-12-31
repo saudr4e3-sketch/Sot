@@ -14,7 +14,7 @@ class AzizMapTest(unittest.TestCase):
         home=(ROOT/"frontend/src/app/page.tsx").read_text()
         css=(ROOT/"frontend/src/styles/globals.css").read_text()
         for x in ("aziz-stage","aziz-buzzer","aziz-cup","انكشف الجواب عند المقدّم"): self.assertIn(x,basta)
-        self.assertIn("خريطة 1/1 لكل لعبة",home)
+        self.assertNotIn("خريطة 1/1 لكل لعبة",home)  # حذفها سعود: مالها داعي
         for x in ("aziz-pick","aziz-shake","aziz-confetti","hanka-reduced"): self.assertIn(x,css)
 if __name__=="__main__": unittest.main()
 
