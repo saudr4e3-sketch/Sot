@@ -51,6 +51,10 @@ def _snapshot(room):
 def _huroof_new(room):
     size = room["settings"].get("size", 5)
     pool = LETTERS_CLASSIC if room["settings"].get("classic", True) else (LETTERS_EASY if room["settings"].get("difficulty", 1) <= 1 else LETTERS_ALL)
+    cats = room["settings"].get("categories") or []
+    if cats:  # تغطية حرف×فئة: لا حرف على اللوح بلا سؤال من الفئات المختارة
+        covered = [c for c in pool if any(q["letter"] == c and q["cat"] in cats for q in HUROOF)]
+        if len(covered) >= min(size * size, 16): pool = covered
     # تكرار حروف أقل: عينة بلا إعادة أولًا ثم إكمال عند الحاجة
     letters = random.sample(pool, min(len(pool), size * size))
     while len(letters) < size * size:
@@ -63,7 +67,8 @@ def _huroof_new(room):
                  "answering": None, "chances": 0, "deadline": None, "buzz": None,
                  "powers": {0: {"erase": True, "shuffle": True}, 1: {"erase": True, "shuffle": True}},
                  "wins": room["g"].get("wins", {0: 0, 1: 0}) if room.get("g") else {0: 0, 1: 0},
-                 "jokers": jokers, "numbers": list(range(1, size * size + 1)),
+                 "jokers": jokers, "numbers": list(range(1, size * size + 1)) if room["settings"].get("numbers_mode") and not room["settings"].get("classic", True) else [],
+                 "stats": {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}},
                  "last": "", "bot_at": None, "winning_path": [], "question_started": None}
     room["phase"] = "playing"
 
@@ -141,6 +146,7 @@ def _huroof_award(room, team):
     g = room["g"]
     q = g["question"]
     g["owners"][g["cell"]] = team
+    g.setdefault("stats", {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}})[team]["correct"] += 1
     g["last"] = f"صح! الخلية لفريق {team + 1} 🎉 الجواب: {q['answer']}"
     if _huroof_win(g, team):
         g["wins"][team] += 1
@@ -160,10 +166,13 @@ def _huroof_buzz(room, name, team):
         _err("الجرس يشتغل وقت السؤال بس")
     if g.get("buzz"):
         _err(f"الجرس انقفل على {g['buzz']['name']} 🔔")
-    g["buzz"] = {"name": name, "team": team,
-                 "at_ms": int((time.time() % 60) * 1000), "elapsed_ms": int(max(0,time.time()-(g.get("question_started") or time.time()))*1000)}
+    elapsed = int(max(0, time.time() - (g.get("question_started") or time.time())) * 1000)
+    g["buzz"] = {"name": name, "team": team, "at_ms": int((time.time() % 60) * 1000), "elapsed_ms": elapsed}
+    st = g.setdefault("stats", {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}})[team]
+    st["buzz"] += 1
+    st["fastest_ms"] = elapsed if st["fastest_ms"] is None else min(st["fastest_ms"], elapsed)
     g["answering"] = team
-    g["deadline"] = time.time() + 20
+    g["deadline"] = time.time() + (10 if room["settings"].get("steal_timer", True) else 20)
     g["last"] = f"🔔 {name} ضغط الجرس أول، الجواب عند فريق {team + 1}"
 
 
@@ -199,6 +208,7 @@ def _huroof_answer(room, team, text, host_judge=None):
     if correct:
         _huroof_award(room, team)
     else:
+        g.setdefault("stats", {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}})[team]["wrong"] += 1
         g["chances"] += 1
         if g["chances"] == 1:
             g["answering"] = 1 - team
@@ -445,7 +455,7 @@ def state_for(room, name="", view="player"):
         "bank_counts": {"huroof": len(HUROOF), "shankara": len(SHANKARA), "feud": len(FEUD)},
         "buzzer_code": room.get("buzzer_code"),
         "teams": [{"name": room["settings"].get("team_names", ["فريق ١", "فريق ٢"])[t],
-                   "color": room["settings"].get("team_colors", ["#0E7C7B", "#FF6B4A"])[t],
+                   "color": room["settings"].get("team_colors", ["#16A34A", "#F97316"])[t],
                    "players": [p["name"] for p in room["players"] if p.get("team") == t],
                    "online": [p["name"] for p in room["players"]
                               if p.get("team") == t and (p.get("bot") or time.time() - p.get("seen", 0) < 20)]}
@@ -464,8 +474,14 @@ def state_for(room, name="", view="player"):
         out["g"]["progress"] = {"decided": decided, "total": len(g["owners"]),
                                 "percent": round(100 * decided / max(1, len(g["owners"])))}
         out["g"]["powers"] = {str(k): v for k, v in g["powers"].items()}
+        stats = g.get("stats") or {0: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}, 1: {"correct": 0, "wrong": 0, "buzz": 0, "fastest_ms": None}}
+        out["g"]["summary"] = [{"team": t, **stats.get(t, stats.get(str(t), {})),
+                                "accuracy": round(100 * stats.get(t, {}).get("correct", 0) / max(1, stats.get(t, {}).get("correct", 0) + stats.get(t, {}).get("wrong", 0)))}
+                               for t in (0, 1)]
         out["g"]["question"] = None if not q else {
             "question": q["question"], "cat": q["cat"], "diff": q["diff"], "hints": q["hints"],
+            "coverage": sum(1 for x in HUROOF if x["letter"] == q["letter"] and x["cat"] == q["cat"]),
+            "letter_total": sum(1 for x in HUROOF if x["letter"] == q["letter"]),
             "answer": q["answer"] if host or g["phase"] in ("reveal", "done") else None}
     elif room["game"] == "shankara" and g:
         q = g["question"]
@@ -541,7 +557,7 @@ async def basta_create(req: CreateReq):
     name = req.name.strip() or "ضيف بسطة"
     mode = req.mode if req.mode in ("bots", "online", "device") else "bots"
     settings = {"size": 5, "difficulty": 1, "rounds": 8, "team_names": ["فريق ١", "فريق ٢"],
-                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False, "jokers": 0, "categories": [], "classic": True}
+                "team_colors": ["#16A34A", "#F97316"], "mobile_buzzer": True, "more_questions": False, "jokers": 0, "categories": [], "classic": True, "numbers_mode": False, "steal_timer": True}
     settings.update({k: v for k, v in (req.settings or {}).items() if k in settings})
     settings["size"] = min(6, max(4, int(settings["size"])))
     if settings.get("more_questions"):
@@ -549,7 +565,7 @@ async def basta_create(req: CreateReq):
     names = [str(x).strip()[:24] for x in (settings.get("team_names") or [])][:2]
     settings["team_names"] = (names + ["فريق ١", "فريق ٢"])[:2]
     colors = [str(x)[:9] for x in (settings.get("team_colors") or [])][:2]
-    settings["team_colors"] = (colors + ["#0E7C7B", "#FF6B4A"])[:2]
+    settings["team_colors"] = (colors + ["#16A34A", "#F97316"])[:2]
     players = [{"name": name, "team": 0, "bot": False}]
     if mode == "bots":
         if req.game == "shankara":

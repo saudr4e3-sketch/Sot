@@ -15,7 +15,7 @@ class MissingTest(unittest.TestCase):
     def test_joker_numbers_categories_letters(self):
         data = asyncio.run(basta_create(CreateReq(
             game="huroof", name="مضيف", mode="bots",
-            settings={"size": 5, "jokers": 2, "categories": ["جغرافيا"]})))["data"]
+            settings={"size": 5, "jokers": 2, "categories": ["جغرافيا"], "classic": False, "numbers_mode": True})))["data"]
         g = data["g"]
         self.assertEqual(len(g["jokers"]), 2)
         self.assertEqual(g["numbers"], list(range(1, 26)))

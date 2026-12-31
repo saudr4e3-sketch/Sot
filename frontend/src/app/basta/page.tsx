@@ -8,11 +8,11 @@ import { feedback, addSessionPoints } from '@/lib/feedback'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const INK = '#17233B'
-const btn = 'px-5 py-3 min-h-[48px] rounded-full font-black border-2 shadow-[0_4px_0_#17233B] active:translate-y-0.5 disabled:opacity-40 cursor-pointer transition-transform'
+const btn = 'px-5 py-3 min-h-[48px] rounded-full font-black border-2 shadow-[0_4px_0_#17233B] active:translate-y-0.5 disabled:opacity-70 cursor-pointer transition-transform'
 const card = 'rounded-[18px] border-2 shadow-[0_4px_0_#17233B] p-4 text-[#17233B]'
 
 const GAMES: any = {
-  huroof: { t: 'حروف مع سعود', e: '🔤', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
+  huroof: { t: 'حروف مع سعود', e: 'ح', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
   shankara: { t: 'شنكرة بسطة', e: '🎭', d: 'اكتب جواباً غلطاً مقنعاً وشنكر الشلة', c: '#FF6B4A' },
   feud: { t: 'فيود بسطة', e: '🏆', d: 'أشهب الإجابات، ثلاث غلطات وسرقة البنك', c: '#6C5CE7' },
 }
@@ -30,7 +30,7 @@ function Typewriter({ text }: { text: string }) {
   }, [paused, n, text])
   return (
     <span className="inline-flex items-center gap-2 flex-wrap justify-center">
-      <span>{text.slice(0, n)}<span className="text-[#B45309]">{text.slice(Math.max(0, n - 3), n)}</span>{n < text.length ? '▌' : ''}</span>
+      <span dir="rtl">{text.slice(0, n)}{n < text.length ? '▌' : ''}</span>
       {n < text.length && (
         <>
           <button type="button" onClick={() => setPaused(!paused)} className="text-sm px-3 py-1 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>{paused ? '▶️ كمّل' : '⏸️ إيقاف'}</button>
@@ -61,6 +61,9 @@ export default function Basta() {
   const [jokers, setJokers] = useState(0)
   const [classic, setClassic] = useState(true)
   const [huroofCats, setHuroofCats] = useState<string[]>([])
+  const [numbersMode, setNumbersMode] = useState(false)
+  const [stealTimer, setStealTimer] = useState(true)
+  const [savedMsg, setSavedMsg] = useState('')
   const me = name.trim()
   const stateRef = useRef<any>(null)
   stateRef.current = state
@@ -123,7 +126,7 @@ export default function Basta() {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     if (!me) setName(n)
     setView(mode === 'device' ? 'host' : 'player')
-    call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer, jokers: classic ? 0 : jokers, categories: huroofCats, classic } })
+    call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer, jokers: classic ? 0 : jokers, categories: huroofCats, classic, numbers_mode: !classic && numbersMode, steal_timer: stealTimer } })
   }
   const join = () => {
     if (!me) { setError('اكتب اسمك أول'); return }
@@ -132,6 +135,9 @@ export default function Basta() {
   const g = state?.g
   const prevBuzz = useRef('')
   const prevLast = useRef('')
+  const prevCell=useRef<any>(null); useEffect(()=>{ if(g?.cell!=null&&g.cell!==prevCell.current) feedback('pick'); prevCell.current=g?.cell },[g?.cell])
+  const prevCount=useRef(99); useEffect(()=>{ const d=g?.deadline?Math.ceil(g.deadline-now):99; if(d<=5&&d>0&&d!==prevCount.current) feedback('count'); prevCount.current=d },[g?.deadline,now])
+  const prevPath=useRef(0); useEffect(()=>{ const n=(g?.winning_path||[]).length; if(n&&n!==prevPath.current) feedback('path'); prevPath.current=n },[g?.winning_path])
   useEffect(()=>{ const b=g?.buzz?.name||''; if(b&&b!==prevBuzz.current) feedback('buzz'); prevBuzz.current=b },[g?.buzz?.name])
   useEffect(()=>{ const l=g?.last||state?.result||''; if(l&&l!==prevLast.current){ if(/صح|كسب|فاز/.test(l)){feedback(state?.phase==='result'?'win':'correct');addSessionPoints(10)} else if(/غلط|ما حد/.test(l)) feedback('wrong') } prevLast.current=l },[g?.last,state?.result,state?.phase])
   const deadline = g?.deadline ? Math.max(0, Math.ceil(g.deadline - now)) : null
@@ -151,6 +157,7 @@ export default function Basta() {
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>
         </header>
+        {savedMsg && <p className="rounded-2xl bg-[#FFC93C] text-[#17233B] border-2 px-4 py-2 font-black text-center" style={{borderColor:INK}}>{savedMsg} <button type="button" className="underline" onClick={()=>setSavedMsg('')}>تمام</button></p>}
         {error && <p className="rounded-2xl bg-[#FF6B4A] text-white border-2 px-4 py-2 font-black text-center" style={{ borderColor: INK }}>{error}</p>}
 
         {!state && (
@@ -171,8 +178,8 @@ export default function Basta() {
                 onChange={(e) => setName(e.target.value)}
                 className="w-full text-lg font-black text-center rounded-full border-2 px-4 py-3" style={{ borderColor: INK }} />
               {game === 'huroof' && (
-                <div className="space-y-3 rounded-2xl bg-[#FFF6E9] border-2 p-3" style={{ borderColor: INK }}>
-                  <p className="font-black text-center">⚙️ إعداد حروف: وضع كلاسيكي نقي افتراضيًا ٥×٥ و٢٥ حرفًا بلا تكرار وبلا جوكر</p>
+                <div className="space-y-3 rounded-2xl bg-white text-[#17233B] border-[3px] p-3" style={{ borderColor: INK }}>
+                  <p className="font-black text-center text-[#17233B]">⚙️ إعداد حروف: وضع كلاسيكي نقي افتراضيًا ٥×٥ و٢٥ حرفًا بلا تكرار وبلا جوكر</p>
                   <div className="flex justify-center gap-2 flex-wrap">
                     <button type="button" onClick={()=>{setClassic(true);setSize(5);setJokers(0)}} className={`px-4 py-2 rounded-full border-2 font-black ${classic?'bg-[#24104d] text-white':'bg-white'}`} style={{borderColor:INK}}>كلاسيكي نقي</button>
                     <button type="button" onClick={()=>setClassic(false)} className={`px-4 py-2 rounded-full border-2 font-black ${!classic?'bg-[#24104d] text-white':'bg-white'}`} style={{borderColor:INK}}>مخصص وجوكر اختياري</button>
@@ -189,6 +196,8 @@ export default function Basta() {
                         style={{ borderColor: INK }}>{s}×{s}</button>
                     ))}
                     <label className="flex items-center gap-1"><input type="checkbox" checked={moreQuestions} onChange={(e) => setMoreQuestions(e.target.checked)} /> أسئلة أكثر (كل الحروف)</label>
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={stealTimer} onChange={(e) => setStealTimer(e.target.checked)} /> ⏱️ عدّاد خصم ١٠ ثواني بعد الجرس</label>
+                    <label className="flex items-center gap-1"><input type="checkbox" disabled={classic} checked={!classic && numbersMode} onChange={(e) => setNumbersMode(e.target.checked)} /> 🔢 وضع أرقام وظيفي (يختفي بالكلاسيكي)</label>
                     <label className="flex items-center gap-1"><input type="checkbox" checked={mobileBuzzer} onChange={(e) => setMobileBuzzer(e.target.checked)} /> 🔔 جرس جوال</label>
                   </div>
                   <div className="flex flex-wrap justify-center gap-2">{[['#22c55e','#f97316'],['#14b8a6','#f97316'],['#fb7185','#eab308'],['#ec4899','#3b82f6']].map((pair,i)=><button key={i} type="button" onClick={()=>setTeamColors(pair)} className="rounded-full border-2 px-3 py-1 font-black text-white" style={{borderColor:INK,background:`linear-gradient(90deg,${pair[0]} 50%,${pair[1]} 50%)`}}>ألوان {i+1}</button>)}</div>
@@ -223,7 +232,7 @@ export default function Basta() {
                       ))}
                     </div>
                   </div>
-                  <p className="text-sm font-bold text-center opacity-75">فردي ضد البوت، أو جماعي بغرفة وجرس جوال لكل لاعب، أو جهاز واحد بلوحة تحكم المقدّم.</p>
+                  <p className="text-sm font-bold text-center text-slate-700">فردي ضد البوت، أو جماعي بغرفة وجرس جوال لكل لاعب، أو جهاز واحد بلوحة تحكم المقدّم.</p>
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -243,9 +252,10 @@ export default function Basta() {
                   <option value={0}>فريق ١ 🟢</option>
                   <option value={1}>فريق ٢ 🟠</option>
                 </select>
-                <button type="button" onClick={join} className={`${btn} bg-[#0E7C7B] text-white`} style={{ borderColor: INK }}>ادخل بكود 🔑</button>
+                <button type="button" onClick={join} className={`${btn} bg-[#16A34A] text-white`} style={{ borderColor: INK }}>ادخل بكود 🔑</button>
+                <button type="button" onClick={() => { try{const r=JSON.parse(localStorage.getItem('basta-room')||'{}'); if(r.code){setJoinCode(r.code); fetch(`${API_BASE}/basta/${r.code}?name=${encodeURIComponent(name||r.name||'')}&view=player`).then(x=>x.json()).then(j=>{if(j?.data)setState(j.data);else setError('ما لقينا جولة محفوظة')}).catch(()=>setError('ما لقينا جولة محفوظة'))} else setError('ما فيه جولة محفوظة')}catch{setError('ما فيه جولة محفوظة')} }} className={`${btn} bg-[#FFC93C] text-[#17233B]`} style={{ borderColor: INK }}>▶️ استئناف المحفوظة</button>
               </div>
-              <p className="text-center text-sm font-bold opacity-70">
+              <p className="text-center text-sm font-bold text-slate-700">
                 ضيف بدون حساب، أو باسم حسابك في جلسة حنكة. البنوك أصلية ومفحوصة من المكرر والناقص.
               </p>
             </section>
@@ -269,6 +279,10 @@ export default function Basta() {
                     {v === 'player' ? '📱 لاعب' : v === 'display' ? '📺 عرض' : '🎤 مقدّم'}
                   </button>
                 ))}
+                {state.game==='huroof' && <>
+                  <button type="button" onClick={() => { try{localStorage.setItem('basta-room',JSON.stringify({code:state.code,name:me}));setSavedMsg('انحفظت الجولة، تقدر تستأنفها من نفس الجهاز 💾')}catch{/* */} }} className="px-3 py-2 rounded-full font-black border-2 bg-[#FFC93C] text-[#17233B]" style={{ borderColor: INK }}>💾 حفظ</button>
+                  <button type="button" onClick={() => act('rematch')} className="px-3 py-2 rounded-full font-black border-2 bg-white text-[#17233B]" style={{ borderColor: INK }}>🔁 إعادة</button>
+                </>}
                 <button type="button" onClick={() => { setState(null); try { localStorage.removeItem('basta-room') } catch { /* */ } }}
                   className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>خروج</button>
               </div>}
@@ -333,11 +347,17 @@ export default function Basta() {
               </section>
             )}
             {state.game === 'huroof' && g && state.phase !== 'lobby' && (
-              <section className={`aziz-stage aziz-hexbg relative space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B] ${/غلط/.test(g.last||'')?'aziz-shake':''}`}
+              <section className={`aziz-stage aziz-hexbg relative space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B] ${view==='display'?'min-h-[92vh]':''} ${/غلط/.test(g.last||'')?'aziz-shake':''}`}
                 style={{ borderColor: INK }}>
                 {(g.winning_path||[]).length>0 && Array.from({length:24}).map((_,i)=><span key={i} className="aziz-hex aziz-confetti" style={{right:`${(i*41)%96}%`,background:['#16A34A','#F97316','#FFC93C','#fff'][i%4],animationDelay:`${(i%8)*0.18}s`}}/>)}
-                <h2 className="text-center text-3xl sm:text-4xl font-black text-[#FFF6E9]">🔤 حروف مع سعود</h2>
-                <div className="relative grid grid-cols-1 lg:grid-cols-[42fr_58fr] gap-4 items-start">
+                <div className="relative flex items-center justify-center gap-3">
+                  <span className="aziz-hex grid place-items-center w-14 h-16 bg-[#16A34A] text-white font-black">{state.teams?.[0]?.name||'فريق ١'}<br/>{g.owners.filter((o:any)=>o===0).length}</span>
+                  <h2 className="text-center text-3xl sm:text-4xl font-black text-[#FFF6E9]">حروف مع سعود</h2>
+                  <span className="aziz-hex grid place-items-center w-14 h-16 bg-[#F97316] text-white font-black">{state.teams?.[1]?.name||'فريق ٢'}<br/>{g.owners.filter((o:any)=>o===1).length}</span>
+                  {view==='display' && joinUrl && <img alt="QR صغير للانضمام" className="absolute left-0 top-0 w-16 h-16 rounded-xl border-2 bg-white p-0.5" style={{borderColor:INK}} src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(joinUrl)}`}/>}
+                  {view==='display' && <span className="aziz-hex absolute right-0 top-0 grid place-items-center w-16 h-[72px] bg-[#FFC93C] text-[#24104D] font-black text-sm">المقدّم<br/>{state.host}</span>}
+                </div>
+                <div className={`relative grid grid-cols-1 gap-4 items-start ${view==='display'?'lg:grid-cols-[28fr_72fr]':'lg:grid-cols-[42fr_58fr]'}`}>
                   {/* بطاقة السؤال الكحلية يميناً، واللوح يبقى ظاهراً يساراً */}
                   <div className="order-2 lg:order-1 rounded-[22px] border-[3px] p-5 text-center space-y-4 shadow-[0_6px_0_#17233B] min-h-[420px] flex flex-col justify-center"
                     style={{ background: '#17233B', borderColor: INK }}>
@@ -347,10 +367,10 @@ export default function Basta() {
                           style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#F2B705' }}>
                           <span className="text-6xl font-black" style={{ color: INK }}>{g.letters[g.cell]}</span>
                         </div>
-                        <p className="font-black text-[#F2B705]">{g.question.cat} · صعوبة {g.question.diff} · دور فريق {g.answering + 1}</p>
+                        <p className="font-black text-[#F2B705]"><span className="inline-block rounded-full bg-[#FFC93C] text-[#24104D] px-3 py-1 border-2" style={{borderColor:INK}}>🏷️ {g.question.cat}</span> تغطية الحرف×الفئة: {g.question.coverage ?? '—'} سؤال من {g.question.letter_total ?? '—'} للحرف · صعوبة {g.question.diff} · دور فريق {g.answering + 1}</p>
                         <div className="flex items-center gap-3 rounded-full bg-[#34146E] border-[3px] border-[#FFC93C] px-4 py-3 text-right">
                           <span className="aziz-hex grid place-items-center w-16 h-[72px] shrink-0 bg-[#FFC93C] text-4xl font-black text-[#24104D]">{g.letters[g.cell]}</span>
-                          <p className="text-2xl sm:text-3xl font-black leading-relaxed text-[#FFF6E9]"><Typewriter text={g.question.question} /></p>
+                          <p className={`font-black leading-relaxed text-[#FFF6E9] ${view==='display'?'text-[40px]':'text-2xl sm:text-3xl'}`}><Typewriter text={g.question.question} /></p>
                         </div>
                         {g.hint_level > 0 && <p className="font-bold text-white/85">💡 {g.question.hints?.[Math.min(g.hint_level - 1, (g.question.hints?.length || 1) - 1)]}</p>}
                         {g.last && <p className="rounded-2xl bg-[#FF6B4A] text-white font-black px-4 py-2 border-[3px]" style={{ borderColor: INK }}>{g.last}</p>}
@@ -416,21 +436,21 @@ export default function Basta() {
                   </div>
 
                   {/* اللوح أعلى يساراً، إطار أخضر أعلى/أسفل وبرتقالي يمين/يسار */}
-                  <div className="order-1 lg:order-2 space-y-3">
+                  <div className={`order-1 lg:order-2 space-y-3 ${view==='display'?'min-h-[65vh] grid content-center':''}`}>
                     <div className="relative px-4 py-3 overflow-x-auto">
-                      <div className="flex justify-center gap-1 mb-1" aria-hidden="true">
+                      <div className="flex justify-stretch gap-0 mb-0 px-6" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
                           <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#16A34A' }} />
                         ))}
                       </div>
-                      <div className="absolute top-10 bottom-10 right-0 flex flex-col justify-center gap-1" aria-hidden="true">
+                      <div className="absolute top-7 bottom-7 right-0 flex flex-col justify-stretch gap-0" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-hex inline-block w-6 h-10" style={{ background: '#F97316' }} />
+                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: '#F97316' }} />
                         ))}
                       </div>
-                      <div className="absolute top-10 bottom-10 left-0 flex flex-col justify-center gap-1" aria-hidden="true">
+                      <div className="absolute top-7 bottom-7 left-0 flex flex-col justify-stretch gap-0" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-hex inline-block w-6 h-10" style={{ background: '#F97316' }} />
+                          <span key={i} className="aziz-hex inline-block w-7 flex-1" style={{ background: '#F97316' }} />
                         ))}
                       </div>
                       <div>
@@ -448,13 +468,12 @@ export default function Basta() {
                                     onClick={() => act('pick', { cell: i, team: state.mode === 'device' ? g.turn : myTeam })}
                                     className={`font-black text-2xl transition-transform hover:scale-105 disabled:cursor-default ${g.cell === i ? 'aziz-pick' : ''} ${owner!==null?'aziz-flip':''} ${(g.winning_path||[]).includes(i)?'aziz-win':''}`}
                                     style={{
-                                      width: '88%', height: '90%', animationDelay: `${Math.max(0,(g.winning_path||[]).indexOf(i))*0.22}s`,
+                                      width: g.cell===i&&owner===null?'82%':'88%', height: g.cell===i&&owner===null?'84%':'90%', filter:'none', boxShadow: g.cell===i&&owner===null?'0 0 0 6px #34146E,0 10px 18px rgba(0,0,0,.45)':'none', animationDelay: `${Math.max(0,(g.winning_path||[]).indexOf(i))*0.22}s`,
                                       clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
                                       background: owner === 0 ? (state.teams?.[0]?.color||'#16A34A') : owner === 1 ? (state.teams?.[1]?.color||'#F97316') : g.cell === i ? '#FFC93C' : (g.jokers || []).includes(i) ? '#FFC93C' : '#FFFFFF',
                                       color: owner === null ? '#34146E' : '#fff',
                                     }}>
-                                      <span className="block text-[10px] leading-none opacity-70">{g.numbers?.[i] ?? i + 1}</span>
-                                      {(g.jokers || []).includes(i) && owner === null ? '★' : g.letters[i]}
+                                      {(g.numbers||[]).length>0 ? <><span className="block text-2xl leading-none">{g.numbers[i]}</span><span className="block text-sm leading-none">{g.letters[i]}</span></> : ((g.jokers || []).includes(i) && owner === null ? '★' : g.letters[i])}
                                     </button>
                                 </span>
                               )
@@ -462,9 +481,9 @@ export default function Basta() {
                           </div>
                         ))}
                       </div>
-                      <div className="flex justify-center gap-1 mt-1" aria-hidden="true">
+                      <div className="flex justify-stretch gap-0 mt-0 px-6" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="aziz-half-bottom inline-block w-10 h-6" style={{ background: '#16A34A' }} />
+                          <span key={i} className="aziz-half-bottom inline-block flex-1 h-7" style={{ background: '#16A34A' }} />
                         ))}
                       </div>
                     </div>
@@ -654,6 +673,13 @@ export default function Basta() {
             {state.phase === 'result' && (
               <section className={`${card} bg-[#F2B705] text-center space-y-3`} style={{ borderColor: INK }}>
                 <p className="text-3xl font-black">{state.result}</p>
+                {state.game==='huroof' && g?.summary && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-right">
+                  {g.summary.map((x:any,t:number)=><div key={t} className="rounded-2xl bg-white border-[3px] p-3 font-black" style={{borderColor:INK}}>
+                    <p>{state.teams?.[t]?.name||`فريق ${t+1}`}</p>
+                    <p>⚡ أسرع جرس: {x.fastest_ms!=null?`${(x.fastest_ms/1000).toFixed(2)} ث`:'ما ضغط'} · ضغطات {x.buzz||0}</p>
+                    <p>🎯 الدقة: {x.accuracy}% · صح {x.correct||0} · غلط {x.wrong||0}</p>
+                  </div>)}
+                </div>}
                 <button type="button" onClick={() => act('rematch')} className={`${btn} bg-white`} style={{ borderColor: INK }}>🔁 جولة انتقام</button>
               </section>
             )}
@@ -678,7 +704,7 @@ export default function Basta() {
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(joinUrl)}`} />
               )}
             </section>
-            <p className="text-center text-sm font-bold opacity-70">
+            <p className="text-center text-sm font-bold text-slate-700">
               بنوك بسطة الحالية: حروف مع سعود {state.bank_counts?.huroof} سؤال · شنكرة {state.bank_counts?.shankara} · فيود {state.bank_counts?.feud} لوحة
             </p>
           </>

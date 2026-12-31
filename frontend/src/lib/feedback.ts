@@ -1,4 +1,4 @@
-export function feedback(kind: 'buzz'|'correct'|'wrong'|'win'|'click') {
+export function feedback(kind: 'buzz'|'correct'|'wrong'|'win'|'click'|'pick'|'count'|'path') {
   try {
     const muted = localStorage.getItem('hanka-muted') === '1'
     const vib = localStorage.getItem('hanka-vibrate') !== '0'
@@ -7,7 +7,7 @@ export function feedback(kind: 'buzz'|'correct'|'wrong'|'win'|'click') {
     const Ctx = window.AudioContext || (window as any).webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
-    const notes: Record<string, number[]> = { buzz:[880,880], correct:[659,784,988], wrong:[220,174], win:[523,659,784,1047], click:[520] }
+    const notes: Record<string, number[]> = { buzz:[880,880], correct:[659,784,988], wrong:[220,174], win:[523,659,784,1047], click:[520], pick:[740,988], count:[1047], path:[523,659,784,1047,1319] }
     notes[kind].forEach((f,i)=>{
       const o=ctx.createOscillator(), g=ctx.createGain()
       o.type=kind==='buzz'?'square':'sine'; o.frequency.value=f
