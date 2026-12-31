@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
 import SocialPresence from '@/components/SocialPresence'
 import GameArt from '@/components/GameArt'
+import FriendChat from '@/components/FriendChat'
 import {
   ChevronDown,
   TrendingUp,
@@ -75,8 +76,7 @@ export default function Home() {
   const [friendInput, setFriendInput] = useState('')
   const [online, setOnline] = useState<Record<string, boolean>>({})
   const [chatFriend, setChatFriend] = useState('')
-  const [chatMsgs, setChatMsgs] = useState<any[]>([])
-  const [chatText, setChatText] = useState('')
+  const [chatFriendView, setChatFriendView] = useState<any>(null)
   const [inviteMsg, setInviteMsg] = useState('')
   const [showFriends, setShowFriends] = useState(false)
   const [profile, setProfile] = useState<any>(null)
@@ -134,6 +134,8 @@ export default function Home() {
       fetch(`${API_BASE}/leaderboard`).then((r) => r.json()).then((j) => setLeaderboard(j?.data || [])).catch(() => {})
       const params = new URLSearchParams(window.location.search)
       const invite = params.get('add') || params.get('friend')
+      const chatParam = params.get('chat')
+      if (chatParam) { try { localStorage.setItem('hanka-pending-chat', chatParam) } catch { /* */ } }
       if (invite) {
         setFriendInput(invite)
         try { localStorage.setItem('hanka-pending-add', invite) } catch { /* */ }
@@ -288,6 +290,18 @@ export default function Home() {
       .catch((e: any) => setInviteMsg(e?.message || 'تعذر إرسال طلب الصداقة'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, authToken, player1Id])
+  useEffect(() => {
+    if (!loggedIn || !authToken || !social?.friends?.length) return
+    let pending = ''
+    try { pending = localStorage.getItem('hanka-pending-chat') || '' } catch { /* */ }
+    if (!pending) return
+    const f = social.friends.find((x: any) => x.username === pending)
+    if (f) {
+      try { localStorage.removeItem('hanka-pending-chat') } catch { /* */ }
+      openChat(f)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedIn, authToken, social])
   const searchFriends = async () => {
     const q = friendInput.trim()
     if (q.length < 2) { setInviteMsg('اكتب اسم اللاعب أو رقم ID حقه، مثل SOT-123456'); return }
@@ -376,31 +390,8 @@ export default function Home() {
     const t = setInterval(beat, 20000)
     return () => clearInterval(t)
   }, [loggedIn, player1Id])
-  useEffect(() => {
-    if (!chatFriend || !player1Id.trim()) return
-    const load = async () => {
-      try {
-        const r = await fetch(`${API_BASE}/chat?me=${encodeURIComponent(player1Id.trim())}&friend=${encodeURIComponent(chatFriend)}`)
-        const j = await r.json(); setChatMsgs(j?.data || [])
-      } catch { /* */ }
-    }
-    load()
-    const t = setInterval(load, 4000)
-    return () => clearInterval(t)
-  }, [chatFriend, player1Id])
-  const sendChat = async () => {
-    const text = chatText.trim()
-    if (!text || !chatFriend) return
-    setChatText('')
-    try {
-      await fetch(`${API_BASE}/chat`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: player1Id.trim(), recipient: chatFriend, text }),
-      })
-      const r = await fetch(`${API_BASE}/chat?me=${encodeURIComponent(player1Id.trim())}&friend=${encodeURIComponent(chatFriend)}`)
-      const j = await r.json(); setChatMsgs(j?.data || [])
-    } catch { /* */ }
-  }
+  const openChat = (f: any) => { setChatFriend(f.username); setChatFriendView(f); setShowFriends(false) }
+  const closeChat = () => { setChatFriend(''); setChatFriendView(null); loadSocial() }
 
   const handleResetProfile = () => {
     try {
@@ -513,9 +504,9 @@ export default function Home() {
                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-full font-black bg-[#FF4D8D] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer"
                 >
                   👥 الأصدقاء
-                  {((social?.unread || 0) + (social?.incoming_requests?.length || 0)) > 0 && (
+                  {((social?.unread || 0) + (social?.chat_unread || 0) + (social?.incoming_requests?.length || 0)) > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-[#FFC800] text-[#0B1E4B] border-2 border-[#06122E] text-xs">
-                      {(social?.unread || 0) + (social?.incoming_requests?.length || 0)}
+                      {(social?.unread || 0) + (social?.chat_unread || 0) + (social?.incoming_requests?.length || 0)}
                     </span>
                   )}
                   <ChevronDown size={16} className={`transition-transform ${showFriends ? 'rotate-180' : ''}`} />
@@ -605,7 +596,10 @@ export default function Home() {
                           <button key={n.id} type="button"
                             onClick={async () => {
                               try { applySocial(await socialCall('/notifications/read', { ids: [n.id] })) } catch { /* */ }
-                              if (n.action_url && n.action_url !== '/') { setShowFriends(false); router.push(n.action_url) }
+                              if (n.type === 'chat' && n.data?.from) {
+                                const f = (social?.friends || []).find((x: any) => x.username === n.data.from)
+                                if (f) openChat(f)
+                              } else if (n.action_url && n.action_url !== '/') { setShowFriends(false); router.push(n.action_url) }
                             }}
                             className={`w-full text-right rounded-2xl px-3 py-2 border-[3px] border-[#06122E] ${n.read ? 'bg-white text-[#0B1E4B]' : 'bg-[#FFC800] text-[#0B1E4B]'}`}>
                             <span className="block font-black text-sm">{n.title}</span>
@@ -623,14 +617,15 @@ export default function Home() {
                       )}
                       {(social?.friends || []).map((f: any) => (
                         <div key={f.username} className={`rounded-2xl px-3 py-2 border-[3px] border-[#06122E] space-y-2 ${chatFriend === f.username ? 'bg-[#FFC800]' : 'bg-white'}`}>
-                          <button type="button" onClick={() => setChatFriend(chatFriend === f.username ? '' : f.username)}
+                          <button type="button" onClick={() => openChat(f)}
                             className="flex items-center gap-2 w-full text-right cursor-pointer">
                             <span className={`w-3 h-3 rounded-full flex-shrink-0 ${f.online ? 'bg-green-500' : 'bg-gray-300'}`} />
                             <span className="flex-1 min-w-0">
                               <span className="block font-black text-[#0B1E4B] truncate">{f.display_name}</span>
                               <span className="block text-[11px] font-bold text-[#475569]"><span dir="ltr">{f.player_id || ''}</span> · {statusLabel(f)}</span>
+                              {f.last_message && <span className="block text-[11px] font-bold text-[#64748B] truncate">{f.last_message.from === player1Id.trim() ? 'أنت: ' : ''}{f.last_message.text}</span>}
                             </span>
-                            <span className="text-sm">💬</span>
+                            <span className="relative text-xl" aria-label="افتح الدردشة">💬{f.unread_chat > 0 && <span className="absolute -top-2 -left-2 min-w-5 h-5 px-1 rounded-full bg-[#25D366] text-white text-[11px] font-black flex items-center justify-center border border-white">{f.unread_chat}</span>}</span>
                           </button>
                           <div className="flex flex-wrap gap-1.5">
                             <button type="button" onClick={() => inviteToRoom(f.username)}
@@ -677,26 +672,6 @@ export default function Home() {
                       </label>
                     </div>
 
-                    {/* المحادثة */}
-                    {chatFriend && (
-                      <div className="rounded-2xl bg-white border-[3px] border-[#06122E] p-3 space-y-2">
-                        <p className="font-black text-[#0B1E4B]">💬 محادثتك مع {chatFriend}</p>
-                        <div className="max-h-48 overflow-y-auto space-y-1.5">
-                          {chatMsgs.length === 0 && <p className="text-xs font-bold text-[#475569]">ابدأ المحادثة، قول هلا 👋</p>}
-                          {chatMsgs.map((m: any, i: number) => (
-                            <p key={i} className={`font-bold text-sm rounded-2xl px-3 py-1.5 w-fit max-w-[85%] ${m.from === player1Id.trim() ? 'bg-[#22C55E] text-white mr-auto' : 'bg-[#E2E8F0] text-[#0B1E4B]'}`}>
-                              {m.text}
-                            </p>
-                          ))}
-                        </div>
-                        <div className="flex gap-2">
-                          <input type="text" placeholder="اكتب رسالتك…" value={chatText} maxLength={300}
-                            onChange={(e) => setChatText(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') sendChat() }} className="flex-1 min-w-0" />
-                          <button type="button" onClick={sendChat} className="px-4 py-2 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">ارسال</button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -991,6 +966,14 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      {chatFriend && chatFriendView && (
+        <FriendChat me={player1Id.trim()} token={authToken} friend={chatFriendView}
+          onClose={closeChat}
+          onBlock={(name) => blockFriend(name)}
+          onInvite={(name) => { closeChat(); inviteToRoom(name) }}
+          onChallenge={(name) => { closeChat(); router.push(`/mazad?friend=${encodeURIComponent(name)}`) }}
+          onPrivacy={() => { closeChat(); setShowFriends(true) }} />
+      )}
     </main>
   )
 }
