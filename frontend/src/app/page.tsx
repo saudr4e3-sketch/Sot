@@ -967,6 +967,31 @@ export default function Home() {
         </section>
       )}
 
+      <section id="game-map" dir="rtl" className="bg-[#24104D] text-white px-4 py-10">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl font-black text-center">🗺️ خريطة 1/1 لكل لعبة</h2>
+          <p className="text-center font-bold text-white/85 mt-2">كل لعبة عندنا مقابل شبيهتها الاحترافية، بروحها وتصميمها القريب وبكودنا وأصولنا وبياناتنا الأصلية.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-6">
+            {[
+              ['حروف مع سعود','/basta?game=huroof','حروف مع عزيز + خمن حروف وأرقام','خلية سداسية وجرس وتوصيل حافتين'],
+              ['مزاد المحنكين','/mazad','ألعاب المزاد وكلك','مزايدة حية ومحاكاة نهائية'],
+              ['تحدي الصور','/picture','تحدي الصور مع أبو عمر','فك الصورة وتخمين وحكم يشرح'],
+              ['تخمين الصور','/takhmeen','خمن','ريبوس أصوات وتلميحات تنقص النقاط'],
+              ['شنكرة','/basta?game=shankara','ألعاب الخداع الجماعية','جواب غلط مقنع وتصويت وكشف متدرج'],
+              ['فيود','/basta?game=feud','فيود العائلة','أشهر إجابات وثلاث غلطات وسرقة بنك'],
+              ['حصة الفنية','/fannia','ارسم وخمّن','اختيار كلمة ورسم مباشر وتخمين'],
+              ['مين المحتال؟','/imposter','مين المحتال','كلمة سرية وتلميح وتصويت وكشف'],
+              ['تحنيكة','/tahneeka','قلها','أكبر 6 إجابات ونقاط معكوسة'],
+            ].map(([t,href,like,d])=>(
+              <a key={t} href={href} className="rounded-3xl border-[3px] border-[#160F2E] bg-[#FFF8E8] text-[#160F2E] p-4 shadow-[0_5px_0_#160F2E] hover:-translate-y-0.5 transition-transform">
+                <p className="text-xl font-black">{t} <span className="text-[#7C3AED]">↔</span> {like}</p>
+                <p className="font-bold mt-1">{d}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Footer with Developer Signature */}
       <footer className="bg-dark-bg border-t border-dark-card py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

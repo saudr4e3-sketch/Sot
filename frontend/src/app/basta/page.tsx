@@ -9,7 +9,7 @@ import { feedback, addSessionPoints } from '@/lib/feedback'
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 const INK = '#17233B'
 const btn = 'px-5 py-3 min-h-[48px] rounded-full font-black border-2 shadow-[0_4px_0_#17233B] active:translate-y-0.5 disabled:opacity-40 cursor-pointer transition-transform'
-const card = 'rounded-[18px] border-2 shadow-[0_4px_0_#17233B] p-4'
+const card = 'rounded-[18px] border-2 shadow-[0_4px_0_#17233B] p-4 text-[#17233B]'
 
 const GAMES: any = {
   huroof: { t: 'حروف مع سعود', e: '🔤', d: 'لوح سداسي وجرس، وصّل حافتيك قبل خصمك', c: '#0E7C7B' },
@@ -53,7 +53,7 @@ export default function Basta() {
   const [now, setNow] = useState(Date.now() / 1000)
   const [size, setSize] = useState(5)
   const [teamNames, setTeamNames] = useState(['فريق ١', 'فريق ٢'])
-  const [teamColors, setTeamColors] = useState(['#0E7C7B', '#FF6B4A'])
+  const [teamColors, setTeamColors] = useState(['#16A34A', '#F97316'])
   const [moreQuestions, setMoreQuestions] = useState(false)
   const [mobileBuzzer, setMobileBuzzer] = useState(true)
   const [buzzerOnly, setBuzzerOnly] = useState(false)
@@ -140,13 +140,13 @@ export default function Basta() {
     ? `${window.location.origin}/basta?game=${state.game}&code=${state.code}` : ''
 
   return (
-    <main className="min-h-screen px-4 py-6" dir="rtl"
-       style={{ background: game==='huroof' ? 'radial-gradient(circle at 15% 10%, rgba(255,201,60,.22), transparent 28%), linear-gradient(135deg,#1d0b3d,#34146e 55%,#1d0b3d)' : '#FFF6E9', color: game==='huroof' ? '#fff' : INK, fontFamily: "'Baloo Bhaijaan 2','Cairo',Tahoma,sans-serif" }}>
+    <main className="aziz-stage aziz-hexbg min-h-screen px-4 py-6 text-white" dir="rtl"
+       style={{ fontFamily: "'Baloo Bhaijaan 2','Cairo',Tahoma,sans-serif" }}>
       <SocialPresence game="بسطة" />
       <div className="max-w-5xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="text-4xl sm:text-5xl font-black tracking-tight">🧺 بسطة</h1>
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight"><span className="aziz-hex inline-grid place-items-center w-14 h-16 bg-[#FFC93C] text-[#24104D] align-middle ml-2">ح</span>بسطة</h1>
             <p className="font-bold opacity-90">حروف مع سعود وشنكرة وفيود — جمعة وحدة، شاشة وحدة، وضحك كثير</p>
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>
@@ -333,12 +333,13 @@ export default function Basta() {
               </section>
             )}
             {state.game === 'huroof' && g && state.phase !== 'lobby' && (
-              <section className="space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B]"
-                style={{ background: 'radial-gradient(circle at 20% 20%, rgba(255,255,255,.08) 2px, transparent 3px) 0 0/28px 28px, #4A1420', borderColor: INK }}>
+              <section className={`aziz-stage aziz-hexbg relative space-y-3 rounded-[24px] border-[3px] p-3 sm:p-5 shadow-[0_6px_0_#17233B] ${/غلط/.test(g.last||'')?'aziz-shake':''}`}
+                style={{ borderColor: INK }}>
+                {(g.winning_path||[]).length>0 && Array.from({length:24}).map((_,i)=><span key={i} className="aziz-hex aziz-confetti" style={{right:`${(i*41)%96}%`,background:['#16A34A','#F97316','#FFC93C','#fff'][i%4],animationDelay:`${(i%8)*0.18}s`}}/>)}
                 <h2 className="text-center text-3xl sm:text-4xl font-black text-[#FFF6E9]">🔤 حروف مع سعود</h2>
-                <div className="grid grid-cols-1 lg:grid-cols-[58fr_42fr] gap-4 items-start">
+                <div className="relative grid grid-cols-1 lg:grid-cols-[42fr_58fr] gap-4 items-start">
                   {/* بطاقة السؤال الكحلية يميناً، واللوح يبقى ظاهراً يساراً */}
-                  <div className="rounded-[22px] border-[3px] p-5 text-center space-y-4 shadow-[0_6px_0_#17233B] min-h-[420px] flex flex-col justify-center"
+                  <div className="order-2 lg:order-1 rounded-[22px] border-[3px] p-5 text-center space-y-4 shadow-[0_6px_0_#17233B] min-h-[420px] flex flex-col justify-center"
                     style={{ background: '#17233B', borderColor: INK }}>
                     {(g.phase === 'answer' || g.phase === 'reveal') && g.question ? (
                       <>
@@ -347,13 +348,16 @@ export default function Basta() {
                           <span className="text-6xl font-black" style={{ color: INK }}>{g.letters[g.cell]}</span>
                         </div>
                         <p className="font-black text-[#F2B705]">{g.question.cat} · صعوبة {g.question.diff} · دور فريق {g.answering + 1}</p>
-                        <p className="text-3xl sm:text-4xl font-black leading-relaxed text-[#FFF6E9]"><Typewriter text={g.question.question} /></p>
+                        <div className="flex items-center gap-3 rounded-full bg-[#34146E] border-[3px] border-[#FFC93C] px-4 py-3 text-right">
+                          <span className="aziz-hex grid place-items-center w-16 h-[72px] shrink-0 bg-[#FFC93C] text-4xl font-black text-[#24104D]">{g.letters[g.cell]}</span>
+                          <p className="text-2xl sm:text-3xl font-black leading-relaxed text-[#FFF6E9]"><Typewriter text={g.question.question} /></p>
+                        </div>
                         {g.hint_level > 0 && <p className="font-bold text-white/85">💡 {g.question.hints?.[Math.min(g.hint_level - 1, (g.question.hints?.length || 1) - 1)]}</p>}
                         {g.last && <p className="rounded-2xl bg-[#FF6B4A] text-white font-black px-4 py-2 border-[3px]" style={{ borderColor: INK }}>{g.last}</p>}
                         {g.phase === 'reveal' ? (
                           <>
                             <p className="rounded-2xl bg-[#22C55E] text-white font-black text-3xl px-4 py-3 border-[3px]" style={{ borderColor: INK }}>
-                              الجواب: {g.question.answer}
+                              {view==='display' ? 'انكشف الجواب عند المقدّم 👀' : `الجواب: ${g.question.answer}`}
                             </p>
                             {(view === 'host' || state.mode === 'device') && (
                               <div className="flex flex-wrap justify-center gap-2">
@@ -367,7 +371,7 @@ export default function Basta() {
                           <>
                             <button type="button" disabled={!!g.buzz}
                               onClick={() => act('buzz', { team: state.mode === 'device' ? g.answering : myTeam })}
-                              className="w-full max-w-md mx-auto block py-5 rounded-full font-black text-2xl text-white border-[3px] shadow-[0_6px_0_#000] active:translate-y-1 disabled:opacity-60"
+                              className="aziz-buzzer w-full max-w-md mx-auto block py-7 font-black text-2xl text-white border-[3px] disabled:opacity-60"
                               style={{ background: g.buzz ? '#6B7280' : (state.mode === 'device' ? g.answering : myTeam) ? '#FF6B4A' : '#0E7C7B', borderColor: INK }}>
                               {g.buzz ? `🔔 ${g.buzz.name} أولًا · فريق ${g.buzz.team + 1} · ${(g.buzz.elapsed_ms/1000).toFixed(2)} ث` : '🔔 اضغط الجرس أول!'}
                             </button>
@@ -411,43 +415,43 @@ export default function Basta() {
                     )}
                   </div>
 
-                  {/* اللوح يساراً محاطاً بسداسيات حافة بلوني الفريقين */}
-                  <div className="space-y-3">
+                  {/* اللوح أعلى يساراً، إطار أخضر أعلى/أسفل وبرتقالي يمين/يسار */}
+                  <div className="order-1 lg:order-2 space-y-3">
                     <div className="relative px-4 py-3 overflow-x-auto">
                       <div className="flex justify-center gap-1 mb-1" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#0E7C7B' }} />
+                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#16A34A' }} />
                         ))}
                       </div>
                       <div className="absolute top-10 bottom-10 right-0 flex flex-col justify-center gap-1" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="inline-block w-7 h-8" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#FF6B4A' }} />
+                          <span key={i} className="aziz-hex inline-block w-6 h-10" style={{ background: '#F97316' }} />
                         ))}
                       </div>
                       <div className="absolute top-10 bottom-10 left-0 flex flex-col justify-center gap-1" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="inline-block w-7 h-8" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#FF6B4A' }} />
+                          <span key={i} className="aziz-hex inline-block w-6 h-10" style={{ background: '#F97316' }} />
                         ))}
                       </div>
                       <div>
                         {Array.from({ length: g.size }).map((_, r) => (
-                          <div key={r} className="flex justify-center" style={{ marginTop: r ? -11 : 0, marginRight: r % 2 ? 26 : 0 }}>
+                          <div key={r} className="flex justify-center" style={{ marginTop: r ? '-3.5%' : 0, marginRight: r % 2 ? '7%' : 0, paddingLeft: r % 2 ? '7%' : 0 }}>
                             {Array.from({ length: g.size }).map((__, c) => {
                               const i = r * g.size + c
                               const owner = g.owners[i]
                               return (
-                                <span key={i} className="inline-grid place-items-center" style={{
-                                  width: 62, height: 70, margin: '0 1px', background: INK,
+                                <span key={i} className="inline-grid place-items-center flex-1 max-w-[72px] aspect-[62/70]" style={{
+                                  margin: '0 1px', background: '#34146E',
                                   clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
                                 }}>
                                   <button type="button" disabled={owner !== null || g.phase !== 'pick'}
                                     onClick={() => act('pick', { cell: i, team: state.mode === 'device' ? g.turn : myTeam })}
-                                    className={`font-black text-2xl transition-transform hover:scale-105 disabled:cursor-default ${g.cell === i ? 'animate-pulse' : ''} ${(g.winning_path||[]).includes(i)?'hanka-flash':''}`}
+                                    className={`font-black text-2xl transition-transform hover:scale-105 disabled:cursor-default ${g.cell === i ? 'aziz-pick' : ''} ${owner!==null?'aziz-flip':''} ${(g.winning_path||[]).includes(i)?'aziz-win':''}`}
                                     style={{
-                                      width: 55, height: 63,
+                                      width: '88%', height: '90%', animationDelay: `${Math.max(0,(g.winning_path||[]).indexOf(i))*0.22}s`,
                                       clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
-                                      background: (g.winning_path||[]).includes(i) ? '#FFC93C' : owner === 0 ? (state.teams?.[0]?.color||'#0E7C7B') : owner === 1 ? (state.teams?.[1]?.color||'#FF6B4A') : g.cell === i ? '#F2B705' : (g.jokers || []).includes(i) ? '#F2B705' : '#FFF6E9',
-                                      color: owner === null ? INK : '#fff',
+                                      background: owner === 0 ? (state.teams?.[0]?.color||'#16A34A') : owner === 1 ? (state.teams?.[1]?.color||'#F97316') : g.cell === i ? '#FFC93C' : (g.jokers || []).includes(i) ? '#FFC93C' : '#FFFFFF',
+                                      color: owner === null ? '#34146E' : '#fff',
                                     }}>
                                       <span className="block text-[10px] leading-none opacity-70">{g.numbers?.[i] ?? i + 1}</span>
                                       {(g.jokers || []).includes(i) && owner === null ? '★' : g.letters[i]}
@@ -460,7 +464,7 @@ export default function Basta() {
                       </div>
                       <div className="flex justify-center gap-1 mt-1" aria-hidden="true">
                         {Array.from({ length: g.size }).map((_, i) => (
-                          <span key={i} className="inline-block w-8 h-9" style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)', background: '#0E7C7B' }} />
+                          <span key={i} className="aziz-half-bottom inline-block w-10 h-6" style={{ background: '#16A34A' }} />
                         ))}
                       </div>
                     </div>
@@ -487,14 +491,21 @@ export default function Basta() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2">
+                {view!=='display' && <div className="relative grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
+                  {[0,1].map(t=><div key={t} className="aziz-hex min-h-[104px] grid place-items-center text-center text-white px-6 py-4" style={{background:state.teams?.[t]?.color||(t?'#F97316':'#16A34A')}}>
+                    <div><p className="font-black">{state.teams?.[t]?.name||(t?'فريق ٢':'فريق ١')}</p>
+                    <div className="flex justify-center gap-1 my-1"><span className="aziz-cup"/><span className="aziz-cup"/><span className="aziz-cup"/></div>
+                    <p className="text-sm font-black">{g.owners.filter((o:any)=>o===t).length} خلية · {t?'يمين ↔ يسار':'أعلى ↕ أسفل'}</p></div></div>)}
+                  <div className="aziz-hex grid place-items-center w-24 h-28 bg-[#FFC93C] text-[#24104D] text-center font-black leading-tight">جلسة<br/>حنكة</div>
+                </div>}
+                {view!=='display' && <div className="flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => act('power', { kind: 'shuffle', team: state.mode === 'device' ? g.turn : myTeam })}
                     className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🌀 خربطة الحروف (مرة)</button>
                   <button type="button" onClick={() => {
                     const cell = g.owners.findIndex((o: any) => o === 1 - (state.mode === 'device' ? g.turn : myTeam))
                     if (cell >= 0) act('power', { kind: 'erase', team: state.mode === 'device' ? g.turn : myTeam, cell })
                   }} className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>🧹 مسح خلية خصم (مرة)</button>
-                </div>
+                </div>}
               </section>
             )}
 
