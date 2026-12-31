@@ -50,12 +50,19 @@ def _snapshot(room):
 def _huroof_new(room):
     size = room["settings"].get("size", 5)
     pool = LETTERS_EASY if room["settings"].get("difficulty", 1) <= 1 else LETTERS_ALL
-    letters = [random.choice(pool) for _ in range(size * size)]
+    # تكرار حروف أقل: عينة بلا إعادة أولًا ثم إكمال عند الحاجة
+    letters = random.sample(pool, min(len(pool), size * size))
+    while len(letters) < size * size:
+        letters.append(random.choice([c for c in pool if letters.count(c) < 2] or pool))
+    random.shuffle(letters)
+    jokers = sorted(random.sample(range(size * size),
+                                  min(int(room["settings"].get("jokers", 2)), size * size)))
     room["g"] = {"size": size, "letters": letters, "owners": [None] * (size * size),
                  "turn": 0, "phase": "pick", "cell": None, "question": None,
                  "answering": None, "chances": 0, "deadline": None, "buzz": None,
                  "powers": {0: {"erase": True, "shuffle": True}, 1: {"erase": True, "shuffle": True}},
                  "wins": room["g"].get("wins", {0: 0, 1: 0}) if room.get("g") else {0: 0, 1: 0},
+                 "jokers": jokers, "numbers": list(range(1, size * size + 1)),
                  "last": "", "bot_at": None}
     room["phase"] = "playing"
 
@@ -85,8 +92,12 @@ def _huroof_win(g, team):
 
 def _huroof_question(room, letter):
     used = room["used"]
-    pool = [q for q in HUROOF if q["letter"] == letter and q["id"] not in used]
+    cats = room["settings"].get("categories") or []
+    pool = [q for q in HUROOF if q["letter"] == letter and q["id"] not in used
+            and (not cats or q["cat"] in cats)]
     if not pool:
+        pool = [q for q in HUROOF if q["letter"] == letter and (not cats or q["cat"] in cats)]
+    if not pool and cats:
         pool = [q for q in HUROOF if q["letter"] == letter]
     if not pool:  # حرف نادر بلا سؤال: بدّل الحرف نفسه
         return None
@@ -102,10 +113,19 @@ def _huroof_pick(room, team, cell):
         _err("مو دور فريقك في اختيار الخلية")
     if not (0 <= cell < len(g["letters"])) or g["owners"][cell] is not None:
         _err("اختر خلية فارغة")
-    q = _huroof_question(room, g["letters"][cell])
-    if q is None:
-        g["letters"][cell] = random.choice(LETTERS_EASY)
+    if cell in g.get("jokers", []):
+        # خلية جوكر: سؤال من أي حرف وفئة مختارة
+        cats = room["settings"].get("categories") or []
+        pool = [x for x in HUROOF if x["id"] not in room["used"] and (not cats or x["cat"] in cats)] or HUROOF
+        q = random.choice(pool)
+        room["used"].add(q["id"])
+        record(q["id"])
+        g["letters"][cell] = "★"
+    else:
         q = _huroof_question(room, g["letters"][cell])
+        if q is None:
+            g["letters"][cell] = random.choice(LETTERS_EASY)
+            q = _huroof_question(room, g["letters"][cell])
     g.update(cell=cell, question=q, answering=team, chances=0, phase="answer", hint_level=0,
              deadline=time.time() + 20, last="", buzz=None)
     _maybe_bot(room)
@@ -432,6 +452,8 @@ def state_for(room, name="", view="player"):
                                       "answering", "chances", "deadline", "wins", "last")}
         out["g"]["buzz"] = g.get("buzz")
         out["g"]["hint_level"] = g.get("hint_level", 0)
+        out["g"]["jokers"] = g.get("jokers", [])
+        out["g"]["numbers"] = g.get("numbers", [])
         decided = sum(1 for o in g["owners"] if o is not None)
         out["g"]["progress"] = {"decided": decided, "total": len(g["owners"]),
                                 "percent": round(100 * decided / max(1, len(g["owners"])))}
@@ -513,7 +535,7 @@ async def basta_create(req: CreateReq):
     name = req.name.strip() or "ضيف بسطة"
     mode = req.mode if req.mode in ("bots", "online", "device") else "bots"
     settings = {"size": 5, "difficulty": 1, "rounds": 8, "team_names": ["فريق ١", "فريق ٢"],
-                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False}
+                "team_colors": ["#0E7C7B", "#FF6B4A"], "mobile_buzzer": True, "more_questions": False, "jokers": 2, "categories": []}
     settings.update({k: v for k, v in (req.settings or {}).items() if k in settings})
     settings["size"] = min(6, max(4, int(settings["size"])))
     if settings.get("more_questions"):
@@ -637,7 +659,9 @@ async def basta_action(code: str, req: ActionReq):
         elif act == "judge":
             if not is_host:
                 _err("الحكم للمقدّم")
-            _huroof_answer(room, g["answering"], "", host_judge=bool(p.get("correct")))
+            # تحكيم مرن: المقدّم يقبل مرادفًا مكتوبًا أو يحكم صح/غلط
+            _huroof_answer(room, g["answering"], str(p.get("text", "")),
+                           host_judge=True if p.get("accept_synonym") else bool(p.get("correct")))
         elif act == "buzz":
             _huroof_buzz(room, name, team)
         elif act == "reveal":

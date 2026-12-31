@@ -20,20 +20,38 @@ async function fetchTimeout(path: string, body?: any, ms = 9000) {
   } finally { clearTimeout(t) }
 }
 
-function Equation({ parts, big }: { parts: string[]; big?: boolean }) {
+function Equation({ parts, big }: { parts: any[]; big?: boolean }) {
+  const credits = parts.filter((p) => p && typeof p === 'object' && p.img)
   return (
-    <div dir="rtl" className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-      {parts.map((part, i) => {
-        const op = ['+', '×2', 'داخل', 'قبل', 'بعد'].includes(part)
-        const letter = /^[ء-ي]{1,2}$/.test(part)
-        return (
-          <span key={i} className={`flex items-center justify-center rounded-2xl border-[3px] border-[#06122E] font-black shadow-[0_4px_0_#06122E] ${
-            op ? 'bg-[#FFC800] text-[#0B1E4B] px-3 py-2 text-xl'
-            : letter ? 'bg-[#38BDF8] text-[#0B1E4B] px-4 py-2 text-3xl'
-            : `bg-white ${big ? 'text-7xl sm:text-8xl p-5' : 'text-5xl sm:text-6xl p-3'}`}`}>{part}</span>
-        )
-      })}
-      <span className="text-4xl font-black text-[#0B1E4B]">= ؟</span>
+    <div>
+      <div dir="rtl" className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        {parts.map((part, i) => {
+          if (part && typeof part === 'object' && part.img) {
+            return (
+              <span key={i} className="rounded-2xl border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] overflow-hidden bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={part.img} alt={part.label} className={`${big ? 'w-56 h-44' : 'w-36 h-28 sm:w-44 sm:h-32'} object-cover`} />
+              </span>
+            )
+          }
+          const op = ['+', '×2', 'داخل', 'قبل', 'بعد'].includes(part)
+          const letter = /^[ء-ي]{1,2}$/.test(part)
+          return (
+            <span key={i} className={`flex items-center justify-center rounded-2xl border-[3px] border-[#06122E] font-black shadow-[0_4px_0_#06122E] ${
+              op ? 'bg-[#FFC800] text-[#0B1E4B] px-3 py-2 text-xl'
+              : letter ? 'bg-[#38BDF8] text-[#0B1E4B] px-4 py-2 text-3xl'
+              : `bg-white ${big ? 'text-7xl sm:text-8xl p-5' : 'text-5xl sm:text-6xl p-3'}`}`}>{part}</span>
+          )
+        })}
+        <span className="text-4xl font-black text-[#0B1E4B]">= ؟</span>
+      </div>
+      {credits.length > 0 && (
+        <p className="text-[11px] font-bold text-center mt-2 opacity-70">
+          📷 صور حقيقية: {credits.map((c: any, i: number) => (
+            <span key={i}>{i ? ' · ' : ''}<a href={c.source} target="_blank" rel="noreferrer" className="underline">{c.label}</a> ({c.credit}، {c.license})</span>
+          ))}
+        </p>
+      )}
     </div>
   )
 }
@@ -64,6 +82,9 @@ export default function PictureDecode({ name }: { name: string }) {
   const [guess, setGuess] = useState('')
   const [hints, setHints] = useState<string[]>([])
   const [msg, setMsg] = useState('')
+  const [msgKind, setMsgKind] = useState<'ok' | 'wrong' | 'outage'>('ok')
+  const [joinTeam, setJoinTeam] = useState(1)
+  const [groupCats, setGroupCats] = useState<string[]>([])
   const [solved, setSolved] = useState<any>(null)
   const [seconds, setSeconds] = useState(30)
   const [room, setRoom] = useState<any>(null)
@@ -108,7 +129,7 @@ export default function PictureDecode({ name }: { name: string }) {
   const act = async (fn: () => Promise<any>) => {
     setBusy(true); setMsg('')
     try { return await fn() }
-    catch (e: any) { setMsg(e?.name === 'AbortError' ? 'انتهت مهلة التحميل، جرّب مرة ثانية 🔄' : (e?.message || 'صار خطأ')); return null }
+    catch (e: any) { setMsgKind('outage'); setMsg(e?.name === 'AbortError' || e?.message === 'Failed to fetch' ? '⚠️ عطل اتصال: انتهت مهلة التحميل، مكانك محفوظ وجرّب مرة ثانية 🔄' : `⚠️ عطل: ${e?.message || 'صار خطأ'}`); return null }
     finally { setBusy(false) }
   }
 
@@ -126,7 +147,7 @@ export default function PictureDecode({ name }: { name: string }) {
       const next = { ...progress, [puzzle.id]: Math.max(progress[puzzle.id] || 0, stars) }
       setProgress(next)
       try { localStorage.setItem('decode-progress', JSON.stringify(next)) } catch { /* */ }
-    } else setMsg('لا، قرّب أكثر… جرّب بديل أو تلميح 💡')
+    } else { setMsgKind('wrong'); setMsg('❌ جواب خطأ (مو عطل): قرّب أكثر… جرّب بديل أو تلميح 💡') }
   })
 
   const needName = () => {
@@ -134,14 +155,14 @@ export default function PictureDecode({ name }: { name: string }) {
     setMsg('سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا 👋')
     return true
   }
-  const createRoom = () => { if (!needName()) act(async () => setRoom(await fetchTimeout('/picture/decode/create', { name: name.trim() }))) }
-  const joinRoom = () => { if (!needName() && joinCode.trim()) act(async () => setRoom(await fetchTimeout('/picture/decode/join', { code: joinCode.trim().toUpperCase(), name: name.trim() }))) }
+  const createRoom = () => { if (!needName()) act(async () => setRoom(await fetchTimeout('/picture/decode/create', { name: name.trim(), categories: groupCats, team_names: ['فريق ١', 'فريق ٢'] }))) }
+  const joinRoom = () => { if (!needName() && joinCode.trim()) act(async () => setRoom(await fetchTimeout('/picture/decode/join', { code: joinCode.trim().toUpperCase(), name: name.trim(), team: joinTeam }))) }
   const roomCall = (path: string, body: any) => act(async () => {
     const d = await fetchTimeout(path, body)
     if (d) {
       setRoom(d)
-      if (d.correct === false) setMsg('لا، خصم 10 نقاط… كمّل المحاولة 🔥')
-      if (d.correct && d.points) setMsg(`✅ صح! +${d.points} نقطة`)
+      if (d.correct === false) { setMsgKind('wrong'); setMsg('❌ جواب خطأ: خصم 10 نقاط… كمّل المحاولة 🔥') }
+      if (d.correct && d.points) { setMsgKind('ok'); setMsg(`✅ صح! +${d.points} نقطة`) }
       setGuess('')
     }
   })
@@ -170,7 +191,7 @@ export default function PictureDecode({ name }: { name: string }) {
         <button type="button" onClick={() => setView('solo')} className={`${btn} ${view === 'solo' ? 'bg-[#A855F7] text-white' : 'bg-white text-[#0B1E4B]'} text-lg`}>🗺️ فردي: خريطة مراحل</button>
         <button type="button" onClick={() => setView('group')} className={`${btn} ${view === 'group' ? 'bg-[#F97316] text-white' : 'bg-white text-[#0B1E4B]'} text-lg`}>⚔️ جماعي: كل ضد كل</button>
       </div>
-      {msg && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">{msg}</p>}
+      {msg && <p className={`rounded-2xl border-[3px] border-[#06122E] px-4 py-2 font-black ${msgKind === 'outage' ? 'bg-[#FF4D8D] text-white' : msgKind === 'wrong' ? 'bg-[#F97316] text-white' : 'bg-[#FFC800] text-[#0B1E4B]'}`}>{msg}</p>}
       {loadErr && (
         <div className={`${card} bg-[#FF4D8D] text-center space-y-3`}>
           <p className="font-black">{loadErr}</p>
@@ -242,12 +263,28 @@ export default function PictureDecode({ name }: { name: string }) {
 
       {view === 'group' && !room && (
         <div className={`${card} bg-[#7C2D12] space-y-3`}>
-          <p className="font-black text-lg">كل ضد كل: نفس المعادلة للجميع، 30 ثانية للجولة، والأسرع يأخذ نقاط سرعة أكثر. الخطأ −10.</p>
+          <p className="font-black text-lg">فريقان وجرس ومقدّم: نفس المعادلة للجميع، اضغط الجرس أولًا ثم جاوب، 30 ثانية ونقاط سرعة. الخطأ −10.</p>
+          {bank && (
+            <div className="space-y-1">
+              <p className="font-black">فئات الغرفة (فاضي = الكل، وفيها صور حقيقية 📷):</p>
+              <div className="flex flex-wrap gap-1.5">
+                {bank.categories.map((c: string) => (
+                  <button key={c} type="button"
+                    onClick={() => setGroupCats(groupCats.includes(c) ? groupCats.filter((x) => x !== c) : [...groupCats, c])}
+                    className={`px-3 py-1.5 rounded-full border-[3px] border-[#06122E] font-black text-sm ${groupCats.includes(c) ? 'bg-[#FFC800] text-[#0B1E4B]' : 'bg-white text-[#0B1E4B]'}`}>{c}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <button type="button" disabled={busy} onClick={createRoom} className={`${btn} bg-[#F97316] text-white text-lg w-full`}>⚔️ أنشئ غرفة فك الصورة</button>
           <div className="flex gap-2">
             <input type="text" value={joinCode} maxLength={8} placeholder="كود الغرفة"
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               className="flex-1 min-w-0 text-[#0B1E4B] font-black text-center tracking-widest" />
+            <select value={joinTeam} onChange={(e) => setJoinTeam(Number(e.target.value))}
+              className="rounded-full border-[3px] border-[#06122E] px-3 py-3 font-black bg-white text-[#0B1E4B]">
+              <option value={0}>فريق ١</option><option value={1}>فريق ٢</option>
+            </select>
             <button type="button" disabled={busy || !joinCode.trim()} onClick={joinRoom} className={`${btn} bg-[#FFC800] text-[#0B1E4B]`}>ادخل</button>
           </div>
         </div>
@@ -257,6 +294,16 @@ export default function PictureDecode({ name }: { name: string }) {
         <div className="space-y-4">
           <div className={`${card} bg-[#7C2D12] space-y-3`}>
             <p className="font-black text-lg">غرفة <span className="text-[#FFC800] tracking-widest">{room.code}</span> · الجولة {room.round}/{room.rounds_total} · ⏱️ {room.seconds_left}</p>
+            <div className="flex flex-wrap gap-2">
+              {(room.team_names || ['فريق ١', 'فريق ٢']).map((t: string, i: number) => (
+                <span key={i} className="rounded-full font-black px-4 py-1.5 border-[3px] border-[#06122E] text-white" style={{ background: i ? '#F97316' : '#0E7C7B' }}>
+                  {t}: {room.team_scores?.[i] ?? 0} نقطة
+                </span>
+              ))}
+              <span className="rounded-full bg-white text-[#0B1E4B] font-black px-3 py-1.5 border-[3px] border-[#06122E]">
+                🔔 {room.buzz ? `الجرس عند ${room.buzz.name}` : 'الجرس مفتوح'}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
               {room.players.map((p: string) => (
                 <span key={p} className={`rounded-full font-black px-3 py-1 border-[3px] border-[#06122E] ${room.solved?.includes(p) ? 'bg-[#22C55E] text-white' : 'bg-white text-[#0B1E4B]'}`}>
@@ -301,6 +348,14 @@ export default function PictureDecode({ name }: { name: string }) {
                       onClick={() => roomCall(`/picture/decode/${room.code}/guess`, { name: name.trim(), text: guess.trim() })}
                       className={`${btn} bg-[#F97316] text-white`}>فكّها!</button>
                   </div>
+                  <button type="button" disabled={busy || !!room.buzz}
+                    onClick={() => roomCall(`/picture/decode/${room.code}/buzz`, { name: name.trim() })}
+                    className={`${btn} bg-[#FF4D8D] text-white !py-2`}>🔔 اضغط الجرس أولًا</button>
+                  {room.host === name.trim() && (
+                    <button type="button" disabled={busy}
+                      onClick={() => roomCall(`/picture/decode/${room.code}/presenter`, { name: name.trim(), text: 'skip' })}
+                      className={`${btn} bg-white text-[#0B1E4B] !py-2`}>🎤 المقدّم: تخطي/كشف</button>
+                  )}
                   <button type="button" disabled={busy || (room.my_hints?.length || 0) >= 4}
                     onClick={() => roomCall(`/picture/decode/${room.code}/hint`, { name: name.trim() })}
                     className={`${btn} bg-[#FFC800] text-[#0B1E4B] !py-2`}>💡 تلميح متدرج (−15 من نقاط الجولة)</button>

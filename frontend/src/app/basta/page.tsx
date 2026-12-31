@@ -57,6 +57,8 @@ export default function Basta() {
   const [mobileBuzzer, setMobileBuzzer] = useState(true)
   const [buzzerOnly, setBuzzerOnly] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
+  const [jokers, setJokers] = useState(2)
+  const [huroofCats, setHuroofCats] = useState<string[]>([])
   const me = name.trim()
   const stateRef = useRef<any>(null)
   stateRef.current = state
@@ -119,7 +121,7 @@ export default function Basta() {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     if (!me) setName(n)
     setView(mode === 'device' ? 'host' : 'player')
-    call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer } })
+    call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer, jokers, categories: huroofCats } })
   }
   const join = () => {
     if (!me) { setError('اكتب اسمك أول'); return }
@@ -188,6 +190,24 @@ export default function Basta() {
                       </div>
                     ))}
                   </div>
+                  <div className="flex items-center justify-center gap-2 font-black flex-wrap">
+                    <span>خلايا جوكر ★:</span>
+                    {[0, 1, 2, 3].map((j) => (
+                      <button key={j} type="button" onClick={() => setJokers(j)}
+                        className={`px-3 py-1.5 rounded-full border-2 ${jokers === j ? 'bg-[#F2B705]' : 'bg-white'}`} style={{ borderColor: INK }}>{j}</button>
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-black text-center">اختيار فئات الأسئلة (اتركها فاضية للكل):</p>
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {['جغرافيا', 'طبيعة', 'طعام', 'علوم', 'مهن', 'رياضة', 'تراث سعودي', 'رمضان', 'تاريخ', 'تقنية'].map((c) => (
+                        <button key={c} type="button"
+                          onClick={() => setHuroofCats(huroofCats.includes(c) ? huroofCats.filter((x) => x !== c) : [...huroofCats, c])}
+                          className={`px-3 py-1.5 rounded-full border-2 font-black text-sm ${huroofCats.includes(c) ? 'bg-[#17233B] text-white' : 'bg-white'}`}
+                          style={{ borderColor: INK }}>{c}</button>
+                      ))}
+                    </div>
+                  </div>
                   <p className="text-sm font-bold text-center opacity-75">فردي ضد البوت، أو جماعي بغرفة وجرس جوال لكل لاعب، أو جهاز واحد بلوحة تحكم المقدّم.</p>
                 </div>
               )}
@@ -226,7 +246,7 @@ export default function Basta() {
                 {deadline !== null && state.phase === 'playing' &&
                   <span className={`mr-2 rounded-full px-3 py-1 border-2 ${deadline <= 5 ? 'bg-[#FF6B4A] text-white' : 'bg-[#F2B705]'}`} style={{ borderColor: INK }}>⏱ {deadline}</span>}
               </div>
-              <div className="flex flex-wrap gap-2">
+              {view !== 'display' && <div className="flex flex-wrap gap-2">
                 {(['player', 'display', 'host'] as const).map((v) => (
                   <button key={v} type="button" onClick={() => setView(v)}
                     className={`px-3 py-2 rounded-full font-black border-2 ${view === v ? 'bg-[#17233B] text-white' : 'bg-white'}`}
@@ -236,7 +256,11 @@ export default function Basta() {
                 ))}
                 <button type="button" onClick={() => { setState(null); try { localStorage.removeItem('basta-room') } catch { /* */ } }}
                   className="px-3 py-2 rounded-full font-black border-2 bg-white" style={{ borderColor: INK }}>خروج</button>
-              </div>
+              </div>}
+              {view === 'display' && (
+                <button type="button" onClick={() => setView('player')}
+                  className="px-3 py-2 rounded-full font-black border-2 bg-white opacity-40 hover:opacity-100" style={{ borderColor: INK }}>📱</button>
+              )}
             </section>
 
             {state.phase === 'lobby' && (
@@ -356,6 +380,7 @@ export default function Basta() {
                               {(view === 'host' || state.mode === 'device') && <>
                                 <button type="button" onClick={() => act('judge', { correct: true })} className="px-3 py-2 rounded-full font-black border-2 bg-[#0E7C7B] text-white" style={{ borderColor: INK }}>✅ صح</button>
                                 <button type="button" onClick={() => act('judge', { correct: false })} className="px-3 py-2 rounded-full font-black border-2 bg-[#FF6B4A] text-white" style={{ borderColor: INK }}>❌ غلط</button>
+                                <button type="button" onClick={() => act('judge', { accept_synonym: true, text })} className="px-3 py-2 rounded-full font-black border-2 bg-[#F2B705]" style={{ borderColor: INK }}>🤝 اقبل كمرادف</button>
                               </>}
                             </div>
                           </>
@@ -406,9 +431,12 @@ export default function Basta() {
                                     style={{
                                       width: 48, height: 55,
                                       clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)',
-                                      background: owner === 0 ? '#0E7C7B' : owner === 1 ? '#FF6B4A' : g.cell === i ? '#F2B705' : '#FFF6E9',
+                                      background: owner === 0 ? '#0E7C7B' : owner === 1 ? '#FF6B4A' : g.cell === i ? '#F2B705' : (g.jokers || []).includes(i) ? '#F2B705' : '#FFF6E9',
                                       color: owner === null ? INK : '#fff',
-                                    }}>{g.letters[i]}</button>
+                                    }}>
+                                      <span className="block text-[10px] leading-none opacity-70">{g.numbers?.[i] ?? i + 1}</span>
+                                      {(g.jokers || []).includes(i) && owner === null ? '★' : g.letters[i]}
+                                    </button>
                                 </span>
                               )
                             })}
