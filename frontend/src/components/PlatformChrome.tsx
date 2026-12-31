@@ -19,6 +19,7 @@ export default function PlatformChrome() {
   const [kbValue, setKbValue] = useState('')
   const [kbMode, setKbMode] = useState<KeyboardMode>('text')
   const [isDisplay, setIsDisplay] = useState(false)
+  const [path, setPath] = useState('/')
   const target = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -26,13 +27,13 @@ export default function PlatformChrome() {
     setVib(localStorage.getItem('hanka-vibrate') !== '0')
     setContrast(localStorage.getItem('hanka-contrast') === '1')
     setReduced(localStorage.getItem('hanka-reduced') === '1')
-    setUrl(location.href); setIsDisplay(new URLSearchParams(location.search).get('view') === 'display')
+    setUrl(location.href); setPath(location.pathname); setIsDisplay(new URLSearchParams(location.search).get('view') === 'display')
     const read = () => setPoints(Number(localStorage.getItem('hanka-session-points') || 0))
     read(); addEventListener('hanka-points', read)
     // كيبورد اللعبة فقط لحقول الإجابة: readonly + inputmode=none يقفل كيبورد الجهاز،
     // والضغط على الحقل يفتح كيبورد اللعبة تلقائياً. الاسم/الكود/الدخول/دردشة الأصدقاء طبيعية.
     const lock = (el: HTMLInputElement) => { el.readOnly = true; el.setAttribute('inputmode', 'none'); el.setAttribute('autocomplete', 'off') }
-    const scan = () => document.querySelectorAll<HTMLInputElement>('input[data-game-kb]').forEach(lock)
+    const scan = () => { const els=document.querySelectorAll<HTMLInputElement>('input[data-game-kb]'); els.forEach(lock);  }
     scan()
     const observer = new MutationObserver(scan)
     observer.observe(document.body, { childList: true, subtree: true })
@@ -47,11 +48,12 @@ export default function PlatformChrome() {
       const el = e.target as HTMLInputElement
       if (el && el.tagName === 'INPUT' && el.dataset.gameKb) openFor(el)
     }
+    const auto = setInterval(() => { if (location.pathname !== '/' && !target.current) { const el=document.querySelector<HTMLInputElement>('input[data-game-kb]'); if (el) openFor(el) } }, 600)
     document.addEventListener('focusin', focus)
     document.addEventListener('pointerdown', focus, true)
     const buzzOpen = () => setKb(true)
     addEventListener('hanka-buzzer-open', buzzOpen)
-    return () => { removeEventListener('hanka-points', read); document.removeEventListener('focusin', focus); document.removeEventListener('pointerdown', focus, true); observer.disconnect(); removeEventListener('hanka-buzzer-open', buzzOpen) }
+    return () => { removeEventListener('hanka-points', read); document.removeEventListener('focusin', focus); document.removeEventListener('pointerdown', focus, true); observer.disconnect(); clearInterval(auto); removeEventListener('hanka-buzzer-open', buzzOpen) }
   }, [])
   useEffect(() => { // مزامنة: إذا اللعبة مسحت الحقل بعد الإرسال ينمسح الكيبورد معها
     if (!kb) return
@@ -82,14 +84,14 @@ export default function PlatformChrome() {
 
   const games = [['مزاد المحنكين','/mazad'],['حروف مع سعود','/basta?game=huroof'],['شنكرة','/basta?game=shankara'],['فيود','/basta?game=feud'],['تحدي الصور','/picture'],['تخمين الصور','/takhmeen'],['حصة الفنية','/fannia'],['مين المحتال؟','/imposter'],['تحنيكة','/tahneeka']]
   return <>
-    {!isDisplay && <div className="fixed bottom-2 left-2 z-[90] flex gap-2 max-w-[calc(100vw-1rem)]" dir="rtl" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    {!isDisplay && path === '/' && <div className="fixed bottom-2 left-2 z-[90] flex gap-2 max-w-[calc(100vw-1rem)]" dir="rtl" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <button aria-label="قائمة الألعاب والإعدادات" onClick={() => setOpen(!open)} className="min-h-[48px] rounded-full border-[3px] border-[#160f2e] bg-[#ffc93c] text-[#160f2e] px-3 font-black shadow-[0_4px_0_#160f2e] flex items-center gap-1">
         <GameArt kind="games" size={30} /> الألعاب · {points} نقطة
       </button>
       <button aria-label="كيبورد إجابات اللعبة" aria-expanded={kb} onClick={() => setKb(!kb)} className="min-h-[48px] rounded-full border-[3px] border-[#160f2e] bg-[#2ec4b6] text-[#160f2e] px-3 font-black shadow-[0_4px_0_#160f2e]">كيبورد</button>
     </div>}
     {kb && !isDisplay && <div className="fixed bottom-[64px] left-2 right-2 sm:left-auto sm:w-[560px] z-[90] max-h-[52vh] overflow-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <p className="text-center font-black text-sm bg-[#FFC93C] text-[#17233B] rounded-full border-2 border-[#17233B] px-3 py-1 mb-1">كيبورد اللعبة فقط — كيبورد الجهاز مقفل بحقول الإجابة</p>
+      <div className="flex items-center gap-2 mb-1"><p className="flex-1 text-center font-black text-sm bg-[#FFC93C] text-[#17233B] rounded-full border-2 border-[#17233B] px-3 py-1">كيبورد اللعبة فقط</p><button aria-label="إغلاق الكيبورد" onClick={() => { setKb(false); target.current = null }} className="rounded-full border-2 border-[#17233B] bg-white text-[#17233B] w-9 h-9 font-black">✕</button></div>
       <ArabicKeyboard key={kbMode} value={kbValue} onChange={setValue} onSubmit={enter} initialMode={kbMode} />
       {copied && <p className="text-center font-black text-sm bg-white text-[#17233B] rounded-full px-3 py-1 mt-1">{copied}</p>}
     </div>}
@@ -99,7 +101,6 @@ export default function PlatformChrome() {
         <div className="flex justify-between items-center"><h2 className="text-3xl font-black flex items-center gap-2"><GameArt kind="games" size={44} /> جلسة حنكة</h2><button aria-label="إغلاق القائمة" className="text-2xl font-black" onClick={() => setOpen(false)}>✕</button></div>
         <p className="font-bold mt-1">شرح ٣٠ ثانية: اختر لعبة، ادخل كضيف أو بحسابك، شارك كود الغرفة أو QR على التلفاز، والعب من جوالك. نقاط الجلسة تتجمع من كل لعبة تخلصها أو تكسب جولتها وتظهر هنا، وإعادة الاتصال ترجعك لغرفتك.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">{games.map(([t, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="rounded-2xl border-[3px] border-[#160f2e] bg-white text-[#160f2e] p-3 text-center font-black shadow-[0_4px_0_#160f2e]">{t}</Link>)}</div>
-        <details className="mt-4 rounded-2xl border-[3px] border-[#160f2e] bg-white p-3"><summary className="font-black cursor-pointer">خريطة 1/1: كل لعبة وشبيهتها</summary><ul className="mt-2 space-y-1 font-bold text-sm"><li>حروف مع سعود ↔ حروف مع عزيز وخمن حروف وأرقام: خلية وجرس وتوصيل حافتين</li><li>مزاد المحنكين ↔ ألعاب المزاد وكلك: مزايدة ومحاكاة</li><li>تحدي الصور ↔ تحدي الصور مع أبو عمر: فك صورة وتخمين</li><li>تخمين الصور ↔ خمن: ريبوس أصوات</li><li>شنكرة ↔ ألعاب الخداع: جواب غلط مقنع وتصويت</li><li>فيود ↔ فيود العائلة: أشهر إجابات وسرقة بنك</li><li>حصة الفنية ↔ ارسم وخمّن</li><li>مين المحتال؟ ↔ مين المحتال: تلميح وتصويت</li><li>تحنيكة ↔ قلها: أكبر 6 ونقاط معكوسة</li></ul><p className="text-xs font-bold mt-2">روح مشابهة بكودنا وأصولنا وبياناتنا الأصلية.</p></details>
         <div className="grid sm:grid-cols-[160px_1fr] gap-4 mt-5 items-center">
           <div className="qr-frame w-40 h-40 rounded-2xl border-[3px] border-[#160f2e] grid place-items-center overflow-hidden">
             {url && <img alt="QR فتح اللعبة على التلفاز أو الجوال" onLoad={() => setQrLoaded(true)} className={`w-full h-full bg-white p-1 ${qrLoaded ? '' : 'opacity-0'}`} src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`} />}
