@@ -52,7 +52,7 @@ def _huroof_new(room):
     letters = [random.choice(pool) for _ in range(size * size)]
     room["g"] = {"size": size, "letters": letters, "owners": [None] * (size * size),
                  "turn": 0, "phase": "pick", "cell": None, "question": None,
-                 "answering": None, "chances": 0, "deadline": None,
+                 "answering": None, "chances": 0, "deadline": None, "buzz": None,
                  "powers": {0: {"erase": True, "shuffle": True}, 1: {"erase": True, "shuffle": True}},
                  "wins": room["g"].get("wins", {0: 0, 1: 0}) if room.get("g") else {0: 0, 1: 0},
                  "last": "", "bot_at": None}
@@ -106,7 +106,60 @@ def _huroof_pick(room, team, cell):
         g["letters"][cell] = random.choice(LETTERS_EASY)
         q = _huroof_question(room, g["letters"][cell])
     g.update(cell=cell, question=q, answering=team, chances=0, phase="answer",
-             deadline=time.time() + 20, last="")
+             deadline=time.time() + 20, last="", buzz=None)
+    _maybe_bot(room)
+
+
+def _huroof_award(room, team):
+    """منح الخلية الحالية لفريق (جواب صحيح أو منح المقدّم بعد الكشف)."""
+    g = room["g"]
+    q = g["question"]
+    g["owners"][g["cell"]] = team
+    g["last"] = f"صح! الخلية لفريق {team + 1} 🎉 الجواب: {q['answer']}"
+    if _huroof_win(g, team):
+        g["wins"][team] += 1
+        room["phase"] = "result"
+        room["result"] = f"فريق {team + 1} وصل حافتيه وكسب حروف مع سعود 🏆"
+        g["phase"] = "done"
+        g["deadline"] = None
+        return
+    g["turn"] = 1 - team
+    g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+
+
+def _huroof_buzz(room, name, team):
+    """جرس حروف مع سعود: أول ضاغط يقفل الجرس ويأخذ فرصة الجواب."""
+    g = room["g"]
+    if g["phase"] != "answer":
+        _err("الجرس يشتغل وقت السؤال بس")
+    if g.get("buzz"):
+        _err(f"الجرس انقفل على {g['buzz']['name']} 🔔")
+    g["buzz"] = {"name": name, "team": team,
+                 "at_ms": int((time.time() % 60) * 1000)}
+    g["answering"] = team
+    g["deadline"] = time.time() + 20
+    g["last"] = f"🔔 {name} ضغط الجرس أول، الجواب عند فريق {team + 1}"
+
+
+def _huroof_reveal(room):
+    g = room["g"]
+    if g["phase"] != "answer":
+        _err("الكشف وقت السؤال بس")
+    g.update(phase="reveal", deadline=None,
+             last=f"الجواب: {g['question']['answer']} — امنح الخلية أو تخطَّ")
+
+
+def _huroof_grant(room, team):
+    g = room["g"]
+    if g["phase"] != "reveal":
+        _err("المنح بعد كشف الجواب بس")
+    if team is None:  # تخطي: الخلية تبقى فارغة والدور ينتقل
+        g["last"] = f"تخطينا، الجواب كان: {g['question']['answer']}"
+        g["turn"] = 1 - g["turn"]
+        g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
+        _maybe_bot(room)
+        return
+    _huroof_award(room, team)
     _maybe_bot(room)
 
 
@@ -118,26 +171,18 @@ def _huroof_answer(room, team, text, host_judge=None):
     correct = host_judge if host_judge is not None else matches(text, q["answer"], q["aliases"])
     record(q["id"], bool(correct))
     if correct:
-        g["owners"][g["cell"]] = team
-        g["last"] = f"صح! الخلية لفريق {team + 1} 🎉 الجواب: {q['answer']}"
-        if _huroof_win(g, team):
-            g["wins"][team] += 1
-            room["phase"] = "result"
-            room["result"] = f"فريق {team + 1} وصل حافتيه وكسب حروف بسطة 🏆"
-            g["phase"] = "done"
-            return
-        g["turn"] = 1 - team
-        g.update(phase="pick", cell=None, question=None, deadline=None)
+        _huroof_award(room, team)
     else:
         g["chances"] += 1
         if g["chances"] == 1:
             g["answering"] = 1 - team
+            g["buzz"] = None
             g["deadline"] = time.time() + 20
             g["last"] = "غلط! الفرصة للفريق الثاني على نفس السؤال 🔔"
         else:
             g["last"] = f"ما حد جاوب، الجواب كان: {q['answer']}"
             g["turn"] = 1 - g["turn"]
-            g.update(phase="pick", cell=None, question=None, deadline=None)
+            g.update(phase="pick", cell=None, question=None, deadline=None, buzz=None)
     _maybe_bot(room)
 
 
@@ -377,10 +422,11 @@ def state_for(room, name="", view="player"):
         q = g.get("question")
         out["g"] = {k: g[k] for k in ("size", "letters", "owners", "turn", "phase", "cell",
                                       "answering", "chances", "deadline", "wins", "last")}
+        out["g"]["buzz"] = g.get("buzz")
         out["g"]["powers"] = {str(k): v for k, v in g["powers"].items()}
         out["g"]["question"] = None if not q else {
             "question": q["question"], "cat": q["cat"], "diff": q["diff"], "hints": q["hints"],
-            "answer": q["answer"] if host or g["phase"] == "done" else None}
+            "answer": q["answer"] if host or g["phase"] in ("reveal", "done") else None}
     elif room["game"] == "shankara" and g:
         q = g["question"]
         out["g"] = {"phase": g["phase"], "deadline": g["deadline"], "round": room.get("round", 1),
@@ -548,7 +594,7 @@ async def basta_action(code: str, req: ActionReq):
         room["result"] = ""
         _start(room)
     elif room["game"] == "huroof":
-        team = int(p.get("team", me["team"] if me else 0))
+        team = int(p["team"]) if p.get("team") is not None else (me["team"] if me else 0)
         if act == "pick":
             _huroof_pick(room, team, int(p.get("cell", -1)))
         elif act == "answer":
@@ -557,12 +603,23 @@ async def basta_action(code: str, req: ActionReq):
             if not is_host:
                 _err("الحكم للمقدّم")
             _huroof_answer(room, g["answering"], "", host_judge=bool(p.get("correct")))
+        elif act == "buzz":
+            _huroof_buzz(room, name, team)
+        elif act == "reveal":
+            if not is_host:
+                _err("الكشف للمقدّم")
+            _huroof_reveal(room)
+        elif act == "grant":
+            if not is_host:
+                _err("المنح للمقدّم")
+            _huroof_grant(room, None if p.get("team") is None else int(p["team"]))
         elif act == "swap":
             if g["phase"] != "answer":
                 _err("التبديل وقت السؤال بس")
             q = _huroof_question(room, g["letters"][g["cell"]])
             if q:
                 g["question"] = q
+                g["buzz"] = None
                 g["deadline"] = time.time() + 20
         elif act == "power":
             kind = p.get("kind")

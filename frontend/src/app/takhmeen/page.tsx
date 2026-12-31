@@ -305,8 +305,8 @@ export default function Takhmeen() {
   }
 
   return (
-    <main className="min-h-screen bg-dark-bg text-white px-4 py-6">
-      <div className="max-w-3xl mx-auto space-y-4">
+    <main className="min-h-screen text-white px-4 py-6" style={{ background: 'radial-gradient(circle at 15% 10%, rgba(255,255,255,.09) 2px, transparent 3px) 0 0/30px 30px, #232A5E' }}>
+      <div className="max-w-6xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl sm:text-4xl font-black">🧩 تخمين الصور</h1>
@@ -341,16 +341,18 @@ export default function Takhmeen() {
 
         {mode && !finished && puzzle && (
           <>
-            <section className="grid grid-cols-3 gap-2 text-center font-black">
-              <div className={`${card} !p-3 bg-[#FF4D8D] text-white`}>{mode === 'group' ? `🔴 الأحمر: ${red}` : `🏆 نقاطك: ${solo}`}</div>
-              <div className={`${card} !p-3 bg-[#FFC800] text-[#0B1E4B]`}>جولة {round + 1}/10 · قيمتها {value}{timerOn ? ` · ⏱️ ${seconds}` : ''}{daily ? ' · 📅 تحدي اليوم' : ''}</div>
-              <div className={`${card} !p-3 bg-[#38BDF8] text-[#0B1E4B]`}>{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
+            <section className="relative grid grid-cols-2 text-center font-black rounded-3xl border-[3px] border-[#06122E] overflow-hidden shadow-[0_6px_0_#06122E]">
+              <div className="p-4 bg-[#FF4D8D] text-white text-xl">{mode === 'group' ? `🔴 الأحمر: ${red}` : `🏆 نقاطك: ${solo}`}</div>
+              <div className="p-4 bg-[#38BDF8] text-[#0B1E4B] text-xl">{mode === 'group' ? `🔵 الأزرق: ${blue}` : `💡 تلميحات: ${3 - hints}`}</div>
+              <span className="absolute top-1/2 right-1/2 translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-1.5 shadow-[0_4px_0_#06122E]">
+                جولة {round + 1}/10 · {value}{hints ? ` (كانت 10 ← ${value})` : ''}{timerOn ? ` · ⏱️ ${seconds}` : ''}{daily ? ' · 📅 اليوم' : ''}
+              </span>
             </section>
 
             {msg && <p className="w-full rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">{msg}</p>}
 
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
-            <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-8 lg:col-span-3`}>
+            <section className={`${card} bg-[#FFF8E8] text-[#0B1E4B] text-center py-14 lg:col-span-3 min-h-[340px] flex flex-col justify-center`}>
               <div dir="rtl" className="flex items-center justify-center gap-3 sm:gap-5 flex-wrap">
                 {puzzle.parts.map((p, i) => (
                   <span key={i} className="flex items-center gap-3 sm:gap-5">
@@ -396,8 +398,8 @@ export default function Takhmeen() {
                   className="w-full text-[#0B1E4B] text-lg font-black text-center" />
                 {mode === 'group' ? (
                   <div className="grid grid-cols-2 gap-3">
-                    <button type="button" onClick={() => submit('red')} className={`${btn} bg-[#FF4D8D] text-white text-lg`}>🔴 الأحمر جاوب</button>
-                    <button type="button" onClick={() => submit('blue')} className={`${btn} bg-[#38BDF8] text-[#0B1E4B] text-lg`}>🔵 الأزرق جاوب</button>
+                    <button type="button" onClick={() => submit('red')} className={`${btn} bg-[#FF4D8D] text-white text-lg ${guess.trim() ? '' : 'opacity-50 saturate-50'}`}>🔴 الأحمر جاوب</button>
+                    <button type="button" onClick={() => submit('blue')} className={`${btn} bg-[#38BDF8] text-[#0B1E4B] text-lg ${guess.trim() ? '' : 'opacity-50 saturate-50'}`}>🔵 الأزرق جاوب</button>
                   </div>
                 ) : null}
                 {mode === 'group' && (
@@ -427,7 +429,7 @@ export default function Takhmeen() {
                     setMsg('🎯 مساعدة أخيرة: اختر من أربع، ونقصت قيمة الجولة نقطتين')
                   }} className={`${btn} bg-[#7C3AED] text-white !py-2`}>🎯 اختر من أربع (مساعدة أخيرة)</button>
                   <button type="button" disabled={hints >= 3} onClick={() => setHints(hints + 1)} className={`${btn} bg-[#FFC800] text-[#0B1E4B] !py-2`}>
-                    💡 تلميح ({3 - hints} باقي، ينقص نقطتين)
+                    💡 تلميح ({3 - hints} باقي · {value} ← {Math.max(value - 2, 4)})
                   </button>
                   {confirmReveal ? (
                     <button type="button" onClick={() => { setRevealed(true); setConfirmReveal(false) }} className={`${btn} bg-[#FF4D8D] text-white !py-2`}>متأكد؟ اكشف الجواب 👀</button>
