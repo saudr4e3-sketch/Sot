@@ -1,5 +1,6 @@
 'use client'
 
+import GameArt from '@/components/GameArt'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
@@ -58,7 +59,7 @@ export default function MazadStart() {
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-black">🔨 مزاد المحنكين</h1>
+            <h1 className="text-3xl sm:text-4xl font-black"><span className="inline-flex items-center gap-3"><GameArt kind="mazad" size={54} />مزاد المحنكين</span></h1>
             <p className="text-sm text-white/80 font-bold">زايد على النجوم، القوة مخفية، والمحاكاة تحسمها. مستويات اللاعبين متفاوتة حسب مستواهم الحقيقي: النجم يفرق كثير عن العادي، فادّخر فلوسك للنجوم 🎯</p>
           </div>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>

@@ -155,7 +155,7 @@ export default function Basta() {
       <div className="max-w-5xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="text-4xl sm:text-5xl font-black tracking-tight"><span className="aziz-hex inline-grid place-items-center w-14 h-16 bg-[#FFC93C] text-[#24104D] align-middle ml-2">ح</span>بسطة</h1>
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight"><span className="inline-flex items-center gap-3"><GameArt kind="basta" size={60} />بسطة</span></h1>
             <p className="font-bold opacity-90">حروف مع سعود وشنكرة وفيود — جمعة وحدة، شاشة وحدة، وضحك كثير</p>
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>

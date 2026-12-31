@@ -1,5 +1,6 @@
 'use client'
 
+import GameArt from '@/components/GameArt'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
@@ -83,7 +84,7 @@ export default function Tahneeka() {
       <div className="max-w-5xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="text-4xl sm:text-5xl font-black">⭐ تحنيكة</h1>
+            <h1 className="text-4xl sm:text-5xl font-black"><span className="inline-flex items-center gap-3"><GameArt kind="tahneeka" size={54} />تحنيكة</span></h1>
             <p className="font-bold opacity-80">فريقان، أكبر 6 إجابات، نقاط معكوسة 100–600، وإجابة مميزة مضاعفة ⭐</p>
           </div>
           <Link href="/" className={`${btn} bg-white`} style={{ borderColor: INK }}>🏠 جلسة حنكة</Link>

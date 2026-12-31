@@ -1,5 +1,6 @@
 'use client'
 
+import GameArt from '@/components/GameArt'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
@@ -110,7 +111,7 @@ export default function Imposter() {
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-black">🕵️ مين المحتال؟</h1>
+            <h1 className="text-3xl sm:text-4xl font-black"><span className="inline-flex items-center gap-3"><GameArt kind="imposter" size={54} />مين المحتال؟</span></h1>
             <p className="text-sm text-white/80 font-bold">الكل يعرف الكلمة إلا واحد، توصله كلمة قريبة. لمّحوا، صوّتوا، واكشفوه!</p>
           </div>
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
