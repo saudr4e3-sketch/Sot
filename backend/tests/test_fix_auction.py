@@ -41,17 +41,17 @@ def test_timeout_no_bid_loser_gets_goalkeeper():
 
 def test_full_auction_always_complete_squads():
     g, s = _game()
-    for _ in range(9):
+    for _ in range(12):
         turn = s["turn"]
         assert g.skip_turn(s["session_id"], turn)["success"]
     assert s["status"] == "finished"
     for pid in ("A", "B"):
         positions = [c["position"] for c in s["players"][pid]["squad"]]
-        assert len(positions) == 9
+        assert len(positions) == 12
         assert positions.count("GK") == 1
-        assert positions.count("DEF") == 2
+        assert positions.count("DEF") == 4
         assert positions.count("MID") == 3
-        assert positions.count("ATT") == 2
+        assert positions.count("ATT") == 3
         assert positions.count("MGR") == 1
 
 

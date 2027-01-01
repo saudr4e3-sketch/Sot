@@ -24,19 +24,19 @@ def test_replacement_weaker_paid_same_position_full_gk():
         _finish_withdraw(g, s)
         for pid in ("A", "Bot_AI"):
             positions = [c["position"] for c in s["players"][pid]["squad"]]
-            assert len(positions) == 9 and positions.count("GK") == 1
+            assert len(positions) == 12 and positions.count("GK") == 1
         # كل بديل أضعف بـ10+ من بطاقة جولته ومدفوع
         for c in s["players"]["A"]["squad"]:
             if c.get("replacement"):
                 assert c["weaker_by"] >= 10
                 assert c["replacement_paid"] >= 3
-        assert s["players"]["A"]["budget"] < 120  # دفع رسوم، مو مجانًا
+        assert s["players"]["A"]["budget"] < 160  # دفع رسوم، مو مجانًا
 
 
 def test_timer_starts_full_on_player_turn_after_bot():
     g, s = _bot_game("hard", seed=3)
     # زايد حتى يرد البوت أو ينسحب؛ بعد الرد مؤقت اللاعب كامل تقريبًا
-    for _ in range(9):
+    for _ in range(12):
         if s["status"] != "active":
             break
         before = time.time()
@@ -52,8 +52,8 @@ def test_timer_starts_full_on_player_turn_after_bot():
 
 def test_reserve_limit_and_budget_pressure():
     g, s = _bot_game(seed=1)
-    # جولة 1: باقي 8 جولات × 6 = 48 احتياط، أقصى آمن 72 من 120
-    r = g.place_bid(s["session_id"], "A", 73)
+    # جولة 1: باقي 11 جولة × 5 = 55 احتياط، أقصى آمن 105 من 160
+    r = g.place_bid(s["session_id"], "A", 106)
     assert not r["success"] and "الاحتياط" in r["result"]["error"]
     assert g.place_bid(s["session_id"], "A", s["current_bid"] + 1)["success"]
 
@@ -95,7 +95,7 @@ def test_log_complete_honest_and_version_grows():
     seqs = [e["seq"] for e in s["bid_log"]]
     assert seqs == list(range(1, len(seqs) + 1))
     actions = [e["action"] for e in s["bid_log"]]
-    assert actions.count("won") == 9 and actions.count("replacement") == 9
+    assert actions.count("won") == 12 and actions.count("replacement") == 12
 
 
 def test_simulation_logic_three_matches():
@@ -130,3 +130,21 @@ def test_simulation_logic_three_matches():
         for pid in ("A", "Bot_AI"):
             c = r["contributions"][pid]
             assert abs(c["strength_points"] + c["coach_points"] + c["luck_points"] - c["total"]) < 0.3
+
+
+def test_eleven_players_formation_and_rich_match():
+    for seed in (4, 8, 15):
+        g, s = _bot_game("normal", seed=seed)
+        _finish_withdraw(g, s)
+        for pid in ("A", "Bot_AI"):
+            pos = [c["position"] for c in s["players"][pid]["squad"]]
+            assert pos.count("GK") == 1 and pos.count("DEF") == 4
+            assert pos.count("MID") == 3 and pos.count("ATT") == 3
+            assert sum(1 for x in pos if x in ("MGR", "COACH")) == 1
+        r = g.play_match(s["session_id"])["match_result"]
+        assert r["formation"] == "4-3-3"
+        assert 40 <= r["duration_seconds"] <= 85
+        assert r["stats"]["A"]["possession"] + r["stats"]["Bot_AI"]["possession"] == 100
+        assert r["man_of_match"] in r["ratings"]
+        assert len(r["events"]) >= 10
+        assert len(r["commentary"]) >= len(r["events"])
