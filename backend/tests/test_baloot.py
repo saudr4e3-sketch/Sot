@@ -195,3 +195,15 @@ class BalootFixes(unittest.TestCase):
             self.assertTrue(len(room["g"]["tricks"]) == 8 or room["g"].get("sawa_by") is not None,
                             "انتهت بلا ٨ أكلات ولا سوا")
             self.assertTrue(all(len(h) == 0 for h in room["g"]["hands"]))
+
+    def test_acceptance_timer_and_double_with_pass(self):
+        from app.baloot_game import new_room, deal, turn_sec, apply_bid, double_actions
+        for speed, sec in [('fast', 20), ('normal', 25), ('slow', 30)]:
+            room = new_room('سعود', 'bots', 'normal', speed); deal(room)
+            self.assertEqual(turn_sec(room), sec)
+            self.assertLessEqual(room['g']['deadline'] - __import__('time').time(), sec + 0.1)
+        room = new_room('سعود', 'bots', 'normal', 'fast'); deal(room)
+        apply_bid(room, room['g']['turn'], 'صن')
+        room['scores'] = [120, 40] if room['g']['buyer'] % 2 == 0 else [40, 120]
+        acts = double_actions(room, room['g']['turn'])
+        self.assertIn('بس', acts); self.assertIn('دبل', acts)
