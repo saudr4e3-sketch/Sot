@@ -233,17 +233,19 @@ function GamePageInner() {
   const card = state?.current_card || state?.current_player || null;
   const price = Number(state?.current_bid ?? state?.highest_bid ?? card?.base_price ?? 0);
   const highestBidder = state?.highest_bidder ?? null;
-  const startBudget = Number(state?.start_budget ?? 120);
+  const startBudget = Number(state?.start_budget ?? 160);
   const myBudget = Number(state?.players?.[me]?.budget ?? startBudget);
-  const round = Math.min(Number(state?.current_round || 1), 9);
+  const totalRounds = Number(state?.total_rounds || 12);
+  const round = Math.min(Number(state?.current_round || 1), totalRounds);
   const finished = state?.status === 'finished';
   const iAmHighest = highestBidder === me;
   const myTurn = !state?.turn || state.turn === me;
   const botThinking = !!state?.bot_thinking || busy;
   const timerPaused = botThinking || !!state?.timer_paused;
   const oppBudget = Number(state?.players?.[opponent]?.budget ?? startBudget);
-  const remainingRounds = Math.max(0, 9 - round);
-  const reserve = remainingRounds * 6;
+  const remainingRounds = Math.max(0, totalRounds - round);
+  const reservePerRound = Number(state?.reserve_per_round || 5);
+  const reserve = remainingRounds * reservePerRound;
   const maxSafeBid = myBudget - reserve;
   const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && myTurn && !busy;
 
@@ -322,7 +324,7 @@ function GamePageInner() {
   // تشغيل ساعة المباراة: ~22 ثانية لعب + استراحة قصيرة
   useEffect(() => {
     if (!match || simPaused || simPhase !== 'live') return;
-    const perMinute = 22000 / maxMinute;  // محاكاة سريعة ~22 ثانية
+    const perMinute = ((match?.duration_seconds || 55) * 1000) / maxMinute;  // مدة حسب عدد الأحداث
     const t = setInterval(() => {
       setSimMinute((m) => {
         const next = m + 1;
@@ -345,7 +347,7 @@ function GamePageInner() {
   // استراحة الشوطين تنتهي تلقائيًا أو بزر
   useEffect(() => {
     if (simPhase !== 'halftime' || simPaused) return;
-    const t = setTimeout(() => { setSimPhase('live'); playWhistle(false); }, 2200 / simSpeed);
+    const t = setTimeout(() => { setSimPhase('live'); playWhistle(false); }, 3200 / simSpeed);
     return () => clearTimeout(t);
   }, [simPhase, simPaused, simSpeed, playWhistle]);
   const skipSim = () => { halftimeDoneRef.current = true; setSimMinute(maxMinute); setSimPhase('done'); playWhistle(true); };
@@ -441,7 +443,7 @@ function GamePageInner() {
     const eventCard = (e: any, i: number) => {
       const mine = e.team === me || !e.team;
       const icon = e.type === 'goal' ? '⚽' : e.type === 'chance' ? '❌' : e.type === 'yellow' ? '🟨'
-        : e.type === 'save' ? '🧤' : e.type === 'sub' ? '🔁' : e.type === 'var' ? '📺'
+        : e.type === 'save' ? '🧤' : e.type === 'sub' ? '🔁' : e.type === 'var' ? '📺' : e.type === 'woodwork' ? '🥅' : e.type === 'corner' ? '🚩' : e.type === 'foul' ? '🛑' : e.type === 'offside' ? '🚩'
         : e.type === 'penalty' ? (e.scored ? '🎯' : '🚫') : e.type === 'extra_time' ? '⏱️'
         : e.type === 'penalties_start' ? '🎯' : '•';
       const title = e.type === 'goal' ? `هدف! ${e.player}`
@@ -450,6 +452,10 @@ function GamePageInner() {
         : e.type === 'save' ? `تصدٍّ رائع: ${e.player}`
         : e.type === 'sub' ? `تبديل: يدخل ${e.player_in || ''}`
         : e.type === 'var' ? 'VAR: مراجعة الهدف… مؤكد!'
+        : e.type === 'woodwork' ? `القائم يحرم ${e.player}!`
+        : e.type === 'corner' ? `ركنية خطيرة: ${e.player}`
+        : e.type === 'foul' ? `خطأ تكتيكي: ${e.player}`
+        : e.type === 'offside' ? `تسلل: ${e.player}`
         : e.type === 'penalty' ? `بلنتي: ${e.player} ${e.scored ? 'سجّلها ✅' : 'ضيّعها ❌'}`
         : e.type === 'extra_time' ? 'تعادل! أشواط إضافية ⏱️'
         : e.type === 'penalties_start' ? 'لسه تعادل! ضربات الترجيح 🎯'
@@ -624,6 +630,14 @@ function GamePageInner() {
                 </div>
               </div>
 
+              {match?.stats && (
+                <section className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E] space-y-2">
+                  <h2 className="font-black text-lg text-center">📊 إحصاءات المباراة {match.man_of_match ? `· ⭐ نجم المباراة: ${match.man_of_match}` : ''}</h2>
+                  {[['الاستحواذ ٪','possession'],['التسديدات','shots'],['على المرمى','on_target'],['الأهداف المتوقعة xG','xg'],['الركنيات','corners'],['الأخطاء','fouls'],['بطاقات صفراء','yellows'],['تصديات الحارس','saves']].map(([label,key]: any) => (
+                    <div key={key} className="grid grid-cols-3 text-center font-black text-sm"><span>{match.stats[me]?.[key]}</span><span className="text-[#475569]">{label}</span><span>{match.stats[oppId]?.[key]}</span></div>
+                  ))}
+                </section>
+              )}
               {Array.isArray(match?.explanation) && (
                 <section className="rounded-3xl bg-[#FFF8E8] text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E] space-y-2">
                   <h2 className="font-black text-lg">🧮 ليش صارت النتيجة كذا؟</h2>
@@ -663,7 +677,7 @@ function GamePageInner() {
           </div>
           <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="text-[11px] font-black text-[#334155]">الجولة</p>
-            <p className="text-2xl font-black">{round} / 9</p>
+            <p className="text-2xl font-black">{round} / {totalRounds}</p>
           </div>
           <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="text-[11px] font-black text-[#334155]">الوقت</p>
@@ -698,7 +712,7 @@ function GamePageInner() {
         </div>
 
         <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E] space-y-1">
-          <p className="font-black">💰 ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×6M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
+          <p className="font-black">💰 ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×{reservePerRound}M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
           <p className="font-bold">خصمك {opponentLabel}: ميزانيته {money(oppBudget)} · صرف {money(startBudget - oppBudget)}</p>
           {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700">⚠️ وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك بديل أضعف من نفس المركز برسوم.</p>}
           {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700">⚠️ انتبه: +10M تتجاوز احتياطك، الأزرار المتجاوزة مقفلة.</p>}
