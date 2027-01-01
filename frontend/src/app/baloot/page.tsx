@@ -19,38 +19,108 @@ const TABLE_BG = {
   ].join(','),
 }
 
-const PIPS: any = { '7': [0,1,2,3,4,5,6], '8': [0,1,2,3,4,5,6,7], '9': [0,1,2,3,4,5,6,7,8], '10': [0,1,2,3,4,5,6,7,8,9], A: [4] }
-function PlayingCard({ c, onClick, legal, dim, small, win, deal }: any) {
-  const isFace = ['J', 'Q', 'K'].includes(c.rank)
-  const faceBg = c.rank === 'K' ? 'linear-gradient(160deg,#F5C542,#B45309)' : c.rank === 'Q' ? 'linear-gradient(160deg,#F9A8D4,#9D174D)' : 'linear-gradient(160deg,#93C5FD,#1E40AF)'
+// ورق تقليدي كامل مرسوم أصلًا: نقاط بمواضعها الصحيحة ووجوه J/Q/K بإطار، كما ورق البلوت الحقيقي
+const PIP_POS: any = {
+  '7': [[32,26],[68,26],[50,44],[32,62],[68,62],[32,98],[68,98]],
+  '8': [[32,26],[68,26],[50,44],[32,62],[68,62],[50,80],[32,98],[68,98]],
+  '9': [[32,24],[68,24],[32,48],[68,48],[50,70],[32,92],[68,92],[32,116],[68,116]],
+  '10': [[32,22],[68,22],[50,38],[32,54],[68,54],[32,86],[68,86],[50,102],[32,118],[68,118]],
+}
+
+// أشكال الأنواع مرسومة مسارات أصلية، لا تعتمد خط الجهاز
+function SuitShape({ suit, x, y, s = 1, fill, flip }: any) {
+  const paths: any = {
+    '♥': 'M0 9 C-7 3 -11 -1 -11 -5.5 A5.5 5.5 0 0 1 0 -8 A5.5 5.5 0 0 1 11 -5.5 C11 -1 7 3 0 9Z',
+    '♦': 'M0 -11 L7.5 0 L0 11 L-7.5 0Z',
+    '♠': 'M0 -11 C6 -4 11 0 11 4.5 A5.5 5.5 0 0 1 1.8 7.5 L3.4 11 L-3.4 11 L-1.8 7.5 A5.5 5.5 0 0 1 -11 4.5 C-11 0 -6 -4 0 -11Z',
+    '♣': 'M0 -11 A5.2 5.2 0 1 1 -0.01 -11 M-6.5 -1 A5.2 5.2 0 1 1 -6.51 -1 M6.5 -1 A5.2 5.2 0 1 1 6.49 -1 M-1.8 3 L1.8 3 L3.4 11 L-3.4 11Z',
+  }
+  if (suit === '♣') return (
+    <g fill={fill} transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${flip ? -s : s})`}>
+      <circle cx="0" cy="-5.5" r="5.2" /><circle cx="-6" cy="1.5" r="5.2" /><circle cx="6" cy="1.5" r="5.2" />
+      <path d="M-1.8 3 L1.8 3 L3.4 11 L-3.4 11Z" />
+    </g>
+  )
+  return <path d={paths[suit]} fill={fill} transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${flip ? -s : s})`} />
+}
+
+function FaceFigure({ rank, suit, ink }: any) {
+  const pal: any = {
+    K: { robe: '#1D4ED8', robe2: '#B91C1C', trim: '#F5C542', hat: '#F5C542' },
+    Q: { robe: '#BE185D', robe2: '#0F766E', trim: '#FDE68A', hat: '#F5C542' },
+    J: { robe: '#15803D', robe2: '#1E40AF', trim: '#FDE68A', hat: '#B91C1C' },
+  }
+  const c = pal[rank]
+  const half = (
+    <g>
+      <path d="M28 70 L34 52 Q50 44 66 52 L72 70 Z" fill={c.robe} stroke="#17233B" strokeWidth="1.6" />
+      <path d="M50 48 L72 70 L58 70 L42 52 Z" fill={c.robe2} opacity="0.92" />
+      <path d="M34 52 L50 70 L66 52" fill="none" stroke={c.trim} strokeWidth="2.4" />
+      <circle cx="38" cy="63" r="2" fill={c.trim} /><circle cx="62" cy="63" r="2" fill={c.trim} />
+      <circle cx="50" cy="60" r="6.5" fill="#FFFDF6" stroke="#17233B" strokeWidth="1.4" />
+      <SuitShape suit={suit} x={50} y={60} s={0.42} fill={ink} />
+      {rank === 'Q' && <path d="M39 34 Q36 52 42 54 L44 40 M61 34 Q64 52 58 54 L56 40" fill="#7C2D12" stroke="#17233B" strokeWidth="1.2" />}
+      <ellipse cx="50" cy="38" rx="10" ry="11" fill="#F2C49B" stroke="#17233B" strokeWidth="1.5" />
+      <circle cx="46" cy="37" r="1.3" fill="#17233B" /><circle cx="54" cy="37" r="1.3" fill="#17233B" />
+      <path d="M50 38 L49 42 L51 42" fill="none" stroke="#17233B" strokeWidth="1.1" />
+      {rank === 'K' && <path d="M41 43 Q50 58 59 43 Q57 52 50 53 Q43 52 41 43Z" fill="#E5E7EB" stroke="#17233B" strokeWidth="1.2" />}
+      {rank === 'J' && <path d="M44 45 Q50 42 56 45 Q50 48 44 45Z" fill="#17233B" />}
+      {rank === 'Q' && <path d="M46 45 Q50 47.5 54 45" fill="none" stroke="#BE185D" strokeWidth="1.8" strokeLinecap="round" />}
+      {rank === 'K' && <g><polygon points="39,30 41,18 46,26 50,15 54,26 59,18 61,30" fill={c.hat} stroke="#17233B" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="41" cy="17" r="2" fill={c.hat} stroke="#17233B" /><circle cx="50" cy="14" r="2.2" fill={c.hat} stroke="#17233B" /><circle cx="59" cy="17" r="2" fill={c.hat} stroke="#17233B" />
+        <rect x="39" y="29" width="22" height="4" fill="#B45309" stroke="#17233B" /></g>}
+      {rank === 'Q' && <g><polygon points="40,30 44,20 50,27 56,20 60,30" fill={c.hat} stroke="#17233B" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="50" cy="24" r="2.4" fill="#BE185D" stroke="#17233B" /><rect x="40" y="29" width="20" height="3.6" fill="#B45309" stroke="#17233B" /></g>}
+      {rank === 'J' && <g><path d="M39 31 Q42 17 54 19 Q63 21 61 31Z" fill={c.hat} stroke="#17233B" strokeWidth="1.5" />
+        <path d="M58 20 Q68 12 66 24 Q62 26 58 23Z" fill="#F5C542" stroke="#17233B" strokeWidth="1.2" />
+        <rect x="38" y="30" width="24" height="4" rx="2" fill="#17233B" /></g>}
+    </g>
+  )
   return (
-    <button type="button" onClick={onClick} disabled={!onClick}
+    <g>
+      <rect x="23" y="13" width="54" height="114" fill="#FEF3C7" stroke="#17233B" strokeWidth="1.8" />
+      <rect x="26" y="16" width="48" height="108" fill="none" stroke={c.trim} strokeWidth="1.6" />
+      <path d="M23 13 L77 70 L23 70Z" fill={c.robe} opacity="0.16" />
+      <path d="M77 127 L23 70 L77 70Z" fill={c.robe2} opacity="0.16" />
+      {half}
+      <g transform="rotate(180 50 70)">{half}</g>
+      <line x1="23" y1="70" x2="77" y2="70" stroke="#17233B" strokeWidth="1.2" />
+    </g>
+  )
+}
+function PlayingCard({ c, onClick, legal, dim, small, mini, hand, proj, win, deal }: any) {
+  const ink = red(c.suit) ? '#C81E3A' : '#17233B'
+  const isFace = ['J', 'Q', 'K'].includes(c.rank)
+  const corner = (
+    <g fill={ink} fontFamily="Georgia,'Times New Roman',serif" fontWeight="900">
+      <text x="10" y="17" textAnchor="middle" fontSize={c.rank === '10' ? 14 : 17}>{c.rank}</text>
+      <SuitShape suit={c.suit} x={10} y={26} s={0.55} fill={ink} />
+    </g>
+  )
+  return (
+    <button type="button" onClick={onClick} disabled={!onClick} aria-label={`${c.rank} ${SUIT_AR[c.suit] || c.suit}`}
       style={deal ? { animation: `baloot-deal .45s ${deal * 70}ms both` } : undefined}
-      className={`relative shrink-0 rounded-[11px] border-[3px] font-black transition-all duration-200
-        shadow-[0_6px_14px_rgba(0,0,0,.45),inset_0_0_0_2px_#fff,inset_0_-14px_18px_rgba(0,0,0,.08)]
-        ${small ? 'w-14 h-20' : 'w-[74px] h-[104px]'}
-        ${win ? 'border-[#FFC93C] ring-4 ring-[#FFC93C]/80 -translate-y-2 scale-105' : legal ? 'border-[#22C55E] ring-2 ring-[#22C55E]/70 hover:-translate-y-3 cursor-pointer' : 'border-[#17233B]'}
-        ${dim ? 'opacity-40 saturate-50' : ''} ${red(c.suit) ? 'text-[#C81E3A]' : 'text-[#17233B]'}`}
-      >
-      <span className="absolute inset-0 rounded-[8px]" style={{ background: 'linear-gradient(165deg,#FFFFFF,#FFF7E0 60%,#F3E9CF)' }} />
-      <span className={`absolute top-0.5 right-1.5 flex flex-col items-center leading-none ${small ? 'text-sm' : 'text-lg'}`}>
-        <span>{c.rank}</span><span className={small ? 'text-xs' : 'text-sm'}>{c.suit}</span>
-      </span>
-      {isFace ? (
-        <span className="absolute inset-x-2.5 top-4 bottom-4 rounded-lg border-2 border-black/30 flex flex-col items-center justify-center text-white shadow-inner" style={{ background: faceBg }}>
-          <span className={small ? 'text-2xl' : 'text-4xl'}>{c.rank === 'K' ? '♛' : c.rank === 'Q' ? '♕' : '♞'}</span>
-          <span className={small ? 'text-sm' : 'text-xl'}>{c.suit}</span><span className="text-[9px] font-black tracking-widest">{c.rank === 'K' ? 'شايب' : c.rank === 'Q' ? 'بنت' : 'ولد'}</span>
-        </span>
-      ) : (
-        <span className="absolute inset-x-3 top-4 bottom-3 grid grid-cols-3 grid-rows-4 place-items-center">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <span key={i} className={`${small ? 'text-[13px]' : 'text-lg'} leading-none ${(PIPS[c.rank] || []).includes(i % 10) && i < 10 ? '' : 'invisible'} ${c.rank === 'A' ? 'text-4xl row-span-4 col-span-3' : ''}`}>
-              {c.rank === 'A' && i > 0 ? '' : c.suit}
-            </span>
+      className={`relative shrink-0 overflow-hidden rounded-[9px] border-2 bg-[#FFFDF6] transition-all duration-200
+        shadow-[0_6px_14px_rgba(0,0,0,.45),inset_0_0_0_1px_rgba(23,35,59,.25)]
+        ${mini ? 'w-9 h-[52px] rounded-[6px]' : hand ? 'w-16 h-[92px]' : small ? 'w-14 h-20' : 'w-[74px] h-[104px]'}
+        ${win ? 'border-[#FFC93C] ring-4 ring-[#FFC93C]/80 -translate-y-3 scale-105' : legal ? 'border-[#22C55E] ring-2 ring-[#22C55E]/70 hover:-translate-y-3 cursor-pointer' : proj ? 'border-[#FFC93C] ring-2 ring-[#FFC93C]/70' : 'border-[#94A3B8]'}
+        ${dim ? 'opacity-55 saturate-50' : ''}`}>
+      <svg viewBox="0 0 100 140" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={`card-${c.suit}-${c.rank}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFFFFF" /><stop offset="0.6" stopColor="#FFF9E8" /><stop offset="1" stopColor="#F1E6CB" />
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="100" height="140" fill={`url(#card-${c.suit}-${c.rank})`} />
+        <rect x="2.5" y="2.5" width="95" height="135" rx="7" fill="none" stroke="rgba(23,35,59,.28)" />
+        {isFace ? <FaceFigure rank={c.rank} suit={c.suit} ink={ink} />
+          : c.rank === 'A' ? <SuitShape suit={c.suit} x={50} y={70} s={2.6} fill={ink} />
+          : (PIP_POS[c.rank] || []).map(([x, y]: any, i: number) => (
+            <SuitShape key={i} suit={c.suit} x={x} y={y} s={0.95} fill={ink} flip={y > 70} />
           ))}
-        </span>
-      )}
-      <span className="absolute bottom-0.5 left-1.5 text-xs rotate-180 leading-none">{c.rank}{c.suit}</span>
+        {corner}
+        <g transform="rotate(180 50 70)">{corner}</g>
+      </svg>
     </button>
   )
 }
@@ -58,7 +128,34 @@ const THEMES: any = {
   مجلس: { bg: TABLE_BG, back: '#8B1E3F', accent: '#FFC93C' },
   زمرد: { bg: { backgroundColor: '#064E3B', backgroundImage: 'radial-gradient(circle at 50% 35%,rgba(110,231,183,.35),transparent 55%),repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 2px,transparent 2px 24px),linear-gradient(160deg,#047857,#064E3B 60%,#022C22)' }, back: '#065F46', accent: '#6EE7B7' },
   ليلي: { bg: { backgroundColor: '#172554', backgroundImage: 'radial-gradient(circle at 50% 30%,rgba(147,197,253,.35),transparent 55%),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.05) 0 2px,transparent 2px 28px),linear-gradient(160deg,#1E3A8A,#172554 60%,#020617)' }, back: '#1D4ED8', accent: '#93C5FD' },
+  سدو: { bg: { backgroundColor: '#7F1D1D', backgroundImage: 'repeating-linear-gradient(90deg,rgba(255,201,60,.14) 0 6px,transparent 6px 22px),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 4px,transparent 4px 20px),linear-gradient(160deg,#991B1B,#7F1D1D 60%,#450A0A)' }, back: '#991B1B', accent: '#FFC93C' },
+  فيروز: { bg: { backgroundColor: '#0F766E', backgroundImage: 'radial-gradient(circle at 50% 32%,rgba(153,246,228,.4),transparent 55%),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.06) 0 2px,transparent 2px 26px),linear-gradient(160deg,#14B8A6,#0F766E 60%,#042F2E)' }, back: '#0D9488', accent: '#99F6E4' },
+  وردي: { bg: { backgroundColor: '#831843', backgroundImage: 'radial-gradient(ellipse 44px 17px at 22% 26%,rgba(249,168,212,.28) 0 55%,transparent 56%),radial-gradient(ellipse 40px 15px at 76% 70%,rgba(249,168,212,.22) 0 55%,transparent 56%),linear-gradient(160deg,#9D174D,#831843 60%,#500724)' }, back: '#BE185D', accent: '#F9A8D4' },
+  رملي: { bg: { backgroundColor: '#92400E', backgroundImage: 'radial-gradient(circle at 50% 30%,rgba(253,230,138,.42),transparent 55%),repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 2px,transparent 2px 24px),linear-gradient(160deg,#B45309,#92400E 60%,#451A03)' }, back: '#92400E', accent: '#FDE68A' },
   ذهبي: { bg: { backgroundColor: '#451A03', backgroundImage: 'radial-gradient(circle at 50% 32%,rgba(252,211,77,.4),transparent 55%),repeating-linear-gradient(-45deg,rgba(255,255,255,.05) 0 2px,transparent 2px 22px),linear-gradient(160deg,#92400E,#451A03 62%,#1C0A00)' }, back: '#B45309', accent: '#FCD34D' },
+}
+function EmoteFace({ e }: any) {
+  const face = (mouth: string, eyes: string, extra: any = null) => (
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="17" fill="#FFC93C" stroke="#17233B" strokeWidth="2.4" />
+      {eyes === 'happy' && <path d="M10 17 Q13 13 16 17 M24 17 Q27 13 30 17" fill="none" stroke="#17233B" strokeWidth="2.4" strokeLinecap="round" />}
+      {eyes === 'cool' && <g><rect x="7" y="13" width="11" height="7" rx="3" fill="#17233B" /><rect x="22" y="13" width="11" height="7" rx="3" fill="#17233B" /><path d="M18 15 H22" stroke="#17233B" strokeWidth="2.4" /></g>}
+      {eyes === 'cry' && <g><circle cx="13" cy="16" r="2" fill="#17233B" /><circle cx="27" cy="16" r="2" fill="#17233B" /><path d="M11 20 Q9 26 12 28 Q15 26 13 20 M29 20 Q27 26 30 28 Q33 26 31 20" fill="#38BDF8" /></g>}
+      {eyes === 'dot' && <g><circle cx="13" cy="16" r="2" fill="#17233B" /><circle cx="27" cy="16" r="2" fill="#17233B" /></g>}
+      <path d={mouth} fill="none" stroke="#17233B" strokeWidth="2.6" strokeLinecap="round" />
+      {extra}
+    </svg>
+  )
+  if (e === '😎') return face('M14 27 Q20 31 26 27', 'cool')
+  if (e === '😂') return face('M12 24 Q20 34 28 24', 'happy')
+  if (e === '😭') return face('M15 29 Q20 25 25 29', 'cry')
+  if (e === '🔥') return <svg width="40" height="40" viewBox="0 0 40 40"><path d="M20 3 Q27 13 30 20 A10 11 0 1 1 10 20 Q13 13 16 9 Q17 14 20 16 Q19 9 20 3Z" fill="#F97316" stroke="#9A3412" strokeWidth="2.2" /><path d="M20 17 Q24 22 23 27 A4.5 5 0 1 1 15 26 Q16 21 20 17Z" fill="#FFC93C" /></svg>
+  if (e === '🏆') return <svg width="40" height="40" viewBox="0 0 40 40"><path d="M11 6 H29 V15 A9 9 0 0 1 11 15Z" fill="#FFC93C" stroke="#92400E" strokeWidth="2.2" /><path d="M11 9 H5 A6 6 0 0 0 12 17 M29 9 H35 A6 6 0 0 1 28 17" fill="none" stroke="#92400E" strokeWidth="2.4" /><path d="M20 24 V30 M13 34 H27 M16 30 H24 L25 34 H15Z" fill="#B45309" stroke="#92400E" strokeWidth="1.8" /></svg>
+  if (e === '🎁') return <svg width="40" height="40" viewBox="0 0 40 40"><rect x="7" y="15" width="26" height="20" rx="2" fill="#BE185D" stroke="#17233B" strokeWidth="2.2" /><rect x="5" y="9" width="30" height="8" rx="2" fill="#F472B6" stroke="#17233B" strokeWidth="2.2" /><path d="M20 9 V35" stroke="#FFC93C" strokeWidth="4" /><path d="M20 9 Q12 2 10 6 Q9 10 20 9 Q31 10 30 6 Q28 2 20 9Z" fill="#FFC93C" stroke="#92400E" strokeWidth="1.8" /></svg>
+  if (e === '🌹') return <svg width="40" height="40" viewBox="0 0 40 40"><path d="M20 22 V36" stroke="#15803D" strokeWidth="3" /><path d="M20 30 Q12 28 11 22 Q18 22 20 27 Q22 22 29 22 Q28 28 20 30Z" fill="#22C55E" /><circle cx="20" cy="13" r="8" fill="#E11D48" stroke="#881337" strokeWidth="2" /><path d="M15 13 A5 5 0 1 1 25 13 A3 3 0 1 0 17 13" fill="none" stroke="#881337" strokeWidth="1.8" /></svg>
+  if (e === '☕') return <svg width="40" height="40" viewBox="0 0 40 40"><path d="M8 14 H28 L26 32 H11Z" fill="#FFF7E0" stroke="#17233B" strokeWidth="2.2" /><path d="M28 17 Q36 18 33 24 Q31 28 27 27" fill="none" stroke="#17233B" strokeWidth="2.4" /><path d="M15 10 Q13 6 15 3 M22 10 Q20 6 22 3" fill="none" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" /></svg>
+  if (e === '👏') return face('M13 25 Q20 32 27 25', 'happy')
+  return face('M14 26 Q20 31 26 26', 'dot')
 }
 function CardBack({ small, color = '#8B1E3F' }: any) {
   return <span className={`relative inline-block overflow-hidden rounded-[5px] border border-white/80 shadow ${small ? 'w-3.5 h-5' : 'w-8 h-11'}`}
@@ -94,9 +191,13 @@ export default function Baloot() {
   const [giftSeat, setGiftSeat] = useState(2)
   const [serverProfile, setServerProfile] = useState<any>(null)
   const [splash, setSplash] = useState(true)
+  const [busy, setBusy] = useState('')
+  const audioRef = useRef<any>(null)
+  const seenRef = useRef<any>({ bid: 0, chat: 0, plays: 0, result: '' })
   const [onboard, setOnboard] = useState(0)
   const ref = useRef<any>(null); ref.current = st
   const me = name.trim()
+  const myTeamOf = (s: any) => (s?.my_seat ?? 0) % 2
 
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1400); return () => clearTimeout(t) }, [])
   useEffect(() => {
@@ -126,7 +227,7 @@ export default function Baloot() {
       const s = ref.current; if (!s?.code) return
       fetch(`${API}/baloot/${s.code}/state?name=${encodeURIComponent(me)}`)
         .then(r => r.json()).then(j => { if (j?.data) setSt(j.data) }).catch(() => {})
-    }, 1000)
+    }, 350)
     return () => clearInterval(t)
   }, [st?.code, me])
 
@@ -149,40 +250,101 @@ export default function Baloot() {
   }, [st?.phase]) // eslint-disable-line
 
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2600) }
-  const feedback = (freq = 660) => {
-    try { if (vibrate) navigator.vibrate?.(25) } catch { /* */ }
+  const audio = () => {
     try {
-      if (!sound) return
-      const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext
-      if (!Ctx) return
-      const ctx = new Ctx(); const o = ctx.createOscillator(); const gn = ctx.createGain()
-      o.frequency.value = freq; gn.gain.value = 0.05; o.connect(gn); gn.connect(ctx.destination)
-      o.start(); o.stop(ctx.currentTime + 0.09)
+      if (!audioRef.current) {
+        const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext
+        if (!Ctx) return null
+        audioRef.current = new Ctx()
+      }
+      if (audioRef.current.state === 'suspended') audioRef.current.resume()
+      return audioRef.current
+    } catch { return null }
+  }
+  const tone = (freq: number, dur = 0.09, type: string = 'sine', gain = 0.05, delay = 0) => {
+    const ctx = audio(); if (!ctx || !sound) return
+    try {
+      const o = ctx.createOscillator(); const gn = ctx.createGain(); const at = ctx.currentTime + delay
+      o.type = type; o.frequency.setValueAtTime(freq, at)
+      gn.gain.setValueAtTime(gain, at); gn.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+      o.connect(gn); gn.connect(ctx.destination); o.start(at); o.stop(at + dur + 0.02)
     } catch { /* */ }
+  }
+  const swish = () => { // صوت ورقة: ضجيج قصير مرشح
+    const ctx = audio(); if (!ctx || !sound) return
+    try {
+      const len = ctx.sampleRate * 0.12; const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+      const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len)
+      const src = ctx.createBufferSource(); src.buffer = buf
+      const flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1800
+      const gn = ctx.createGain(); gn.gain.value = 0.16
+      src.connect(flt); flt.connect(gn); gn.connect(ctx.destination); src.start()
+    } catch { /* */ }
+  }
+  const feedback = (kind: string = 'tap') => {
+    try { if (vibrate) navigator.vibrate?.(kind === 'error' ? [40, 30, 40] : 22) } catch { /* */ }
+    if (kind === 'card') swish()
+    else if (kind === 'bid') { tone(520, 0.07, 'triangle', 0.06); tone(780, 0.08, 'triangle', 0.05, 0.06) }
+    else if (kind === 'turn') tone(880, 0.12, 'sine', 0.045)
+    else if (kind === 'collect') { swish(); tone(392, 0.1, 'triangle', 0.05, 0.08) }
+    else if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, i * 0.11))
+    else if (kind === 'lose') [392, 330, 262].forEach((f, i) => tone(f, 0.18, 'triangle', 0.05, i * 0.13))
+    else if (kind === 'error') tone(160, 0.16, 'square', 0.035)
+    else tone(660, 0.06, 'sine', 0.035)
   }
   const playCard = (c: any) => {
     const id = c.suit + c.rank
-    if (confirmCard && selected !== id) { setSelected(id); feedback(440); return }
-    setSelected(''); feedback(720)
+    if (confirmCard && selected !== id) { setSelected(id); feedback('tap'); return }
+    setSelected(''); feedback('card')
     call(`/baloot/${st.code}/play`, { name: me, suit: c.suit, rank: c.rank })
   }
-  const call = async (path: string, body: any) => {
+  const call = async (path: string, body: any, label = '') => {
+    if (label) setBusy(label)
     setErr('')
-    try {
-      const r = await fetch(`${API}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      const j = await r.json()
-      if (!r.ok) { showToast(j?.detail || 'صار خطأ، جرّب مرة ثانية'); return null }
-      if (j?.data) { setSt(j.data); try { localStorage.setItem('baloot-room', j.data.code) } catch { /* */ } }
-      return j?.data
-    } catch { showToast('الخادم يصحى، انتظر لحظات وجرّب'); return null }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => ctrl.abort(), 15000)
+        const r = await fetch(`${API}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body), signal: ctrl.signal })
+        clearTimeout(timer)
+        const j = await r.json().catch(() => null)
+        if (!r.ok) { feedback('error'); showToast(j?.detail || 'صار خطأ، جرّب مرة ثانية'); setBusy(''); return null }
+        if (j?.data) { setSt(j.data); try { localStorage.setItem('baloot-room', j.data.code) } catch { /* */ } }
+        setBusy('')
+        return j?.data
+      } catch {
+        if (attempt === 0) { showToast('الخادم يصحى… نعيد المحاولة'); continue }
+        feedback('error'); showToast('ما وصلنا للخادم، تأكد من النت واضغط مرة ثانية'); setBusy(''); return null
+      }
+    }
+    setBusy(''); return null
   }
 
   const create = (mode: string) => {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     setName(n); try { localStorage.setItem('hanka-guest', n) } catch { /* */ }
-    call('/baloot/create', { name: n, mode, level, speed, public: isPublic || mode === 'tournament', table_name: tableName, target })
+    feedback('bid')
+    call('/baloot/create', { name: n, mode, level, speed, public: isPublic || mode === 'tournament', table_name: tableName, target,
+      token: `${n}-${mode}-${Date.now()}` }, 'نجهّز طاولتك…')
   }
 
+  useEffect(() => {
+    const gg = st?.g; if (!gg) return
+    const seen = seenRef.current
+    const bids = gg.bid_events?.length || 0
+    if (bids > seen.bid && seen.bid > 0) feedback('bid')
+    seen.bid = bids
+    const chats = st.chat?.length || 0
+    if (chats > seen.chat && seen.chat > 0) feedback('tap')
+    seen.chat = chats
+    const plays = (gg.tricks?.length || 0) * 4 + (gg.trick?.length || 0)
+    if (plays > seen.plays && seen.plays > 0) feedback(plays % 4 === 0 ? 'collect' : 'card')
+    seen.plays = plays
+    const res = gg.result ? `${st.code}-${st.round_no}` : ''
+    if (res && res !== seen.result) { seen.result = res; feedback(gg.result.points[myTeamOf(st)] >= gg.result.points[1 - myTeamOf(st)] ? 'win' : 'lose') }
+    if (gg.turn === st.my_seat && gg.phase === 'play' && seen.turn !== gg.turn + '-' + plays) { seen.turn = gg.turn + '-' + plays; feedback('turn') }
+  }, [st]) // eslint-disable-line
   const g = st?.g
   const mySeat = st?.my_seat ?? 0
   const myTeam = mySeat % 2
@@ -200,11 +362,11 @@ export default function Baloot() {
     const pct = Math.max(0, Math.min(100, ((g?.seconds_left ?? 45) / 45) * 100))
     return (
       <div className="flex flex-col items-center gap-1 min-w-[78px] relative z-10">
-        {bubble && <div className="bg-white text-[#17233B] text-sm font-black rounded-full px-3 py-1 shadow-lg whitespace-nowrap">{bubble}</div>}
+        {bubble && <div className="baloot-pop bg-white text-[#17233B] text-sm font-black rounded-full px-3 py-1 shadow-lg whitespace-nowrap">{bubble}</div>}
         <div className="relative w-14 h-14">
-          {isTurn && <div className="absolute -inset-1 rounded-full" style={{ background: `conic-gradient(#FFC93C ${pct}%, rgba(255,255,255,.15) ${pct}%)` }} />}
+          {isTurn && <div className="baloot-ring absolute -inset-1 rounded-full" style={{ background: `conic-gradient(#FFC93C ${pct}%, rgba(255,255,255,.15) ${pct}%)` }} />}
           <div className={`absolute inset-[3px] rounded-full border-[3px] flex items-center justify-center text-xl font-black
-            ${isTurn ? 'border-[#FFC93C] bg-[#3B1230] text-white' : 'border-white/40 bg-[#1F2937] text-white'}`}>
+            ${isTurn ? 'border-[#FFC93C] bg-[#3B1230] text-white' : 'border-white/40 bg-[#26314A] text-white'}`}>
             {(st?.seats?.[seat] || '؟').slice(0, 1)}
           </div>
           {isTurn && <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-[#FFC93C] text-[#17233B] text-[11px] font-black rounded-full px-1.5">{g.seconds_left}ث</span>}
@@ -223,10 +385,14 @@ export default function Baloot() {
   const trickCard = (seat: number) => {
     const plays = g?.trick?.length ? g.trick : (g?.last_trick?.plays || [])
     const p = plays.find((x: any) => x.seat === seat)
-    if (!p) return <div className="w-14 h-20" />
+    if (!p) return <div className="w-[74px] h-[104px]" />
     const win = !g?.trick?.length && g?.last_trick?.winner === seat
-    const tilt = ((seat - mySeat + 4) % 4) * 4 - 6
-    return <div style={{ transform: `rotate(${tilt}deg)` }}><PlayingCard c={p.card} small win={win} /></div>
+    const relSeat = (seat - mySeat + 4) % 4
+    const tilt = relSeat * 4 - 6
+    const from = ['translateY(46px)', 'translateX(46px)', 'translateY(-46px)', 'translateX(-46px)'][relSeat]
+    return <div key={p.card.suit + p.card.rank} className="baloot-play-in"
+      style={{ ['--from' as any]: from, transform: `rotate(${tilt}deg)` }}>
+      <PlayingCard c={p.card} win={win} /></div>
   }
 
   if (splash && !st) return (
@@ -240,7 +406,7 @@ export default function Baloot() {
     </main>
   )
   if (!st) return (
-    <main dir="rtl" className="min-h-screen bg-[#101828] text-white p-4">
+    <main dir="rtl" className="min-h-screen bg-[#1B2436] text-white p-4">
       <div className="max-w-md mx-auto space-y-4 py-6 text-center">
         <div className="flex justify-center"><GameArt kind="baloot" size={92} /></div>
         <h1 className="text-5xl font-black">بلوت</h1>
@@ -257,6 +423,9 @@ export default function Baloot() {
             <button key={v} onClick={() => setSpeed(v)} className={`flex-1 py-2 rounded-full border-2 cursor-pointer ${speed === v ? 'bg-[#38BDF8] text-[#17233B] border-black' : 'bg-white/10 border-white/20'}`}>{l}</button>
           ))}
         </div>
+        <button disabled={!!busy} onClick={() => create('normal')}
+          className="w-full py-6 rounded-[32px] bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white text-3xl font-black border-4 border-black shadow-[0_8px_0_#000] cursor-pointer disabled:opacity-60 active:translate-y-1">
+          {busy || '▶ العب الآن'}</button>
         <div className="grid grid-cols-2 gap-2.5">
           <button onClick={() => create('bots')} className="py-5 rounded-3xl bg-[#22C55E] text-white text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">▶ لعبة ودية<br /><span className="text-sm font-bold">مع خويّك البوت</span></button>
           <button onClick={() => create('normal')} className="py-5 rounded-3xl bg-[#0EA5E9] text-white text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">لعبة عادية<br /><span className="text-sm font-bold">صكة كاملة ضد بوتات</span></button>
@@ -280,10 +449,10 @@ export default function Baloot() {
           {(lobby.tables || []).length ? lobby.tables.map((t: any) => (
             <div key={t.code} className="flex items-center gap-2 bg-black/30 rounded-2xl p-2.5">
               <div className="flex-1 min-w-0"><p className="font-black truncate">{t.table_name}</p>
-                <p className="text-xs font-bold text-white/70">{t.phase === 'lobby' ? 'بانتظار لاعبين' : 'جارية، تقدر تشاهد'} · نحو {t.target} · {t.seats.filter(Boolean).length}/٤ · مشاهدون {t.spectators}</p></div>
+                <p className="text-xs font-bold text-white/85">{t.phase === 'lobby' ? 'بانتظار لاعبين' : 'جارية، تقدر تشاهد'} · نحو {t.target} · {t.seats.filter(Boolean).length}/٤ · مشاهدون {t.spectators}</p></div>
               <button className="px-4 py-2 rounded-full bg-[#22C55E] font-black cursor-pointer" onClick={() => { const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`; setName(n); call('/baloot/join', { code: t.code, name: n }) }}>{t.phase === 'lobby' ? 'اجلس' : 'شاهد'}</button>
             </div>
-          )) : <p className="font-bold text-white/70">لا طاولات عامة الآن، أنشئ أول طاولة وفعّل «طاولة عامة».</p>}
+          )) : <p className="font-bold text-white/85">لا طاولات عامة الآن، أنشئ أول طاولة وفعّل «طاولة عامة».</p>}
           {!!(lobby.leaderboard || []).length && <>
             <p className="font-black pt-1">🏅 تصنيف المحنكين</p>
             {lobby.leaderboard.slice(0, 5).map((r: any, i: number) => (
@@ -318,8 +487,8 @@ export default function Baloot() {
         <div className="flex gap-2">
           <input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())} placeholder="رمز الطاولة"
             className="flex-1 min-w-0 text-center text-lg font-black rounded-full py-3 text-[#17233B]" maxLength={8} />
-          <button onClick={() => { const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`; setName(n); call('/baloot/join', { code: joinCode, name: n }) }}
-            className="px-6 rounded-full bg-[#38BDF8] text-[#17233B] font-black border-[3px] border-black cursor-pointer">ادخل</button>
+          <button disabled={!!busy || !joinCode.trim()} onClick={() => { const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`; setName(n); feedback('bid'); call('/baloot/join', { code: joinCode, name: n }, 'ندخّلك الطاولة…') }}
+            className="px-6 rounded-full bg-[#38BDF8] text-[#17233B] font-black border-[3px] border-black cursor-pointer disabled:opacity-50">{busy ? '…' : 'ادخل'}</button>
         </div>
         {toast && <p className="bg-[#C81E3A] rounded-2xl py-2 font-black">{toast}</p>}
         <div className="bg-white/10 rounded-3xl p-4 text-right font-bold text-sm space-y-1">
@@ -336,19 +505,29 @@ export default function Baloot() {
   const kindLabel = !g ? '' : (g.phase === 'bid1' || g.phase === 'bid2') ? 'الشراء' :
     g.sun ? 'صن' : g.trump ? `حكم ${SUIT_AR[g.trump]} ${g.trump}` : ''
   return (
-    <main dir="rtl" className="min-h-screen bg-[#101828] text-white p-3 pb-6 relative">
-      <style>{`@keyframes baloot-deal{from{opacity:0;transform:translateY(26px) rotate(-4deg) scale(.85)}to{opacity:1;transform:none}}`}</style>
-      <div className="max-w-xl mx-auto space-y-3">
+    <main dir="rtl" className="min-h-screen bg-[#1B2436] text-white p-3 pb-6 relative">
+      <style>{`
+          @keyframes baloot-deal{from{opacity:0;transform:translateY(30px) rotate(-5deg) scale(.82)}to{opacity:1;transform:none}}
+          @keyframes baloot-play{from{opacity:0;transform:var(--from) scale(.8)}to{opacity:1;transform:none}}
+          .baloot-play-in{animation:baloot-play .32s cubic-bezier(.2,1.4,.4,1) both}
+          @keyframes baloot-pop{0%{opacity:0;transform:scale(.6) translateY(8px)}60%{transform:scale(1.08)}100%{opacity:1;transform:none}}
+          .baloot-pop{animation:baloot-pop .28s ease-out both}
+          @keyframes baloot-drawer{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+          .baloot-drawer{animation:baloot-drawer .3s ease-out both}
+          @keyframes baloot-ring{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+          .baloot-ring{animation:baloot-ring 1.1s ease-in-out infinite}
+        `}</style>
+      <div className="w-[92%] max-w-xl mx-auto space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="bg-black/50 rounded-2xl px-3 py-2 flex gap-4 text-center">
-            <div><div className="text-xs font-black text-white/70">نحن</div><div className="text-2xl font-black">{st.scores[myTeam]}</div>
-              <div className="text-xs font-bold text-white/60">أبناط {g?.abnat?.[myTeam] ?? 0}</div></div>
-            <div><div className="text-xs font-black text-white/70">لهم</div><div className="text-2xl font-black">{st.scores[1 - myTeam]}</div>
-              <div className="text-xs font-bold text-white/60">أبناط {g?.abnat?.[1 - myTeam] ?? 0}</div></div>
+            <div><div className="text-xs font-black text-white/85">نحن</div><div className="text-2xl font-black">{st.scores[myTeam]}</div>
+              <div className="text-xs font-bold text-white/80">أبناط {g?.abnat?.[myTeam] ?? 0}</div></div>
+            <div><div className="text-xs font-black text-white/85">لهم</div><div className="text-2xl font-black">{st.scores[1 - myTeam]}</div>
+              <div className="text-xs font-bold text-white/80">أبناط {g?.abnat?.[1 - myTeam] ?? 0}</div></div>
           </div>
           <div className="text-center">
             <div className="text-2xl font-black">بلوت</div>
-            <div className="text-xs font-bold text-white/70">رمز {st.code} · نحو {st.target}</div>
+            <div className="text-xs font-bold text-white/85">رمز {st.code} · نحو {st.target}</div>
           </div>
           <div className="flex gap-1.5">
             <button onClick={() => setPanel(panel === 'friends' ? '' : 'friends')} className="w-11 h-11 rounded-full bg-white/15 text-xl cursor-pointer" aria-label="الأصدقاء">👥</button>
@@ -363,13 +542,13 @@ export default function Baloot() {
               <div className="flex-1 h-2.5 rounded-full bg-white/15 overflow-hidden"><div className={`h-full rounded-full transition-all duration-700 ${i === 0 ? 'bg-[#22C55E]' : 'bg-[#F43F5E]'}`} style={{ width: `${Math.min(100, (st.scores[t] / st.target) * 100)}%` }} /></div>
               <span>{st.scores[t]}/{st.target}</span></div>
           ))}
-          {!!st.spectators?.length && <p className="text-center text-xs font-bold text-white/60">👀 مشاهدون: {st.spectators.join('، ')}</p>}
+          {!!st.spectators?.length && <p className="text-center text-xs font-bold text-white/80">👀 مشاهدون: {st.spectators.join('، ')}</p>}
         </div>}
         {st.paused && <p className="bg-[#FFC93C] text-[#17233B] rounded-2xl py-2 font-black text-center">اللعبة موقوفة مؤقتًا</p>}
         {hint && <p className="bg-[#0E7C7B] rounded-2xl py-2.5 px-3 font-black">💡 {hint}</p>}
 
         {panel === 'menu' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 space-y-1 font-black">
+          <div className="bg-[#26314A] rounded-3xl p-4 space-y-1 font-black">
             <Link href="/" className="block py-2">🏠 الرئيسية</Link>
             <button className="block w-full text-right py-2 cursor-pointer" onClick={() => setPanel('notif')}>🔔 الإشعارات</button>
             <button className="block w-full text-right py-2 cursor-pointer" onClick={() => setPanel('info')}>ℹ️ معلومات اللعبة</button>
@@ -379,7 +558,7 @@ export default function Baloot() {
           </div>
         )}
         {panel === 'leave' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 text-center space-y-3">
+          <div className="bg-[#26314A] rounded-3xl p-4 text-center space-y-3">
             <p className="font-black text-lg">تغادر الطاولة؟ الصكة محفوظة وتقدر ترجع بنفس الاسم والرمز {st.code}</p>
             <div className="flex gap-2">
               <button onClick={() => { setSt(null); setPanel(''); try { localStorage.removeItem('baloot-room') } catch { /* */ } }}
@@ -389,7 +568,7 @@ export default function Baloot() {
           </div>
         )}
         {panel === 'notif' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 space-y-1.5 font-bold">
+          <div className="bg-[#26314A] rounded-3xl p-4 space-y-1.5 font-bold">
             <p className="font-black text-lg">الإشعارات</p>
             {(g?.bid_log || []).slice(-6).map((l: string, i: number) => <p key={i}>• {l}</p>)}
             {(st.chat || []).slice(-4).map((c: any, i: number) => <p key={'c' + i}>💬 {c.name}: {c.text}</p>)}
@@ -397,7 +576,7 @@ export default function Baloot() {
           </div>
         )}
         {panel === 'info' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 space-y-1.5 font-bold">
+          <div className="bg-[#26314A] rounded-3xl p-4 space-y-1.5 font-bold">
             <p className="font-black text-lg">معلومات اللعبة</p>
             <p>٤ لاعبين شركاء، ٣٢ ورقة. شراء مرحلتين: بس/صن/حكم/أشكل ثم حكم ثاني، وبعده دبل/ثري/فور/قهوة.</p>
             <p>المشاريع سرا وخمسين ومية وأربعمية وبلوت، وتُكشف بعد أول أكلة. الحساب ١٦ حكم و٢٦ صن نحو ١٥٢.</p>
@@ -405,7 +584,7 @@ export default function Baloot() {
           </div>
         )}
         {panel === 'settings' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 space-y-2 font-black">
+          <div className="bg-[#26314A] rounded-3xl p-4 space-y-2 font-black">
             <p className="text-lg">إعدادات اللعبة</p>
             <button className="block w-full text-right py-2 cursor-pointer" onClick={async () => {
               const r = await fetch(`${API}/baloot/${st.code}/hint?name=${encodeURIComponent(me)}`).then(x => x.json()).catch(() => null)
@@ -414,20 +593,32 @@ export default function Baloot() {
             <button className="block w-full text-right py-2 cursor-pointer" onClick={() => setPanel('profile')}>👤 بروفايلي ومستواي وشاراتي</button>
             {[['الصوت', sound, setSound], ['الاهتزاز', vibrate, setVibrate], ['تأكيد الورقة بضغطتين', confirmCard, setConfirmCard]].map(([l, v, fn]: any) => (
               <button key={l} onClick={() => fn(!v)} className="flex w-full justify-between py-2 cursor-pointer">
-                <span>{l}</span><span className={v ? 'text-[#22C55E]' : 'text-white/50'}>{v ? 'مفعّل' : 'موقف'}</span>
+                <span>{l}</span><span className={v ? 'text-[#22C55E]' : 'text-white/75'}>{v ? 'مفعّل' : 'موقف'}</span>
               </button>
             ))}
             <div className="flex gap-2">{Object.keys(THEMES).map(t => (
               <button key={t} onClick={() => setTheme(t)} className={`flex-1 py-2 rounded-full border-2 cursor-pointer ${theme === t ? 'bg-[#FFC93C] text-[#17233B] border-black' : 'bg-white/10 border-white/20'}`}>طاولة {t}</button>
             ))}</div>
-            <p className="font-bold text-white/70">مهلة الدور ٤٥ ثانية، وعند الغياب يكمل البوت بهدوء. مستوى البوت {st.level} وسرعته {st.speed}.</p>
+            <p className="font-bold text-white/85">مهلة الدور ٤٥ ثانية، وعند الغياب يكمل البوت بهدوء. مستوى البوت {st.level} وسرعته {st.speed}.</p>
           </div>
         )}
         {panel === 'profile' && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 text-center space-y-2">
+          <div className="bg-[#26314A] rounded-3xl p-4 text-center space-y-2">
             <div className="text-3xl font-black">{me}</div>
             <div className="font-black text-[#FFC93C]">المستوى {playerLevel}</div>
-            <p className="font-bold">تصنيف {stats.rating || 1000} · سلسلة فوز {stats.streak || 0} · لعبت {stats.played} · فزت {stats.won} · مشاريع {stats.projects}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[['التصنيف', stats.rating || 1000], ['سلسلة فوز', stats.streak || 0], ['لعبت', stats.played],
+                ['فزت', stats.won], ['مشاريع', stats.projects], ['هدايا', gifts]].map(([l, v]: any) => (
+                <div key={l} className="bg-black/35 rounded-2xl py-2.5 border border-white/15">
+                  <div className="text-xl font-black text-[#FFC93C]">{v}</div>
+                  <div className="text-[11px] font-black text-white/85">{l}</div>
+                </div>
+              ))}
+            </div>
+            {!!st.missions?.length && <div className="text-right space-y-1">
+              <p className="font-black">مهام المجلس</p>
+              {st.missions.map((m: any) => <p key={m.id} className="font-bold text-sm bg-black/25 rounded-xl px-3 py-1.5">{m.name} <span className="text-[#FFC93C]">· {m.reward}</span></p>)}
+            </div>}
             {!!st.history?.length && <p className="font-bold text-sm">سجل الصكة: {st.history.map((h: any) => `${h.scores[myTeam]}-${h.scores[1 - myTeam]}`).join(' ← ')}</p>}
             <p className="text-2xl">{badges.map(() => '⭐').join(' ') || 'لا شارات بعد'}</p>
             <p className="font-bold text-sm">{badges.join(' · ')}</p>
@@ -444,7 +635,7 @@ export default function Baloot() {
           </div>
         )}
         {(panel === 'friends' || panel === 'share') && (
-          <div className="bg-[#1F2937] rounded-3xl p-4 space-y-2">
+          <div className="baloot-drawer bg-[#26314A] rounded-3xl p-4 space-y-2">
             <p className="font-black text-lg text-center">الأصدقاء والدردشة — طاولة {st.code}</p>
             {st.seats.map((s: any, i: number) => (
               <div key={i} className="flex items-center justify-between bg-white/5 rounded-2xl px-3 py-2 font-black">
@@ -461,7 +652,7 @@ export default function Baloot() {
           </div>
         )}
         {panel === 'chat' && (
-          <div className="bg-[#1F2937] rounded-3xl p-3 space-y-2">
+          <div className="baloot-drawer bg-[#26314A] rounded-3xl p-3 space-y-2">
             {!!st.chat?.length && <div className="max-h-28 overflow-y-auto space-y-1 bg-black/30 rounded-2xl p-2">
               {st.chat.slice(-8).map((c: any, i: number) => <p key={i} className="font-bold text-sm"><b>{c.name}:</b> {c.text}</p>)}
             </div>}
@@ -476,8 +667,8 @@ export default function Baloot() {
               ))}
             </div>
             <div className="flex rounded-full bg-black/40 p-1 font-black">
-              <button onClick={() => setChatTab('quick')} className={`flex-1 py-2 rounded-full cursor-pointer ${chatTab === 'quick' ? 'bg-[#7C3AED] text-white' : 'text-white/70'}`}>الرسائل الفورية</button>
-              <button onClick={() => setChatTab('emotes')} className={`flex-1 py-2 rounded-full cursor-pointer ${chatTab === 'emotes' ? 'bg-[#7C3AED] text-white' : 'text-white/70'}`}>إيموتس</button>
+              <button onClick={() => setChatTab('quick')} className={`flex-1 py-2 rounded-full cursor-pointer ${chatTab === 'quick' ? 'bg-[#7C3AED] text-white' : 'text-white/85'}`}>الرسائل الفورية</button>
+              <button onClick={() => setChatTab('emotes')} className={`flex-1 py-2 rounded-full cursor-pointer ${chatTab === 'emotes' ? 'bg-[#7C3AED] text-white' : 'text-white/85'}`}>إيموتس</button>
             </div>
             {chatTab === 'quick' ? (
               <div className="grid grid-cols-3 gap-2">
@@ -490,7 +681,7 @@ export default function Baloot() {
               <div className="flex flex-wrap justify-center gap-2">
                 {(st.emotes || []).map((e: string) => (
                   <button key={e} onClick={() => { call(`/baloot/${st.code}/chat`, { name: me, text: e, to_seat: giftSeat }); setPanel('') }}
-                    className="text-3xl bg-white/10 rounded-2xl w-16 h-16 cursor-pointer">{e}</button>
+                    className="bg-white/10 rounded-2xl w-16 h-16 cursor-pointer flex items-center justify-center" aria-label="إيموت"><EmoteFace e={e} /></button>
                 ))}
               </div>
             )}
@@ -503,7 +694,7 @@ export default function Baloot() {
             <div className="grid grid-cols-2 gap-2">
               {st.seats.map((s: any, i: number) => (
                 <button key={i} onClick={() => call(`/baloot/${st.code}/seat`, { name: me, seat: i })}
-                  className={`rounded-2xl py-3 font-black border-[3px] cursor-pointer ${i % 2 === myTeam ? 'bg-[#0E7C7B] border-white/50' : 'bg-[#1F2937] border-white/20'}`}>
+                  className={`rounded-2xl py-3 font-black border-[3px] cursor-pointer ${i % 2 === myTeam ? 'bg-[#0E7C7B] border-white/50' : 'bg-[#26314A] border-white/20'}`}>
                   {s || 'مقعد فارغ'}{i === mySeat ? ' (أنت)' : i === (mySeat + 2) % 4 ? ' (خويّك)' : ''}
                 </button>
               ))}
@@ -517,8 +708,8 @@ export default function Baloot() {
             {st.host === me && <>
               <button onClick={() => call(`/baloot/${st.code}/fill`, { name: me })}
                 className="w-full py-3 rounded-full bg-white text-[#17233B] font-black cursor-pointer">عبّ المقاعد الفارغة ببوتات</button>
-              <button onClick={() => call(`/baloot/${st.code}/start`, { name: me })}
-                className="w-full py-4 rounded-full bg-[#FFC93C] text-[#17233B] text-xl font-black border-[3px] border-black cursor-pointer">▶ بدء اللعبة</button>
+              <button disabled={!!busy} onClick={() => { feedback('bid'); call(`/baloot/${st.code}/start`, { name: me }, 'نوزّع الورق…') }}
+                className="w-full py-4 rounded-full bg-[#FFC93C] text-[#17233B] text-xl font-black border-[3px] border-black cursor-pointer disabled:opacity-60">{busy || '▶ بدء اللعبة'}</button>
             </>}
             {st.host !== me && <p className="font-bold">بانتظار المضيف يبدأ…</p>}
           </div>
@@ -526,7 +717,13 @@ export default function Baloot() {
 
         {st.phase !== 'lobby' && g && (
           <>
-            <div className="border-4 border-[#A67C52] rounded-[30px] px-2 py-3 relative overflow-hidden shadow-[inset_0_0_60px_rgba(0,0,0,.55),0_18px_40px_rgba(0,0,0,.5)]" style={THEMES[theme]?.bg || TABLE_BG}>
+            <div className="border-[6px] border-[#A67C52] rounded-[52px] px-2 py-4 relative overflow-hidden min-h-[52vh] flex flex-col justify-between shadow-[inset_0_0_80px_rgba(0,0,0,.5),inset_0_0_0_3px_rgba(255,201,60,.35),0_18px_40px_rgba(0,0,0,.5)]" style={THEMES[theme]?.bg || TABLE_BG}>
+              <div className="absolute top-3 left-3 z-20 bg-black/70 rounded-2xl px-3 py-1.5 text-center" dir="ltr">
+                <span className="font-black text-[#4ADE80]">{st.scores[myTeam]}</span>
+                <span className="font-black text-white/80"> : </span>
+                <span className="font-black text-[#FB7185]">{st.scores[1 - myTeam]}</span>
+                <div className="text-[10px] font-black text-white/85">نحن : لهم · نحو {st.target}</div>
+              </div>
               <div className="absolute inset-0 flex items-center justify-center opacity-10 text-8xl font-black select-none">◆</div>
               <div className="relative flex justify-center">{seatBox(rel(2))}</div>
               <div className="relative flex items-center justify-between">
@@ -545,9 +742,16 @@ export default function Baloot() {
               </div>
               <div className="relative flex justify-center">{seatBox(rel(0))}</div>
               {!!Object.keys(g.projects || {}).length && (
-                <p className="relative text-center text-sm font-black text-[#FFC93C] mt-1">
-                  المشاريع: {Object.entries(g.projects).flatMap(([s, v]: any) => v.map((p: any) => `${st.seats[+s]} ${p.name}`)).join(' · ')}
-                </p>
+                <div className="relative mt-1 space-y-1">
+                  {Object.entries(g.projects).flatMap(([s, v]: any) => v.map((p: any, pi: number) => (
+                    <div key={`${s}-${pi}`} className="flex items-center justify-center gap-2" dir="ltr">
+                      <span className="text-sm font-black text-[#FFC93C]" dir="rtl">{st.seats[+s]} {p.name}</span>
+                      <span className="flex -space-x-2">{(p.cards || []).map((pc: any) => (
+                        <PlayingCard key={pc.suit + pc.rank} c={pc} mini />
+                      ))}</span>
+                    </div>
+                  )))}
+                </div>
               )}
             </div>
 
@@ -555,70 +759,125 @@ export default function Baloot() {
             <div className="flex gap-2">
               {[['سرا', projCount('سرا')], ['50', projCount('خمسين')], ['100', projCount('مية')],
                 ['400', projCount('أربعمية')], ['بلوت', g.my_baloot ? 1 : 0]].map(([n, c]: any) => (
-                <div key={n} className={`flex-1 text-center rounded-full py-1.5 font-black text-sm border-2 ${c ? 'bg-[#FFC93C] text-[#17233B] border-black' : 'bg-white/10 text-white/60 border-white/15'}`}>
+                <div key={n} className={`flex-1 text-center rounded-full py-1.5 font-black text-sm border-2 ${c ? 'bg-[#FFC93C] text-[#17233B] border-black' : 'bg-white/10 text-white/80 border-white/15'}`}>
                   {n} · {c}
                 </div>
               ))}
             </div>
 
-            <div className="flex justify-center -space-x-3 overflow-x-auto py-1" dir="ltr">
-              {(g.my_hand || []).map((c: any) => {
+            <div className="flex justify-center overflow-x-auto pt-4 pb-1 px-2" dir="ltr">
+              {(g.my_hand || []).map((c: any, i: number) => {
                 const legal = (g.legal || []).includes(c.suit + c.rank)
-                return <PlayingCard key={c.suit + c.rank} c={c} legal={legal} win={selected === c.suit + c.rank || (g.trump && c.suit === g.trump && !legal)}
-                  dim={g.phase === 'play' && g.turn === mySeat && !legal}
-                  onClick={legal ? () => playCard(c) : undefined} deal={g.my_hand.indexOf(c) + 1} />
+                const inProj = (g.my_projects || []).some((p: any) => (p.cards || []).some((pc: any) => pc.suit === c.suit && pc.rank === c.rank))
+                const n = g.my_hand.length
+                const rot = n > 1 ? (i - (n - 1) / 2) * 3.2 : 0
+                const lift = Math.abs(i - (n - 1) / 2) * 2.2
+                return <div key={c.suit + c.rank} style={{ transform: `rotate(${rot}deg) translateY(${lift}px)`, marginLeft: i ? -14 : 0, zIndex: selected === c.suit + c.rank ? 30 : i }}>
+                  <PlayingCard c={c} hand legal={legal} proj={inProj}
+                    win={selected === c.suit + c.rank}
+                    dim={g.phase === 'play' && g.turn === mySeat && !legal}
+                    onClick={legal ? () => playCard(c) : undefined} deal={i + 1} /></div>
               })}
             </div>
+            {!!(g.my_projects || []).length && g.phase !== 'round_end' && (
+              <p className="text-center text-sm font-black text-[#FFC93C]">مشاريعك مبرزة بالذهبي: {(g.my_projects || []).map((p: any) => p.name).join(' · ')}{g.my_baloot ? ' · بلوت' : ''} — أعلنها قبل أول ورقة</p>
+            )}
 
             {g.can_declare && <button onClick={() => call(`/baloot/${st.code}/declare`, { name: me })}
               className="w-full py-3.5 rounded-full bg-[#7C3AED] font-black text-lg border-[3px] border-black cursor-pointer">أعلن مشاريعي قبل أول ورقة</button>}
             {g.can_kawesh && <button onClick={() => call(`/baloot/${st.code}/kawesh`, { name: me })}
               className="w-full py-3 rounded-full bg-white text-[#17233B] font-black border-[3px] border-black cursor-pointer">كوش: يدي سبعات وثمانيات وتسعات، توزيعة جديدة</button>}
             {!!g.bid_actions?.length && (
-              <div className="space-y-2">
+              <div className="baloot-drawer bg-[#FFF7E0] text-[#17233B] rounded-t-[32px] rounded-b-3xl p-4 space-y-3 border-4 border-black shadow-[0_-10px_30px_rgba(0,0,0,.45)]">
+                <p className="text-center font-black text-lg">
+                  {g.phase === 'bid1' ? 'اللفة الأولى: تشتري على المكشوفة؟'
+                    : g.phase === 'bid2' ? 'اللفة الثانية: حكم ثاني بنوع غير المكشوفة، أو صن'
+                    : 'الدبل: ترفع قيمة الجولة؟'}
+                </p>
+                <p className="text-center font-bold text-sm">
+                  {g.phase === 'double'
+                    ? `المشتري ${st.seats[g.buyer]} · ${g.sun ? 'صن' : 'حكم ' + SUIT_AR[g.trump]} · المضاعف الحالي ×${g.mult}${g.closed ? ' مقفول' : ''}`
+                    : `المكشوفة ${g.upcard?.rank} ${SUIT_AR[g.upcard?.suit] || ''} ${g.upcard?.suit || ''} · يدك ٥ ورقات، وبعد الشراء تكمل ٨`}
+                </p>
                 <div className="flex gap-2">
                   {g.bid_actions.map((a: string) => (
-                    <button key={a} onClick={() => { if (a !== 'حكم ثاني') call(`/baloot/${st.code}/bid`, { name: me, action: a }) }}
-                      className={`flex-1 py-3.5 rounded-full font-black text-lg border-[3px] border-black shadow-[0_4px_0_#000] cursor-pointer
-                        ${a === 'بس' ? 'bg-[#4B5563] text-white' : 'bg-gradient-to-b from-[#FFE082] to-[#F5A623] text-[#17233B]'}`}>{a}</button>
+                    <button key={a} disabled={!!busy} onClick={() => { if (a !== 'حكم ثاني') { feedback('bid'); call(`/baloot/${st.code}/bid`, { name: me, action: a }) } }}
+                      className={`flex-1 py-3 rounded-3xl font-black border-[3px] border-black shadow-[0_4px_0_#000] cursor-pointer disabled:opacity-60 active:translate-y-0.5
+                        ${a === 'بس' ? 'bg-[#4B5563] text-white' : 'bg-gradient-to-b from-[#FFE082] to-[#F5A623] text-[#17233B]'}`}>
+                      <span className="block text-lg">{a}</span>
+                      <span className="block text-[11px] font-bold opacity-90">{({
+                        'بس': 'مرّر الدور', 'حكم': `حكم ${SUIT_AR[g.upcard?.suit] || ''} وأخذ المكشوفة`,
+                        'صن': 'بلا حكم، الإكة أقوى', 'أشكل': 'صن لخويّك',
+                        'حكم ثاني': 'اختر نوعه تحت', 'دبل': '×٢ على المشتري',
+                        'دبل مقفول': '×٢ والحكم مقفول', 'ثري': 'رد ×٣', 'فور': '×٤',
+                        'فور مقفول': '×٤ مقفول', 'قهوة': 'الكل أو لا شيء',
+                      } as any)[a] || ''}</span>
+                    </button>
                   ))}
                 </div>
                 {g.bid_actions.includes('حكم ثاني') && (
                   <div className="flex gap-2 items-center">
                     <span className="font-black">نوع الحكم الثاني:</span>
                     {['♠', '♥', '♦', '♣'].filter(s => s !== g.upcard?.suit).map(s => (
-                      <button key={s} onClick={() => call(`/baloot/${st.code}/bid`, { name: me, action: 'حكم ثاني', suit: s })}
+                      <button key={s} onClick={() => { feedback('bid'); call(`/baloot/${st.code}/bid`, { name: me, action: 'حكم ثاني', suit: s }) }}
                         className={`flex-1 py-2.5 rounded-full bg-white font-black text-xl border-[3px] border-black cursor-pointer ${red(s) ? 'text-[#C81E3A]' : 'text-[#17233B]'}`}>{s} {SUIT_AR[s]}</button>
                     ))}
                   </div>
                 )}
+                {!!g.bid_log?.length && <p className="text-center text-sm font-bold">{g.bid_log.slice(-4).join(' ← ')}</p>}
               </div>
             )}
-            {g.phase === 'play' && g.turn !== mySeat && <p className="text-center font-black text-white/70">دور {st.seats[g.turn]}…</p>}
+            {g.phase === 'play' && g.turn !== mySeat && <p className="text-center font-black text-white/85">دور {st.seats[g.turn]}…</p>}
             {g.phase === 'play' && g.turn === mySeat && <p className="text-center font-black text-[#22C55E]">دورك: الورقة الخضراء قانونية</p>}
 
-            {/* الشريط السفلي: بروفايل، نوع اللعبة، قيد/سوا */}
-            <div className="flex items-center gap-2 bg-black/40 rounded-3xl p-2">
+            {/* الشريط السفلي: رسائل يمين، نوع اللعبة وسط، قيد/سوا يسار */}
+            <div className="flex items-center gap-2 bg-black/50 rounded-3xl p-2">
+              <button onClick={() => setPanel(panel === 'chat' ? '' : 'chat')} aria-label="رسائل وإيموتس"
+                className="w-12 h-12 rounded-full bg-[#7C3AED] border-2 border-black flex items-center justify-center cursor-pointer">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" fill="#fff" stroke="#17233B" strokeWidth="1.6"/><circle cx="8.5" cy="10.5" r="1.4" fill="#7C3AED"/><circle cx="12" cy="10.5" r="1.4" fill="#7C3AED"/><circle cx="15.5" cy="10.5" r="1.4" fill="#7C3AED"/></svg>
+              </button>
               <button onClick={() => setPanel(panel === 'profile' ? '' : 'profile')} className="flex flex-col items-center cursor-pointer">
                 <span className="w-11 h-11 rounded-full bg-[#3B1230] border-2 border-[#FFC93C] flex items-center justify-center font-black">{me.slice(0, 1) || '؟'}</span>
                 <span className="text-[11px] font-black max-w-[64px] truncate">{me}</span>
               </button>
-              <button onClick={() => setPanel(panel === 'chat' ? '' : 'chat')} className="text-2xl cursor-pointer" aria-label="رسائل">💬</button>
-              <div className="flex-1 bg-black/60 rounded-full px-3 py-2.5 text-center">
-                <span className="text-xs font-bold text-white/60">نوع اللعبة </span>
+              <div className="flex-1 bg-black/60 rounded-full px-3 py-2.5 text-center min-w-0">
+                <span className="text-xs font-bold text-white/85">نوع اللعبة </span>
                 <span className="font-black text-[#FFC93C]">{kindLabel}{g.mult > 1 ? ` · دبل ×${g.mult}${g.closed ? ' مقفول' : ''}` : ''}{g.qahwa ? ' · قهوة' : ''}</span>
               </div>
+              <button onClick={() => setPanel(panel === 'qaid' ? '' : 'qaid')}
+                className="px-5 py-3 rounded-full bg-gradient-to-b from-[#FFE082] to-[#F5A623] text-[#17233B] font-black text-lg border-[3px] border-black cursor-pointer">قيد</button>
               <button onClick={() => {
-                  if (g.phase === 'bid1' || g.phase === 'bid2' || g.phase === 'double') showToast('لا يمكنك التقييد الآن!')
-                  else setPanel(panel === 'qaid' ? '' : 'qaid')
+                  if (g.can_sawa) { feedback('win'); call(`/baloot/${st.code}/sawa`, { name: me }) }
+                  else { feedback('error'); showToast(g.sawa_reason || 'لا تستطيع القيام بالسوا الآن!') }
                 }}
-                className="px-6 py-3 rounded-full bg-gradient-to-b from-[#FFE082] to-[#F5A623] text-[#17233B] font-black text-lg border-[3px] border-black cursor-pointer">قيد</button>
-              <button onClick={() => call(`/baloot/${st.code}/sawa`, { name: me })}
-                className={`px-6 py-3 rounded-full font-black text-lg border-[3px] border-black cursor-pointer ${g.can_sawa ? 'bg-[#22C55E] text-white' : 'bg-[#4B5563] text-white/70'}`}>سوا</button>
+                className={`px-5 py-3 rounded-full font-black text-lg border-[3px] border-black cursor-pointer ${g.can_sawa ? 'bg-[#22C55E] text-white baloot-ring' : 'bg-[#4B5563] text-white/85'}`}>سوا</button>
             </div>
+            {g.phase === 'play' && !g.can_sawa && g.turn === mySeat && !g.trick?.length && (
+              <p className="text-center text-xs font-bold text-white/85">السوا: {g.sawa_reason}</p>
+            )}
             {panel === 'qaid' && (
-              <div className="bg-white text-[#17233B] rounded-3xl p-4 space-y-2">
-                <p className="font-black text-lg">القيد — نوع القيد: قاطع نحو {st.target}</p>
+              <div className="baloot-drawer bg-white text-[#17233B] rounded-3xl p-4 space-y-3">
+                <p className="font-black text-lg">القيد: اعترض على أكلة ونراجعها لك</p>
+                <p className="font-bold text-sm">نوع القيد: قاطع نحو {st.target}. اختر أكلة مكتملة، ونتحقق من اتباع النوع والفائز والأبناط ونعطيك حكمًا مفسّرًا.</p>
+                {!!g.tricks?.length ? (
+                  <div className="space-y-2">
+                    {g.tricks.map((tr: any, i: number) => (
+                      <div key={i} className="flex items-center gap-2 bg-[#FFF7E0] rounded-2xl p-2" dir="ltr">
+                        <span className="font-black text-sm" dir="rtl">أكلة {i + 1}</span>
+                        <span className="flex -space-x-2">{tr.plays.map((p: any) => (
+                          <PlayingCard key={p.seat} c={p.card} mini win={tr.winner === p.seat} />
+                        ))}</span>
+                        <span className="flex-1 text-xs font-black" dir="rtl">{st.seats[tr.winner]} · {tr.points} أبناط</span>
+                        <button onClick={() => { feedback('bid'); call(`/baloot/${st.code}/qaid`, { name: me, trick_index: i }) }}
+                          className="px-3 py-2 rounded-full bg-[#C81E3A] text-white font-black text-sm border-2 border-black cursor-pointer" dir="rtl">اعترض</button>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="font-bold">ما اكتملت أكلة بعد، القيد يفتح بعد أول أكلة.</p>}
+                {(g.qaid_log || []).slice(-3).map((q: any, i: number) => (
+                  <p key={i} className={`font-black text-sm rounded-2xl p-2.5 ${q.upheld ? 'bg-[#FEE2E2]' : 'bg-[#DCFCE7]'}`}>
+                    {q.name} اعترض على أكلة {q.trick}: {q.verdict}</p>
+                ))}
                 <table className="w-full font-black text-center">
                   <thead><tr><th>الجولة</th><th>النوع</th><th>نحن</th><th>لهم</th><th>المجموع</th></tr></thead>
                   <tbody>
@@ -630,23 +889,27 @@ export default function Baloot() {
                   </tbody>
                 </table>
                 {g.deck_hash && <p className="font-bold text-xs break-all">عدالة الخلط: بصمة التوزيعة قبل اللعب {g.deck_hash.slice(0, 16)}…{g.deck_proof ? ` وكُشفت البذرة بعد الجولة للتحقق (${String(g.deck_proof.seed).slice(0, 12)}…)` : ' وتُكشف البذرة بعد انتهاء الجولة'}</p>}
-                {!!g.tricks?.length && <p className="font-bold text-sm">نشرة الأكلات: {g.tricks.map((t: any, i: number) =>
-                  `${i + 1}: ${st.seats[t.winner]} (${t.points})`).join(' · ')}</p>}
               </div>
             )}
 
             {!!st.gifts?.length && <p className="text-center font-black text-[#FFC93C]">{st.gifts.slice(-1).map((x: any) => `${x.gift} هدية من ${x.name} إلى ${st.seats[x.to_seat]}`)}</p>}
             {g.result && (g.phase === 'round_end' || st.phase === 'finished') && (
-              <div className="bg-white text-[#17233B] rounded-3xl p-4 text-center space-y-2">
+              <div className="baloot-drawer bg-white text-[#17233B] rounded-3xl p-4 text-center space-y-2">
                 <p className="text-2xl font-black">{st.phase === 'finished'
                   ? (st.winner === myTeam ? '🏆 فزتم بالصكة!' : 'خسرتم الصكة، الثأر قريب')
                   : 'انتهت الجولة'}</p>
                 <p className="font-black text-lg">{g.result.why.includes('كبوت') ? '🎉 ' : ''}{g.result.why}</p>
-                <p className="font-bold">أبناط نحن {g.result.abnat[myTeam]} · لهم {g.result.abnat[1 - myTeam]}
-                  {' '}· مشاريع {g.result.proj[myTeam]}-{g.result.proj[1 - myTeam]}
-                  {' '}· بلوت {g.result.baloot[myTeam]}-{g.result.baloot[1 - myTeam]}</p>
-                <p className="text-xl font-black">نقاط الجولة: نحن {g.result.points[myTeam]} · لهم {g.result.points[1 - myTeam]}</p>
-                <p className="font-black">المجموع نحو {st.target}: {st.scores[myTeam]} - {st.scores[1 - myTeam]}</p>
+                <p className="font-bold">المشتري {st.seats[g.result.buyer]} · {g.result.sun ? 'صن' : 'حكم ' + SUIT_AR[g.result.trump]}{g.result.mult > 1 ? ` · دبل ×${g.result.mult}` : ''} · أكلات {g.tricks_won[myTeam]}-{g.tricks_won[1 - myTeam]}</p>
+                <table className="w-full font-black text-center">
+                  <thead><tr><th className="text-right">البند</th><th>نحن</th><th>لهم</th></tr></thead>
+                  <tbody>
+                    <tr className="border-t"><td className="text-right">الأبناط</td><td>{g.result.abnat[myTeam]}</td><td>{g.result.abnat[1 - myTeam]}</td></tr>
+                    <tr className="border-t"><td className="text-right">المشاريع</td><td>{g.result.proj[myTeam]}</td><td>{g.result.proj[1 - myTeam]}</td></tr>
+                    <tr className="border-t"><td className="text-right">البلوت</td><td>{g.result.baloot[myTeam]}</td><td>{g.result.baloot[1 - myTeam]}</td></tr>
+                    <tr className="border-t text-lg"><td className="text-right">نقاط الجولة</td><td>{g.result.points[myTeam]}</td><td>{g.result.points[1 - myTeam]}</td></tr>
+                    <tr className="border-t bg-[#FFF7E0]"><td className="text-right">المجموع نحو {st.target}</td><td>{st.scores[myTeam]}</td><td>{st.scores[1 - myTeam]}</td></tr>
+                  </tbody>
+                </table>
                 {st.phase !== 'finished'
                   ? <button onClick={() => call(`/baloot/${st.code}/next`, { name: me })}
                       className="w-full py-3.5 rounded-full bg-[#22C55E] text-white font-black text-lg cursor-pointer">الجولة التالية</button>
@@ -662,7 +925,7 @@ export default function Baloot() {
         )}
       </div>
       {toast && (
-        <div className="fixed inset-x-4 top-1/3 z-50 bg-[#1F2937]/95 border border-white/20 rounded-3xl py-5 px-4 text-center font-black text-lg shadow-2xl">
+        <div className="fixed inset-x-4 top-1/3 z-50 bg-[#26314A]/95 border border-white/20 rounded-3xl py-5 px-4 text-center font-black text-lg shadow-2xl">
           {toast}
         </div>
       )}
