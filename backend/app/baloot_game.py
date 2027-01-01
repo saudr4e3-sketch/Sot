@@ -205,7 +205,8 @@ def new_room(name, mode, level="normal", speed="normal"):
 
 
 def bot_delay(room):
-    return {"slow": 1.8, "normal": 1.1, "fast": 0.55}.get(room.get("speed","normal"), 1.1)
+    base = {"slow": 1.8, "normal": 1.1, "fast": 0.55}.get(room.get("speed","normal"), 1.1)
+    return base + random.uniform(0, 0.7)  # فاصل بشري متغير
 
 def deal(room):
     deck = [card(s, r) for s in SUITS for r in RANKS]

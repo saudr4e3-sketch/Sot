@@ -201,7 +201,8 @@ export default function Baloot() {
     const p = plays.find((x: any) => x.seat === seat)
     if (!p) return <div className="w-14 h-20" />
     const win = !g?.trick?.length && g?.last_trick?.winner === seat
-    return <PlayingCard c={p.card} small win={win} />
+    const tilt = ((seat - mySeat + 4) % 4) * 4 - 6
+    return <div style={{ transform: `rotate(${tilt}deg)` }}><PlayingCard c={p.card} small win={win} /></div>
   }
 
   if (!st) return (
@@ -459,7 +460,7 @@ export default function Baloot() {
             <div className="flex justify-center -space-x-3 overflow-x-auto py-1" dir="ltr">
               {(g.my_hand || []).map((c: any) => {
                 const legal = (g.legal || []).includes(c.suit + c.rank)
-                return <PlayingCard key={c.suit + c.rank} c={c} legal={legal} win={selected === c.suit + c.rank}
+                return <PlayingCard key={c.suit + c.rank} c={c} legal={legal} win={selected === c.suit + c.rank || (g.trump && c.suit === g.trump && !legal)}
                   dim={g.phase === 'play' && g.turn === mySeat && !legal}
                   onClick={legal ? () => playCard(c) : undefined} deal={g.my_hand.indexOf(c) + 1} />
               })}
