@@ -207,3 +207,76 @@ class BalootFixes(unittest.TestCase):
         room['scores'] = [120, 40] if room['g']['buyer'] % 2 == 0 else [40, 120]
         acts = double_actions(room, room['g']['turn'])
         self.assertIn('بس', acts); self.assertIn('دبل', acts)
+
+class BalootComprehensiveReport(unittest.TestCase):
+    def test_hidden_undeclared_projects_and_ashkal(self):
+        from app import baloot_game as bg
+        room = bg.new_room("سعود", "bots", "hard", "fast"); bg.deal(room); g = room["g"]
+        # أشكل: القائل مشتري صن وخويه يستلم المكشوفة
+        g["upcard"] = bg.card("♥", "10"); g["turn"] = room["dealer"]
+        self.assertIn("أشكل", bg.bid_actions(room, room["dealer"]))
+        bg.apply_bid(room, room["dealer"], "أشكل")
+        self.assertEqual(g["buyer"], room["dealer"])
+        self.assertEqual(g["upcard_seat"], bg.partner(room["dealer"]))
+        self.assertIn(bg.card("♥", "10"), g["hands"][bg.partner(room["dealer"])])
+        self.assertTrue(all(len(h) == 8 for h in g["hands"]))
+        # مشاريع غير معلنة لا تظهر حتى بعد أول أكلة؛ المعلنة تظهر بعد الكشف
+        g["projects"] = {str(i): [{"name": "سرا", "points": 4, "cards": [bg.card("♠", "7")], "rank_key": 3, "top": 5}] for i in range(4)}
+        g["declared"] = [1]; g["proj_revealed"] = True; g["phase"] = "play"
+        visible = bg.state(room, room["seats"][0])["g"]["projects"]
+        self.assertEqual(list(visible), ["1"])
+
+    def test_double_tri_four_qahwa_and_pause_preserves_time(self):
+        import time
+        from app import baloot_game as bg
+        room = bg.new_room("سعود", "bots", "hard", "fast"); bg.deal(room); g = room["g"]
+        buyer = g["turn"]; bg.apply_bid(room, buyer, "حكم")
+        for _ in range(3): bg.apply_bid(room, g["turn"], "بس")
+        self.assertEqual(g["phase"], "double")
+        doubler = g["turn"]; self.assertIn("دبل مقفول", bg.bid_actions(room, doubler))
+        bg.apply_bid(room, doubler, "دبل مقفول")
+        self.assertEqual((g["mult"], g["closed"], g["turn"]), (2, True, buyer))
+        bg.apply_bid(room, buyer, "ثري")
+        self.assertEqual((g["mult"], g["closed"], g["turn"]), (3, False, doubler))
+        bg.apply_bid(room, doubler, "فور مقفول")
+        self.assertEqual((g["mult"], g["closed"], g["turn"]), (4, True, buyer))
+        bg.apply_bid(room, buyer, "قهوة")
+        self.assertEqual((g["phase"], g["qahwa"], g["closed"]), ("play", True, False))
+        g["deadline"] = time.time() + 17
+        bg.set_paused(room, True, "panel:سعود"); bg.set_paused(room, True, "manual")
+        bg.set_paused(room, False, "panel:سعود")
+        self.assertTrue(room["paused"])
+        bg.set_paused(room, False, "manual")
+        self.assertFalse(room["paused"]); self.assertGreater(g["deadline"] - time.time(), 15)
+
+    def test_all_modes_room_seats_leave_and_signals(self):
+        import asyncio
+        from app import baloot_game as bg
+        for mode in ("bots", "single", "normal", "daily", "tournament"):
+            room = bg.new_room("سعود", mode, "normal", "fast", public=(mode == "tournament"))
+            bg.ROOMS[room["code"]] = room
+            bg.deal(room); self.assertEqual(room["phase"], "playing", mode)
+            self.assertTrue(all(len(h) == 5 for h in room["g"]["hands"]), mode)
+        room = bg.new_room("مضيف", "room"); bg.ROOMS[room["code"]] = room
+        asyncio.run(bg.join(bg.JoinIn(code=room["code"], name="صديق")))
+        self.assertEqual(room["seats"][2], "صديق")  # أول صديق شريك المضيف
+        asyncio.run(bg.join(bg.JoinIn(code=room["code"], name="خصم")))
+        self.assertEqual(room["seats"][1], "خصم")
+        with self.assertRaises(Exception):
+            asyncio.run(bg.choose_seat(room["code"], bg.SeatIn(name="مضيف", seat=1)))
+        bg.deal(room)
+        with self.assertRaises(Exception):
+            asyncio.run(bg.chat(room["code"], bg.ChatIn(name="مضيف", text="سرا عندي وغذني")))
+        out = asyncio.run(bg.leave(room["code"], bg.NameIn(name="صديق")))
+        self.assertTrue(out["data"]["left"]); self.assertTrue(room["bots"][2])
+
+    def test_profile_missions_badges_gifts_real(self):
+        import asyncio
+        from app import baloot_game as bg
+        bg.PROFILES.pop("لاعب-تقرير", None); bg.PROFILES.pop("خوي-تقرير", None)
+        room = bg.new_room("لاعب-تقرير", "bots"); bg.ROOMS[room["code"]] = room; bg.deal(room)
+        room["seats"][2] = "خوي-تقرير"; room["bots"][2] = False
+        asyncio.run(bg.chat(room["code"], bg.ChatIn(name="لاعب-تقرير", text="🎁", to_seat=2)))
+        sender = bg._profile_view("لاعب-تقرير"); recipient = bg._profile_view("خوي-تقرير")
+        self.assertEqual(sender["gifts_sent"], 1); self.assertEqual(recipient["gifts_received"], 1)
+        self.assertTrue(next(m for m in sender["missions"] if m["id"] == "gift")["done"])

@@ -23,20 +23,15 @@ TURN_SEC = 25
 def turn_sec(room):
     return {"fast": 20, "normal": 25, "slow": 30}.get(room.get("speed", "normal"), 25)
 BOTS = ["خويّك البوت", "خصم البوت ١", "خصم البوت ٢"]
-QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "ما تعرف تلعب؟",
-         "دقّها", "احفظ الحكم", "غذّ خويك", "مشروعك قوي", "القيد عندي", "جولة نظيفة", "الثأر قريب", "خلّصنا",
-         "يا سلام", "وش ذا اللعب", "أكلك جاي", "لا تدبّل", "دبّلها", "صنها يا وحش", "حكمك قوي", "أشكلها",
-         "بس بس", "ولا عندي", "سرا عندي", "خمسين", "مية يا جماعة", "بلوت", "كبوت قرب", "سوااا",
-         "قهوة؟", "ثري عليك", "فور", "مقفول", "افتح الحكم", "العب إكتك", "عشرتك وين", "ولد الحكم عندي",
-         "تسعة الحكم", "قصّها", "ارم خفيف", "غذّني", "أنا ماسك", "خويّك يفهم", "لعبة نظيفة", "إعادة؟",
-         "أول بأول", "ثاني على طول", "ولا ثاني", "حكم ثاني؟", "صن ولا حكم", "يدي قوية", "يدي خفيفة",
-         "عندي مشروع", "ما عندي شي", "احسبها زين", "لا تستعجل", "العب على المضمون", "خاطر فيها",
-         "أكلك مضمونة", "قصّيتك", "دقّيت عليك", "حكمك راح", "إكتي ماسكة", "عشرتي جاهزة",
-         "شايب الحكم", "بنت الحكم", "الولد عندي", "التسعة عندي", "رميت الثقيل", "خفف عليّ",
-         "خويّي فاهم", "شراكة ذهب", "فريقنا نار", "رجعنا بالصكة", "قربنا من ١٥٢", "لا يروح عليك",
-         "ركّز يا بطل", "لعبة محنكين", "مجلسنا عامر", "قهوتك علينا", "كفو يا وحش", "ما قصّرت",
-         "العبها صح", "آخر أكلة تحسم", "نقطة بنقطة", "الصكة طويلة", "لا ترمي الحكم", "افتح لي نوع",
-         "سكّر النوع", "أنا أقصّ", "أنت تقصّ", "غذّي الثقيل", "ارم العشرة", "احفظ الإكة"]
+QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "لعب نظيف",
+         "جولة نظيفة", "الثأر قريب", "خلّصنا", "يا سلام", "وش ذا اللعب", "لعبة محنكين", "مجلسنا عامر",
+         "قهوتك علينا", "كفو يا وحش", "ما قصّرت", "العبها صح", "نقطة بنقطة", "الصكة طويلة", "ركّز يا بطل",
+         "شراكة ذهب", "فريقنا نار", "رجعنا بالصكة", "قربنا من ١٥٢", "لا تستعجل", "احسبها زين", "إعادة؟",
+         "أول بأول", "ثاني على طول", "صن ولا حكم", "لعبة نظيفة", "خويّي فاهم", "آخر أكلة تحسم",
+         "أكلك جاي", "مشروعك قوي", "القيد عندي", "وش هالحنكة", "طاولة نار", "جولة للتاريخ",
+         "لا ترحم", "شد حيلك", "العب على المضمون", "خاطر فيها", "لعبة كبيرة", "مجلس المحنكين",
+         "يا هلا بالشلة", "صكة ما تنسى", "العب وخل الباقي عليّ", "ثقة كبيرة", "ما يهزنا شي",
+         "الجو حامي", "نار يا حبيبي", "كفو الشلة", "لعبتك حلوة", "خصم محترم", "جولة ممتعة"]
 # بوتات بشخصيات: اسم وأسلوب شراء/لعب يظهر باللوبي
 BOT_POOL = [
     ("خويّك البوت", "متوازن يغذّي خويه"), ("صقر المجلس", "جريء بالصن"), ("أبو حكم", "يحب الحكم الطويل"),
@@ -236,6 +231,8 @@ class JoinIn(BaseModel):
     code: str = Field(max_length=8); name: str = Field(max_length=40)
 class NameIn(BaseModel):
     name: str = Field(max_length=40)
+    paused: bool | None = None
+    reason: str = Field(default="manual", max_length=40)
 class BidIn(BaseModel):
     name: str = Field(max_length=40); action: str = Field(max_length=20); suit: str = ""
 class PlayIn(BaseModel):
@@ -258,7 +255,7 @@ def new_room(name, mode, level="normal", speed="normal", public=False, table_nam
             "created_at": time.time(), "ready": [False] * 4, "spectators": [], "gifts": [],
             "rematch": [], "presence": {},
             "phase": "lobby", "scores": [0, 0], "dealer": 3, "round_no": 0,
-            "history": [], "chat": [], "paused": False, "g": None, "winner": None,
+            "history": [], "chat": [], "paused": False, "pause_reasons": [], "pause_remaining": None, "g": None, "winner": None,
             "stats": {"rounds": 0, "projects": 0, "sakkah": [], "kaboot": 0, "sawa": 0, "doubles": 0}}
 
 
@@ -290,14 +287,16 @@ def deal(room):
     room["round_no"] += 1
 
 
-def finish_bidding(room, buyer, trump, sun):
+def finish_bidding(room, buyer, trump, sun, upcard_seat=None):
     g = room["g"]
     g["buyer"], g["trump"], g["sun"] = buyer, trump, sun
-    rest = g["rest"][1:]  # بعد ورقة المشترى ١١ ورقة: المشتري +٢ والباقون +٣
-    g["hands"][buyer].append(g["upcard"])
+    upcard_seat = buyer if upcard_seat is None else upcard_seat
+    g["upcard_seat"] = upcard_seat
+    rest = g["rest"][1:]  # بعد ورقة المشترى ١١ ورقة: مستلم المكشوفة +٢ والباقون +٣
+    g["hands"][upcard_seat].append(g["upcard"])
     idx = 0
     for seat in range(4):
-        n = 2 if seat == buyer else 3
+        n = 2 if seat == upcard_seat else 3
         g["hands"][seat] += rest[idx:idx + n]; idx += n
     for seat in range(4):
         g["hands"][seat] = sort_hand(g["hands"][seat], trump)
@@ -319,7 +318,8 @@ def bid_actions(room, seat):
         acts = ["بس"]
         if g["buyer"] is None: acts.append("حكم")
         acts.append("صن")
-        if seat in (room["dealer"], (room["dealer"] - 1) % 4) and g["upcard"]["rank"] != "A" and g["buyer"] is None:
+        if (seat in (room["dealer"], (room["dealer"] - 1) % 4) and g["upcard"]["rank"] != "A"
+                and (g["buyer"] is None or team(g["buyer"]) != team(seat))):
             acts.append("أشكل")
         return acts
     if g["phase"] == "bid2":
@@ -356,8 +356,9 @@ def apply_bid(room, seat, action, suit=""):
             g["bid_log"].append(f"{name}: صن")
             finish_bidding(room, seat, None, True); return
         if action == "أشكل":
-            g["bid_log"].append(f"{name}: أشكل لخويه")
-            finish_bidding(room, partner(seat), None, True); return
+            g["bid_log"].append(f"{name}: أشكل صن، والمكشوفة لخويه {room['seats'][partner(seat)]}")
+            # القائل هو المشتري في الحساب والدبل، وخويه يستلم المكشوفة
+            finish_bidding(room, seat, None, True, upcard_seat=partner(seat)); return
         if action == "حكم" and g["phase"] == "bid1":
             g["buyer"] = seat; g["trump"] = g["upcard"]["suit"]
             g["bid_log"].append(f"{name}: حكم {SUIT_AR[g['trump']]}")
@@ -393,6 +394,8 @@ def apply_bid(room, seat, action, suit=""):
         g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room)
         return
     if g["phase"] == "double":
+        if action not in double_actions(room, seat):
+            _err("هالحركة مو متاحة لك في مرحلة الدبل الحالية")
         stage = g["double_stage"]
         if action == "بس":
             start_play(room); return
@@ -560,6 +563,32 @@ def finish_round(room, sawa_seat=None):
     room["history"].append({"round": room["round_no"], "points": pts,
                             "scores": list(room["scores"]), "why": why,
                             "kind": "صن" if g["sun"] else "حكم " + SUIT_AR[g["trump"]]})
+    if not g.get("profile_recorded"):
+        g["profile_recorded"] = True
+        for seat, pname in enumerate(room["seats"]):
+            if not pname or room["bots"][seat]: continue
+            pr = _profile(pname); won_round = pts[team(seat)] > pts[1-team(seat)]
+            pr["rounds"] += 1
+            declared_projects = len(g["projects"].get(str(seat), [])) if seat in declared else 0
+            pr["projects"] += declared_projects
+            if declared_projects: _mission_event(pname, "project")
+            if seat in g.get("baloot_declared", []):
+                pr["baloot"] += 1; _mission_event(pname, "baloot")
+            if won_round:
+                pr["round_wins"] += 1; pr["round_streak"] += 1
+                pr["best_round_streak"] = max(pr["best_round_streak"], pr["round_streak"])
+                _mission_event(pname, "win")
+                if pr["round_streak"] >= 2: _mission_event(pname, "streak")
+                if g["sun"]: pr["sun_wins"] += 1; _mission_event(pname, "sun")
+                else: pr["trump_wins"] += 1; _mission_event(pname, "trump")
+                if g["mult"] > 1: pr["doubles_won"] += 1; _mission_event(pname, "double")
+                if g["tricks_won"][team(seat)] == 8:
+                    pr["kaboot"] += 1; _mission_event(pname, "kaboot")
+            else:
+                pr["round_streak"] = 0
+            if sawa_seat == seat:
+                pr["sawa"] += 1; _mission_event(pname, "sawa")
+        _save_rooms("baloot_profiles", PROFILES)
     g["phase"] = "round_end"
     if g["qahwa"]:
         room["winner"] = team(g["buyer"]) if pts[team(g["buyer"])] > 0 else 1 - team(g["buyer"])
@@ -701,9 +730,45 @@ def hint(room, seat):
 
 
 def _profile(name):
-    return PROFILES.setdefault(name, {"name": name, "played": 0, "won": 0, "rounds": 0,
+    pr = PROFILES.setdefault(name, {"name": name, "played": 0, "won": 0, "rounds": 0,
         "projects": 0, "kaboot": 0, "sawa": 0, "rating": 1000, "streak": 0,
         "best_streak": 0, "gifts": 0, "daily": "", "last": 0})
+    for k, v in {"gifts_sent": 0, "gifts_received": pr.get("gifts", 0), "doubles_won": 0,
+                 "sun_wins": 0, "trump_wins": 0, "baloot": 0, "round_wins": 0,
+                 "round_streak": 0, "best_round_streak": 0, "mission_date": "",
+                 "mission_counts": {}}.items():
+        pr.setdefault(k, v)
+    return pr
+
+def _mission_event(name, event, amount=1):
+    if not name: return
+    pr = _profile(name); today = time.strftime("%Y-%m-%d")
+    if pr.get("mission_date") != today:
+        pr["mission_date"] = today; pr["mission_counts"] = {}
+    pr["mission_counts"][event] = pr["mission_counts"].get(event, 0) + amount
+    _save_rooms("baloot_profiles", PROFILES)
+
+def _missions_view(pr):
+    counts = pr.get("mission_counts", {}) if pr.get("mission_date") == time.strftime("%Y-%m-%d") else {}
+    return [{**m, "progress": min(1, counts.get(m["id"], 0)), "target": 1,
+             "done": counts.get(m["id"], 0) >= 1} for m in MISSIONS]
+
+def _badges_view(pr):
+    checks = [pr.get("played",0)>=1, pr.get("played",0)>=3, pr.get("won",0)>=1, pr.get("won",0)>=5,
+              pr.get("projects",0)>=5, pr.get("kaboot",0)>=1, pr.get("sawa",0)>=1, pr.get("doubles_won",0)>=1,
+              bool(pr.get("daily")), pr.get("mission_counts",{}).get("friend",0)>=1, pr.get("rating",1000)>=1050,
+              pr.get("best_streak",0)>=3, pr.get("sun_wins",0)>=1, pr.get("trump_wins",0)>=1,
+              pr.get("baloot",0)>=1, pr.get("mission_counts",{}).get("qaid",0)>=1,
+              pr.get("mission_counts",{}).get("public",0)>=1, pr.get("mission_counts",{}).get("rematch",0)>=1,
+              pr.get("won",0)>=3, pr.get("trump_wins",0)>=3, pr.get("rounds",0)>=10, pr.get("round_wins",0)>=5,
+              pr.get("played",0)>=10, pr.get("mission_counts",{}).get("qaid",0)>=3]
+    return [b for b, ok in zip(BADGES, checks) if ok]
+
+def _profile_view(name):
+    pr = dict(_profile(name)); pr["level"] = 1 + pr.get("played", 0) // 3
+    pr["missions"] = _missions_view(pr); pr["badges"] = _badges_view(pr)
+    pr["gifts"] = pr.get("gifts_received", 0)
+    return pr
 
 def _record_profiles(room):
     if room.get("recorded"): return
@@ -712,10 +777,6 @@ def _record_profiles(room):
         if not name or room["bots"][seat]: continue
         pr = _profile(name); won = room["winner"] == team(seat)
         pr["played"] += 1; pr["won"] += 1 if won else 0
-        pr["rounds"] += room["stats"].get("rounds", 0)
-        pr["projects"] += sum(len(room["g"]["projects"].get(str(seat), [])) for _ in [0]) if room.get("g") else 0
-        pr["kaboot"] += room["stats"].get("kaboot", 0) if won else 0
-        pr["sawa"] += room["stats"].get("sawa", 0) if won else 0
         pr["streak"] = pr["streak"] + 1 if won else 0
         pr["best_streak"] = max(pr["best_streak"], pr["streak"])
         pr["rating"] = max(100, pr["rating"] + (18 if won else -12))
@@ -752,14 +813,14 @@ def state(room, name=""):
             "winner": room["winner"], "my_seat": my_seat, "target": room.get("target", TARGET),
             "public": room.get("public", False), "table_name": room.get("table_name", "طاولة بلوت"),
             "ready": room.get("ready", [False] * 4), "spectators": room.get("spectators", []),
-            "gifts": room.get("gifts", [])[-12:], "rematch": room.get("rematch", []),
+            "gifts": room.get("gifts", [])[-12:], "rematch": room.get("rematch", []), "pause_reasons": room.get("pause_reasons", []),
             "presence": room.get("presence", {}), "server_now": time.time(),
             "quick": QUICK, "emotes": EMOTES, "missions": MISSIONS, "badges": BADGES,
             "bot_styles": {n: st for n, st in BOT_POOL}, "gift_options": GIFTS, "stats": room["stats"], "level": room.get("level","normal"), "speed": room.get("speed","normal")}
     if g:
         data["g"] = {
             "phase": g["phase"], "turn": g["turn"], "upcard": g["upcard"] if g["phase"] in ("bid1", "bid2") else None,
-            "buyer": g["buyer"], "trump": g["trump"], "sun": g["sun"], "mult": g["mult"],
+            "buyer": g["buyer"], "upcard_seat": g.get("upcard_seat", g["buyer"]), "trump": g["trump"], "sun": g["sun"], "mult": g["mult"], "double_stage": g.get("double_stage", 0),
             "closed": g["closed"], "qahwa": g["qahwa"], "bid_log": g["bid_log"][-10:], "bid_events": g.get("bid_events", [])[-12:],
             "trick": g["trick"], "last_trick": g["last_trick"], "tricks": g["tricks"],
             "abnat": g["abnat"], "tricks_won": g["tricks_won"], "result": g["result"], "sawa_by": g.get("sawa_by"),
@@ -772,8 +833,11 @@ def state(room, name=""):
             "can_sawa": can_sawa(room, my_seat) if my_seat is not None else False,
             "sawa_reason": sawa_reason(room, my_seat) if my_seat is not None else "أنت مشاهد",
             "qaid_log": room.get("qaid_log", [])[-8:],
+            # لا تُكشف مشاريع الخصوم/الشريك إلا إذا أُعلنت وحان وقت كشفها
             "projects": {s: [{"name": p["name"], "points": p["points"], "cards": p.get("cards", [])} for p in v]
-                         for s, v in g["projects"].items()} if g["proj_revealed"] or g["phase"] == "round_end" else {},
+                         for s, v in g["projects"].items() if int(s) in g.get("declared", [])}
+                        if g["proj_revealed"] or g["phase"] == "round_end" else {},
+            "baloot_seats": [s for s in g.get("baloot_declared", [])] if g["proj_revealed"] or g["phase"] == "round_end" else [],
             "my_projects": [{"name": p["name"], "points": p["points"], "cards": p.get("cards", [])} for p in g["projects"].get(str(my_seat), [])] if my_seat is not None else [],
             "my_baloot": bool(g["baloot"].get(str(my_seat))) if my_seat is not None else False,
             "declared": g.get("declared", []), "baloot_declared": g.get("baloot_declared", []),
@@ -801,6 +865,9 @@ async def create(body: CreateIn):
                 return {"success": True, "data": state(r, name)}  # إعادة إرسال لا تنشئ طاولة ثانية
     room = new_room(name, mode, level, speed, body.public, body.table_name, body.target)
     room["client_token"] = body.token
+    if mode == "daily": _mission_event(name, "daily")
+    if body.public or mode == "tournament": _mission_event(name, "public")
+    if mode == "room": _mission_event(name, "friend")
     ROOMS[room["code"]] = room
     if mode in ("bots", "single", "normal", "daily", "tournament"): deal(room)
     _save()
@@ -814,7 +881,11 @@ async def join(body: JoinIn):
     if name not in room["seats"]:
         empty = [i for i, s in enumerate(room["seats"]) if not s]
         if room["phase"] == "lobby" and empty:
-            room["seats"][empty[0]] = name; room["bots"][empty[0]] = False
+            host_seat = room["seats"].index(room["host"]) if room["host"] in room["seats"] else 0
+            preferred = [(host_seat + 2) % 4, (host_seat + 1) % 4, (host_seat + 3) % 4, host_seat]
+            seat = next(i for i in preferred if i in empty)  # أول صديق يجلس شريكًا للمضيف
+            room["seats"][seat] = name; room["bots"][seat] = False
+            _mission_event(name, "friend")
         elif name not in room.setdefault("spectators", []):
             room["spectators"].append(name)  # مشاهدة بلا كشف يد أحد
         _save()
@@ -835,8 +906,12 @@ async def choose_seat(code: str, body: SeatIn):
     room = _room(code); me = _seat(room, body.name.strip())
     if room["phase"] != "lobby": _err("اختيار الشريك قبل البدء بس")
     if body.seat not in range(4): _err("مقعد غير صحيح")
+    if body.seat != me and room["seats"][body.seat] and not room["bots"][body.seat]:
+        _err("المقعد مشغول بلاعب، اختر مقعدًا فارغًا أو بوتًا")
     room["seats"][me], room["seats"][body.seat] = room["seats"][body.seat], room["seats"][me]
     room["bots"][me], room["bots"][body.seat] = room["bots"][body.seat], room["bots"][me]
+    room.setdefault("ready", [False] * 4)[me] = False
+    room["ready"][body.seat] = False
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.post("/baloot/{code}/fill")
@@ -844,9 +919,12 @@ async def choose_seat(code: str, body: SeatIn):
 async def fill_bots(code: str, body: NameIn):
     room = _room(code)
     if body.name.strip() != room["host"]: raise HTTPException(403, "المضيف بس")
+    used = {s for s in room["seats"] if s}
+    pool = [n for n, _ in BOT_POOL if n not in used]
+    random.shuffle(pool)
     for i, s in enumerate(room["seats"]):
         if not s:
-            room["seats"][i] = BOTS[i - 1] if i else "بوت"; room["bots"][i] = True
+            room["seats"][i] = pool.pop() if pool else f"بوت {i + 1}"; room["bots"][i] = True
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.post("/baloot/{code}/start")
@@ -899,13 +977,53 @@ async def next_round(code: str, body: NameIn):
     deal(room); _save()
     return {"success": True, "data": state(room, body.name.strip())}
 
+def set_paused(room, paused, reason):
+    reasons = room.setdefault("pause_reasons", [])
+    was = bool(reasons)
+    if paused and reason not in reasons: reasons.append(reason)
+    if not paused and reason in reasons: reasons.remove(reason)
+    room["paused"] = bool(reasons)
+    g = room.get("g")
+    if g and room["paused"] and not was:
+        room["pause_remaining"] = [max(0, g.get("deadline", time.time()) - time.time()),
+                                   max(0, g.get("bot_due", time.time()) - time.time())]
+    if g and was and not room["paused"]:
+        left, bot_left = room.get("pause_remaining") or [turn_sec(room), bot_delay(room)]
+        g["deadline"] = time.time() + max(3, left); g["bot_due"] = time.time() + max(0.25, bot_left)
+        room["pause_remaining"] = None
+
 @router.post("/baloot/{code}/pause")
 @router.post("/api/baloot/{code}/pause")
 async def pause(code: str, body: NameIn):
     room = _room(code); _seat(room, body.name.strip())
-    room["paused"] = not room["paused"]
-    if room.get("g"): room["g"]["deadline"] = time.time() + turn_sec(room); room["g"]["bot_due"] = time.time() + bot_delay(room)
+    reason = (body.reason or "manual")[:40]
+    target = (reason not in room.get("pause_reasons", [])) if body.paused is None else body.paused
+    set_paused(room, target, reason)
     _save(); return {"success": True, "data": state(room, body.name.strip())}
+
+@router.post("/baloot/{code}/leave")
+@router.post("/api/baloot/{code}/leave")
+async def leave(code: str, body: NameIn):
+    room = _room(code); name = body.name.strip()
+    if name in room.get("spectators", []):
+        room["spectators"].remove(name)
+    elif name in room["seats"]:
+        seat = room["seats"].index(name)
+        room.get("presence", {}).pop(name, None)
+        room.setdefault("ready", [False] * 4)[seat] = False
+        if room["phase"] == "lobby":
+            room["seats"][seat] = None; room["bots"][seat] = False
+        else:
+            # يكمل بوت مكانه حتى لا تعلق الصكة على الشلة
+            room["seats"][seat] = f"{name} (بوت)"; room["bots"][seat] = True
+            if room.get("g"): room["g"]["bot_due"] = time.time() + 0.4
+        if room["host"] == name:
+            humans = [s for i, s in enumerate(room["seats"]) if s and not room["bots"][i]]
+            room["host"] = humans[0] if humans else (next((s for s in room["seats"] if s), name))
+    else:
+        raise HTTPException(403, "أنت مو على الطاولة")
+    _save(); data = state(room, ""); data["left"] = True; data["my_seat"] = None
+    return {"success": True, "data": data}
 
 @router.post("/baloot/{code}/chat")
 @router.post("/api/baloot/{code}/chat")
@@ -913,12 +1031,27 @@ async def chat(code: str, body: ChatIn):
     room = _room(code); seat = _seat(room, body.name.strip())
     text = " ".join(body.text.strip().split())[:80]
     if not text: _err("اكتب رسالة")
+    g = room.get("g")
+    if g and g["phase"] in ("bid1", "bid2", "double", "play"):
+        import re as _re
+        signal = _re.search(r"(سرا|خمسين|مية|أربعمية|بلوت).{0,8}(عندي|معي)|"
+                            r"(ولد|تسعة|شايب|بنت|إكة|عشرة).{0,8}(الحكم|عندي|معي)|"
+                            r"(غذّ?ني|غذّ? خوي|احفظ الحكم|دقّ?ها|قصّ?ها|العب إكتك|عشرتك|يدي (قوية|خفيفة)|"
+                            r"عندي (حكم|صن|مشروع)|ما عندي (حكم|شي))", text)
+        if signal:
+            _err("ممنوع الإشارة لورقك أو مشروعك أثناء اللعب، خلّها بعد الجولة")
     room["chat"].append({"seat": seat, "name": body.name.strip(), "text": text, "at": time.time()})
-    if text in GIFTS and 0 <= body.to_seat < 4:
+    if text in GIFTS and 0 <= body.to_seat < 4 and body.to_seat != seat:
         room.setdefault("gifts", []).append({"from_seat": seat, "to_seat": body.to_seat,
             "gift": text, "name": body.name.strip(), "at": time.time()})
-        pr = _profile(room["seats"][body.to_seat]); pr["gifts"] = pr.get("gifts", 0) + 1
+        sender = _profile(body.name.strip()); sender["gifts_sent"] += 1
+        recipient_name = room["seats"][body.to_seat]
+        if recipient_name and not room["bots"][body.to_seat]:
+            pr = _profile(recipient_name); pr["gifts_received"] += 1; pr["gifts"] = pr["gifts_received"]
+        _mission_event(body.name.strip(), "gift")
         _save_rooms("baloot_profiles", PROFILES)
+    elif text in EMOTES:
+        _mission_event(body.name.strip(), "emotes")
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.get("/baloot/{code}/hint")
@@ -936,8 +1069,7 @@ async def lobby_tables():
 @router.get("/baloot/profile/{name}")
 @router.get("/api/baloot/profile/{name}")
 async def profile(name: str):
-    pr = dict(_profile(name.strip())); pr["level"] = 1 + pr.get("played", 0) // 3
-    return {"success": True, "data": {"profile": pr, "leaderboard": leaderboard()}}
+    return {"success": True, "data": {"profile": _profile_view(name.strip()), "leaderboard": leaderboard()}}
 
 @router.post("/baloot/{code}/ready")
 @router.post("/api/baloot/{code}/ready")
@@ -951,7 +1083,7 @@ async def ready(code: str, body: NameIn):
 async def rematch(code: str, body: NameIn):
     room = _room(code); seat = _seat(room, body.name.strip())
     votes = room.setdefault("rematch", [])
-    if seat not in votes: votes.append(seat)
+    if seat not in votes: votes.append(seat); _mission_event(body.name.strip(), "rematch")
     humans = [i for i in range(4) if not room["bots"][i] and room["seats"][i]]
     if room["phase"] == "finished" and all(i in votes for i in humans):
         room["scores"] = [0, 0]; room["history"] = []; room["winner"] = None
@@ -978,7 +1110,8 @@ async def declare(code: str, body: NameIn):
     room = _room(code); seat = _seat(room, body.name.strip()); g = room["g"]
     if not g or g["phase"] != "play" or len(g["tricks"]) != 0:
         _err("إعلان المشاريع مع أول ورقة بس")
-    if seat not in g.setdefault("declared", []): g["declared"].append(seat)
+    if seat not in g.setdefault("declared", []):
+        g["declared"].append(seat); _mission_event(body.name.strip(), "project")
     if g["baloot"].get(str(seat)) and seat not in g.setdefault("baloot_declared", []):
         g["baloot_declared"].append(seat)
     _save(); return {"success": True, "data": state(room, body.name.strip())}
@@ -1002,5 +1135,5 @@ class QaidIn(BaseModel):
 @router.post("/api/baloot/{code}/qaid")
 async def qaid(code: str, body: QaidIn):
     room = _room(code); seat = _seat(room, body.name.strip())
-    qaid_review(room, seat, body.trick_index); _save()
+    qaid_review(room, seat, body.trick_index); _mission_event(body.name.strip(), "qaid"); _save()
     return {"success": True, "data": state(room, body.name.strip())}
