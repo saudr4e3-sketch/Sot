@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 import SocialPresence from '@/components/SocialPresence'
 import GameArt from '@/components/GameArt'
 import FriendChat from '@/components/FriendChat'
+import { accountName, savedGuestName, ensureGuestName, clearAccountLocal } from '@/lib/identity'
 import {
   ChevronDown,
   TrendingUp,
@@ -97,17 +98,22 @@ export default function Home() {
   // حفظ اسم اللاعب: يرجع تلقائيًا عند بدء مباراة جديدة
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('mazad-player-name')
-      if (saved) setPlayer1Id(saved)
+      // ضيف نظيف: بلا توكن حساب لا تظهر أصدقاء/نادي/اسم جلسة سابقة
+      const acct = accountName()
+      setGuestName(savedGuestName())
+      if (acct) setPlayer1Id(acct)
       const savedOpp = localStorage.getItem('mazad-opponent-name')
-      if (savedOpp) setPlayer2Id(savedOpp)
-      const savedClub = localStorage.getItem('mzad-club')
-      if (savedClub) setClub(JSON.parse(savedClub))
-      if (localStorage.getItem('mzad-user')) setLoggedIn(true)
-      const savedFriends = localStorage.getItem('mzad-friends')
-      if (savedFriends) setFriends(JSON.parse(savedFriends))
+      if (acct && savedOpp) setPlayer2Id(savedOpp)
+      if (acct) {
+        const savedClub = localStorage.getItem('mzad-club')
+        if (savedClub) setClub(JSON.parse(savedClub))
+        setLoggedIn(true)
+        const sf = localStorage.getItem('mzad-friends')
+        if (sf) setFriends(JSON.parse(sf))
+      }
+      const savedFriends = acct ? localStorage.getItem('mzad-friends') : null
       // كاش الأصدقاء: القائمة تظهر فورًا من الجوال والجديد يلحق بالبث
-      const cachedUser = JSON.parse(localStorage.getItem('mzad-user') || '{}')?.name
+      const cachedUser = acct
       if (cachedUser) {
         const cachedSocial = localStorage.getItem(`sot-social:${String(cachedUser).toLowerCase()}`)
         if (cachedSocial) setSocial(JSON.parse(cachedSocial))
@@ -127,8 +133,8 @@ export default function Home() {
             .then((r) => r.json()).then((j) => {
               const d = j?.data
               if (!d) {
-                try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
-                setLoggedIn(false)
+                clearAccountLocal()
+                setLoggedIn(false); setFriends([]); setClub(null); setSocial(null); setProfile(null)
                 setError(j?.error?.message || 'انتهت جلستك، سجّل دخولك من جديد بنفس الاسم وكلمة المرور')
                 return
               }
@@ -251,8 +257,9 @@ export default function Home() {
   const handleLogin = () => authCall('login')
   const handleRegister = () => authCall('register')
   const handleLogout = () => {
-    try { localStorage.removeItem('mzad-user'); localStorage.removeItem('mzad-token') } catch { /* */ }
+    clearAccountLocal()
     setLoggedIn(false); setAuthToken(''); setProfile(null); setSocial(null)
+    setFriends([]); setClub(null); setGuestName(savedGuestName())
   }
   // الأصدقاء: ID وبحث وطلبات وإشعارات وحظر وخصوصية ودعوة غرفة بضغطة
   const socialCall = async (path: string, body: any = {}) => {
@@ -434,14 +441,12 @@ export default function Home() {
 
   const handleResetProfile = () => {
     try {
-      localStorage.removeItem('mazad-player-name')
       localStorage.removeItem('mazad-opponent-name')
-      localStorage.removeItem('mzad-user')
-      localStorage.removeItem('mzad-club')
+      clearAccountLocal()
     } catch { /* */ }
     setPlayer1Id('')
     setPlayer2Id('')
-    setClub(null)
+    setClub(null); setFriends([]); setSocial(null); setProfile(null); setGuestName(savedGuestName())
     setLoggedIn(false)
     setError('')
     setShowProfile(false)
@@ -449,11 +454,7 @@ export default function Home() {
 
   // أول شاشة: الألعاب والضيف قبل الحساب، والحساب لحفظ النقاط والأصدقاء
   if (!loggedIn) {
-    const guest = () => {
-      const n = guestName.trim() || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
-      try { localStorage.setItem('hanka-guest', n) } catch { /* */ }
-      return n
-    }
+    const guest = () => ensureGuestName(guestName)  // نفس الاسم المحفوظ في كل الألعاب
     const demo = (path: string) => { guest(); router.push(path) }
     const games = [
       { e: 'mazad', t: 'مزاد المحنكين', d: 'زايد على النجوم والمحاكاة تحسم', path: '/mazad', c: 'bg-[#FFC800]' },
@@ -782,12 +783,14 @@ export default function Home() {
                       </div>
                       {/* الشعار والاسم والإحصاءات من البروفايل فقط */}
                       <div className="space-y-3 pt-1">
-                        <p className="text-xs text-text-secondary font-bold">{club ? `فريقك: ${club.name}` : 'اختر شعار فريقك أفاتارًا لك'}</p>
+                        <p className="text-xs text-text-secondary font-bold">{club ? `فريقك: ${club.name} (اختياري)` : 'النادي اختياري تمامًا: اختر شعارًا أو العب بدون نادٍ'}</p>
                         <button type="button" onClick={() => setShowClubs((v) => !v)}
                           className="w-full py-2.5 rounded-full font-black bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5">
                           {showClubs ? 'سكّر الشعارات' : '🛡️ اختر شعار فريقك'}
                         </button>
-                        {showClubs && (
+                        {showClubs && (<>
+                          <button type="button" onClick={() => { setClub(null); try { localStorage.removeItem('mzad-club') } catch { /* */ } syncProfile(null, friends) }}
+                            className="w-full py-2 rounded-full font-black bg-white text-[#0B1E4B] border-[3px] border-[#06122E]">بدون نادٍ 🚫🛡️</button>
                           <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto p-1">
                             {CLUBS.map((c) => (
                               <button key={c.name} type="button" title={c.name} onClick={() => pickClub(c)}
@@ -798,7 +801,7 @@ export default function Home() {
                               </button>
                             ))}
                           </div>
-                        )}
+                        </>)}
                         {profile && (
                           <>
                             <div className="flex gap-2">

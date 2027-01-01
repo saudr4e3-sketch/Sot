@@ -1,4 +1,5 @@
 'use client'
+import { ensureGuestName, currentIdentity } from '@/lib/identity'
 
 import GameArt from '@/components/GameArt'
 import { useEffect, useRef, useState } from 'react'
@@ -34,8 +35,7 @@ export default function Tahneeka() {
 
   useEffect(() => {
     try {
-      const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '')
+      const saved = currentIdentity().name
       if (saved) setName(saved)
       const q = new URLSearchParams(window.location.search)
       if (q.get('code')) setJoinCode((q.get('code') || '').toUpperCase())
@@ -67,7 +67,7 @@ export default function Tahneeka() {
   }
 
   const create = (vsBot = false) => {
-    const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
+    const n = ensureGuestName(me)
     if (!me) setName(n)
     call('/tahneeka/create', { name: n, team_name: teamName, icon, color, vs_bot: vsBot })
   }

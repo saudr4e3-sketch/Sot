@@ -17,14 +17,28 @@ export function feedback(kind: 'buzz'|'correct'|'wrong'|'win'|'click'|'pick'|'co
     })
   } catch {}
 }
+// نقاط الضيف للجلسة الحالية فقط (sessionStorage): لا يرى نقاط جلسة سابقة.
+// نقاط الحساب محفوظة باسمه حتى لا تختلط بحساب آخر على نفس الجهاز.
+function pointsStore(): { store: Storage; pointsKey: string; awardedKey: string } {
+  try {
+    const acct = localStorage.getItem('mzad-token')
+      ? (JSON.parse(localStorage.getItem('mzad-user') || 'null')?.name || '') : ''
+    if (acct) return { store: localStorage, pointsKey: `hanka-session-points:${acct}`, awardedKey: `hanka-awarded:${acct}` }
+  } catch {}
+  return { store: sessionStorage, pointsKey: 'hanka-session-points:guest', awardedKey: 'hanka-awarded:guest' }
+}
+export function sessionPoints(): number {
+  try { const { store, pointsKey } = pointsStore(); return Number(store.getItem(pointsKey) || 0) } catch { return 0 }
+}
 export function addSessionPoints(n:number){
-  try{const v=Number(localStorage.getItem('hanka-session-points')||0)+n;localStorage.setItem('hanka-session-points',String(v));window.dispatchEvent(new Event('hanka-points'))}catch{}
+  try{const {store,pointsKey}=pointsStore();const v=Number(store.getItem(pointsKey)||0)+n;store.setItem(pointsKey,String(v));window.dispatchEvent(new Event('hanka-points'))}catch{}
 }
 export function awardSessionOnce(key: string, n: number) {
   try {
-    const seen = JSON.parse(localStorage.getItem('hanka-awarded') || '[]') as string[]
+    const { store, awardedKey } = pointsStore()
+    const seen = JSON.parse(store.getItem(awardedKey) || '[]') as string[]
     if (seen.includes(key)) return false
-    localStorage.setItem('hanka-awarded', JSON.stringify([...seen.slice(-199), key]))
+    store.setItem(awardedKey, JSON.stringify([...seen.slice(-199), key]))
     addSessionPoints(n); return true
   } catch { return false }
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import GameArt from '@/components/GameArt'
 import ArabicKeyboard, { type KeyboardMode } from '@/components/ArabicKeyboard'
+import { sessionPoints } from '@/lib/feedback'
 
 
 export default function PlatformChrome() {
@@ -21,6 +22,7 @@ export default function PlatformChrome() {
   const [isDisplay, setIsDisplay] = useState(false)
   const [path, setPath] = useState('/')
   const target = useRef<HTMLInputElement | null>(null)
+  const pathRef = useRef('/')
 
   useEffect(() => {
     setMuted(localStorage.getItem('hanka-muted') === '1')
@@ -28,7 +30,7 @@ export default function PlatformChrome() {
     setContrast(localStorage.getItem('hanka-contrast') === '1')
     setReduced(localStorage.getItem('hanka-reduced') === '1')
     setUrl(location.href); setPath(location.pathname); setIsDisplay(new URLSearchParams(location.search).get('view') === 'display')
-    const read = () => setPoints(Number(localStorage.getItem('hanka-session-points') || 0))
+    const read = () => setPoints(sessionPoints())
     read(); addEventListener('hanka-points', read)
     // كيبورد اللعبة فقط لحقول الإجابة: readonly + inputmode=none يقفل كيبورد الجهاز،
     // والضغط على الحقل يفتح كيبورد اللعبة تلقائياً. الاسم/الكود/الدخول/دردشة الأصدقاء طبيعية.
@@ -48,7 +50,7 @@ export default function PlatformChrome() {
       const el = e.target as HTMLInputElement
       if (el && el.tagName === 'INPUT' && el.dataset.gameKb) openFor(el)
     }
-    const auto = setInterval(() => { if (location.pathname !== '/' && !target.current) { const el=document.querySelector<HTMLInputElement>('input[data-game-kb]'); if (el) openFor(el) } }, 600)
+    const auto = setInterval(() => { if (location.pathname !== pathRef.current) { pathRef.current = location.pathname; setPath(location.pathname); setKb(false); target.current = null } }, 400)
     document.addEventListener('focusin', focus)
     document.addEventListener('pointerdown', focus, true)
     const buzzOpen = () => setKb(true)
@@ -60,6 +62,7 @@ export default function PlatformChrome() {
     const t = setInterval(() => { const el = target.current; if (el && document.contains(el)) setKbValue((v) => v === el.value ? v : el.value) }, 400)
     return () => clearInterval(t)
   }, [kb])
+  useEffect(() => { document.body.style.paddingBottom = kb ? 'min(56vh, 430px)' : ''; return () => { document.body.style.paddingBottom = '' } }, [kb])
   useEffect(() => { document.documentElement.classList.toggle('hanka-contrast', contrast); localStorage.setItem('hanka-contrast', contrast ? '1' : '0') }, [contrast])
   useEffect(() => { document.documentElement.classList.toggle('hanka-reduced', reduced); localStorage.setItem('hanka-reduced', reduced ? '1' : '0') }, [reduced])
 
@@ -75,7 +78,7 @@ export default function PlatformChrome() {
     const el = target.current
     if (!el) return
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    setTimeout(() => { if (document.contains(el)) setKbValue(el.value) }, 350)
+    setTimeout(() => { setKb(false); target.current = null }, 350)
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied('اننسخ الرابط، الصقه عند خوياك') }
@@ -88,9 +91,8 @@ export default function PlatformChrome() {
       <button aria-label="قائمة الألعاب والإعدادات" onClick={() => setOpen(!open)} className="min-h-[48px] rounded-full border-[3px] border-[#160f2e] bg-[#ffc93c] text-[#160f2e] px-3 font-black shadow-[0_4px_0_#160f2e] flex items-center gap-1">
         <GameArt kind="games" size={30} /> الألعاب · {points} نقطة
       </button>
-      <button aria-label="كيبورد إجابات اللعبة" aria-expanded={kb} onClick={() => setKb(!kb)} className="min-h-[48px] rounded-full border-[3px] border-[#160f2e] bg-[#2ec4b6] text-[#160f2e] px-3 font-black shadow-[0_4px_0_#160f2e]">كيبورد</button>
     </div>}
-    {kb && !isDisplay && <div className="fixed bottom-[64px] left-2 right-2 sm:left-auto sm:w-[560px] z-[90] max-h-[52vh] overflow-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    {kb && !isDisplay && path !== '/' && !path.startsWith('/baloot') && <div className="fixed bottom-[64px] left-2 right-2 sm:left-auto sm:w-[560px] z-[90] max-h-[52vh] overflow-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex items-center gap-2 mb-1"><p className="flex-1 text-center font-black text-sm bg-[#FFC93C] text-[#17233B] rounded-full border-2 border-[#17233B] px-3 py-1">كيبورد اللعبة فقط</p><button aria-label="إغلاق الكيبورد" onClick={() => { setKb(false); target.current = null }} className="rounded-full border-2 border-[#17233B] bg-white text-[#17233B] w-9 h-9 font-black">✕</button></div>
       <ArabicKeyboard key={kbMode} value={kbValue} onChange={setValue} onSubmit={enter} initialMode={kbMode} />
       {copied && <p className="text-center font-black text-sm bg-white text-[#17233B] rounded-full px-3 py-1 mt-1">{copied}</p>}

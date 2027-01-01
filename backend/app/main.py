@@ -134,9 +134,14 @@ def public_state(state):
     if not isinstance(state, dict):
         return state
     s = _copy.deepcopy(state)
+    # بطاقات الجولات القادمة لا تتسرب: مراكزها فقط
+    pool = s.pop("auction_pool", []) or []
+    s["remaining_positions"] = [c.get("position") for c in pool[s.get("current_round", 0):]]
+    # نتيجة المحاكاة تكشف القوة عمدًا بعد النهاية، فلا تُجرَّد
+    match_result = s.pop("match_result", None)
     def _strip(obj):
         if isinstance(obj, dict):
-            for k in ("ovr", "rating", "boost", "tier", "luck_roll"):
+            for k in ("ovr", "rating", "boost", "tier", "luck_roll", "weaker_by", "replacement_capped"):
                 obj.pop(k, None)
             for v in obj.values():
                 _strip(v)
@@ -144,11 +149,16 @@ def public_state(state):
             for v in obj:
                 _strip(v)
     _strip(s)
-    # مؤقت واحد من الخادم: كل الشاشات تحسب من نفس الموعد النهائي
+    if match_result is not None:
+        s["match_result"] = match_result
+    # مؤقت واحد من الخادم، وواقف أثناء تفكير البوت/المعالجة
     import time as _t
     s["server_now"] = _t.time()
     deadline = s.get("round_deadline")
-    s["seconds_left"] = max(0, round(deadline - s["server_now"], 1)) if deadline else None
+    if s.get("timer_paused") or s.get("bot_thinking") or not deadline:
+        s["seconds_left"] = s.get("timer")
+    else:
+        s["seconds_left"] = max(0, round(deadline - s["server_now"], 1))
     return s
 
 # ==================== إعداد التسجيل المتقدم ====================
@@ -1093,7 +1103,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                     if not s:
                         join_res = {"success": False, "error": "الغرفة غير موجودة"}
                     else:
-                        s["players"].setdefault(msg_player_id, {"budget": 150, "squad": [], "ovr": 0})
+                        s["players"].setdefault(msg_player_id, {"budget": 120, "squad": [], "ovr": 0})
                         join_res = {"success": True, "session": s}
 
                 if join_res.get("success"):
@@ -1262,7 +1272,7 @@ async def join_session(request: JoinSessionRequest):
         if not session:
             result = {"success": False, "error": f"الغرفة ({clean_code}) غير موجودة"}
         else:
-            session["players"].setdefault(request.player_id, {"budget": 150, "squad": [], "ovr": 0})
+            session["players"].setdefault(request.player_id, {"budget": 120, "squad": [], "ovr": 0})
             result = {"success": True, "session": session}
 
     if not result.get("success"):
@@ -1372,7 +1382,7 @@ async def place_bid(session_id: str, bid: BidRequest):
     state = game.get_auction_state(clean_id)
     await ws_manager.broadcast(clean_id, {"type": "bid_placed", "data": public_state(state)})
     await storage.save(clean_id, state)
-    return result
+    return {**result, "data": public_state(state)}
 
 
 @app.post("/session/{session_id}/skip", tags=["Auction"])
@@ -1386,7 +1396,7 @@ async def skip_turn(session_id: str, skip: SkipRequest):
     state = game.get_auction_state(clean_id)
     await ws_manager.broadcast(clean_id, {"type": "turn_skipped", "data": public_state(state)})
     await storage.save(clean_id, state)
-    return public_state(result)
+    return {**public_state(result), "data": public_state(state)}
 
 
 @app.post("/session/{session_id}/timeout", tags=["Auction"])
@@ -1400,7 +1410,7 @@ async def timeout_round(session_id: str):
     state = game.get_auction_state(clean_id)
     await ws_manager.broadcast(clean_id, {"type": "round_timeout", "data": public_state(state)})
     await storage.save(clean_id, state)
-    return public_state(result)
+    return {**public_state(result), "data": public_state(state)}
 
 
 ALLOWED_EMOJIS = {"😂", "😭", "🔥", "😎"}

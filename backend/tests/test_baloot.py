@@ -321,3 +321,136 @@ class BalootJawakerKammelnaReport(unittest.TestCase):
         # tutorial finish does not record profile played
         before=bg._profile('سعود').get('played',0);room['phase']='finished';bg._record_profiles(room)
         self.assertEqual(bg._profile('سعود').get('played',0),before)
+
+class BalootFollowupReport(unittest.TestCase):
+    def test_declared_seats_hidden_until_reveal(self):
+        from app import baloot_game as bg
+        room = bg.new_room("سعود", "bots", "hard", "fast"); bg.deal(room); g = room["g"]
+        g["phase"] = "play"; g["proj_revealed"] = False
+        g["projects"] = {str(i): [{"name": "سرا", "points": 2, "cards": [bg.card("♠", "7")], "rank_key": 3, "top": 5}] for i in range(4)}
+        g["declared"] = [0, 1, 2]; g["baloot_declared"] = [1, 2]
+        mine = bg.state(room, room["seats"][0])["g"]
+        self.assertEqual(mine["declared"], [0])
+        self.assertEqual(mine["baloot_declared"], [])
+        self.assertEqual(mine["projects"], {})
+        self.assertTrue(all(set(a) == {"seat", "name", "types"} for a in mine["project_announcements"]))
+        g["proj_revealed"] = True
+        shown = bg.state(room, room["seats"][0])["g"]
+        self.assertEqual(shown["declared"], [0, 1, 2])
+        self.assertTrue(all("cards" not in p for v in shown["projects"].values() for p in v))
+
+    def test_bot_speeds_clearly_distinct_and_trick_stays(self):
+        from app import baloot_game as bg
+        ranges = {}
+        for speed in ("fast", "normal", "slow"):
+            room = bg.new_room("سعود", "bots", "normal", speed)
+            ranges[speed] = [bg.bot_delay(room) for _ in range(200)]
+        self.assertLess(max(ranges["fast"]), min(ranges["normal"]))
+        self.assertLess(max(ranges["normal"]), min(ranges["slow"]))
+        room = bg.new_room("سعود", "bots", "hard", "fast"); bg.deal(room)
+        bg.apply_bid(room, room["g"]["turn"], "صن"); bg.apply_bid(room, room["g"]["turn"], "بس")
+        g = room["g"]
+        for _ in range(4):
+            seat = g["turn"]
+            bg.apply_play(room, seat, bg.legal_cards(g["hands"][seat], g["trick"], g["trump"], seat)[0])
+        self.assertIsNotNone(g["last_trick"])
+        self.assertGreaterEqual(g["bot_due"], g["last_trick_until"])
+
+    def test_quick_phrases_and_typed_signals_blocked(self):
+        import asyncio
+        from app import baloot_game as bg
+        for phrase in bg.QUICK:
+            self.assertNotRegex(phrase, r"سرا|خمسين|مشروع|القيد عندي|أول بأول|ثاني على طول")
+        room = bg.new_room("مضيف", "bots"); bg.ROOMS[room["code"]] = room; bg.deal(room)
+        for text in ("عندي سرا", "سرا معي", "معي ولد الحكم", "مشروعك قوي"):
+            with self.assertRaises(Exception, msg=text):
+                asyncio.run(bg.chat(room["code"], bg.ChatIn(name="مضيف", text=text, scope="partner")))
+
+    def test_daily_goal_on_finish_and_badges_survive_day_change(self):
+        from app import baloot_game as bg
+        bg.PROFILES.pop("هدف-اليوم", None)
+        room = bg.new_room("هدف-اليوم", "daily"); bg.ROOMS[room["code"]] = room
+        self.assertFalse(next(m for m in bg._profile_view("هدف-اليوم")["missions"] if m["id"] == "daily")["done"])
+        room["phase"] = "finished"; room["winner"] = 0; bg._record_profiles(room)
+        view = bg._profile_view("هدف-اليوم")
+        self.assertTrue(next(m for m in view["missions"] if m["id"] == "daily")["done"])
+        self.assertIn("نجم اليوم", view["badges"])
+        bg._mission_event("هدف-اليوم", "qaid")
+        pr = bg._profile("هدف-اليوم"); pr["mission_date"] = "2000-01-01"; pr["mission_counts"] = {}
+        self.assertIn("عين المحنك", bg._profile_view("هدف-اليوم")["badges"])
+
+    def test_friendly_unrated_normal_rated_and_leave_unpauses(self):
+        import asyncio
+        from app import baloot_game as bg
+        for mode, delta in (("bots", 0), ("normal", 18)):
+            name = f"تصنيف-{mode}"; bg.PROFILES.pop(name, None)
+            room = bg.new_room(name, mode); room["phase"] = "finished"; room["winner"] = 0
+            bg._record_profiles(room)
+            self.assertEqual(bg._profile(name)["rating"], 1000 + delta, mode)
+        room = bg.new_room("مغادر", "bots"); bg.ROOMS[room["code"]] = room; bg.deal(room)
+        bg.set_paused(room, True, "panel:مغادر")
+        self.assertTrue(room["paused"])
+        asyncio.run(bg.leave(room["code"], bg.NameIn(name="مغادر")))
+        self.assertFalse(room["paused"])
+
+    def test_mandatory_raise_full_matrix(self):
+        from app import baloot_game as bg
+        C = bg.card
+        self.assertEqual(bg.legal_cards([C("♠", "7"), C("♠", "8")], [{"seat": 1, "card": C("♠", "J")}], "♠", 2),
+                         [C("♠", "7"), C("♠", "8")])
+        hand = [C("♠", "7"), C("♦", "K")]
+        trick = [{"seat": 2, "card": C("♥", "A")}, {"seat": 3, "card": C("♠", "J")}]
+        self.assertEqual(bg.legal_cards(hand, trick, "♠", 0), [C("♠", "7")])
+        trick = [{"seat": 2, "card": C("♥", "A")}, {"seat": 3, "card": C("♠", "7")},
+                 {"seat": 1, "card": C("♥", "K")}]
+        self.assertEqual(bg.legal_cards(hand, trick, "♠", 0), [C("♠", "7")])
+
+    def test_difficulty_is_felt_in_bidding(self):
+        import random
+        from app import baloot_game as bg
+        buys = {}
+        for level in ("easy", "hard"):
+            random.seed(7); count = 0
+            for _ in range(300):
+                room = bg.new_room("سعود", "bots", level, "fast"); bg.deal(room)
+                seat = room["g"]["turn"]
+                action, _ = bg.bot_bid(room, seat)
+                count += action != "بس"
+            buys[level] = count
+        self.assertGreater(buys["hard"], buys["easy"] + 40, buys)
+
+    def test_hint_updates_per_phase_and_hand(self):
+        from app import baloot_game as bg
+        room = bg.new_room("سعود", "tutorial", "easy", "fast"); bg.deal(room); g = room["g"]
+        bid_hint = bg.hint(room, 0)
+        self.assertIn("اللفة الأولى", bid_hint)
+        bg.apply_bid(room, g["turn"], "صن")
+        self.assertIn("الدبل", bg.hint(room, 0))
+        bg.apply_bid(room, g["turn"], "بس")
+        play_hint = bg.hint(room, 0)
+        self.assertIn("دور", play_hint)
+        self.assertNotEqual(bid_hint, play_hint)
+
+    def test_all_modes_full_sakkah_locally(self):
+        from app import baloot_game as bg
+        for mode in ("tutorial", "single", "bots", "normal", "daily", "tournament"):
+            room = bg.new_room("سعود", mode, "hard", "fast"); room["bots"] = [True] * 4
+            bg.deal(room); rounds = 0
+            while room["phase"] != "finished" and rounds < 80:
+                g = room["g"]
+                if g["phase"] == "round_end":
+                    bg.deal(room); rounds += 1; continue
+                seat = g["turn"]
+                if g["phase"] in ("bid1", "bid2", "double"):
+                    action, suit = bg.bot_bid(room, seat); bg.apply_bid(room, seat, action, suit)
+                elif bg.can_sawa(room, seat):
+                    bg.finish_round(room, sawa_seat=seat)
+                else:
+                    if g["projects"].get(str(seat)) and seat not in g.setdefault("declared", []):
+                        g["declared"].append(seat)
+                    bg.apply_play(room, seat, bg.bot_play(room, seat))
+            self.assertEqual(room["phase"], "finished", mode)
+            if mode in ("tutorial", "single"):
+                self.assertEqual(room["round_no"], 1, mode)
+            else:
+                self.assertGreaterEqual(max(room["scores"]), room["target"], mode)

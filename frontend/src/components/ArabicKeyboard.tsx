@@ -10,7 +10,8 @@ const ROWS = [
 const VARIANTS: Record<string, string[]> = {
   'ا': ['أ','إ','آ','ا'], 'ه': ['ة','ه'], 'ي': ['ى','ي'], 'و': ['ؤ','و'], 'ء': ['ئ','ء'],
 }
-const NUMBERS = ['١','٢','٣','٤','٥','٦','٧','٨','٩','٠']
+const NUMBERS = ['1','2','3','4','5','6','7','8','9','0']
+const HAMZA = ['أ','إ','آ','ؤ','ئ','ء','ة','ى']
 
 // مكوّن كيبورد واحد لكل الألعاب: حرف/كلمة/نص/رقم، عربي 12/11/10، هدف لمس ≥40px،
 // ضغطة مطولة للمتغيرات، حذف يمين وإرسال يسار، مسافة للنص فقط، حالات مفاتيح بلون وأيقونة،
@@ -20,13 +21,11 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
 }) {
   const mode = 'text' as const // كيبورد كامل واحد دائماً بلا أزرار أنماط
   const [variants, setVariants] = useState<string[] | null>(null)
-  const [used, setUsed] = useState<Set<string>>(new Set())
   const [lastSent, setLastSent] = useState('')
   const [count, setCount] = useState(0)
   const timer = useRef<any>(null)
   const root = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setUsed(new Set(value.replace(/\s/g, '').split(''))) }, [value])
 
   const press = (ch: string) => onChange((value + ch).slice(0, 300))
   const send = () => {
@@ -34,7 +33,7 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
     if (!v) return
     setLastSent(v); setCount((c) => c + 1); onSubmit?.()
   }
-  const keyCls = (ch: string) => `min-h-[46px] min-w-0 flex-1 px-0 rounded-[10px] border-2 border-[#17233B] font-black text-[17px] leading-none shadow-[0_3px_0_#17233B] active:translate-y-0.5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#FFC93C] ${used.has(ch) ? 'bg-[#2EC4B6] text-[#17233B]' : 'bg-white text-[#17233B]'}`
+  const keyCls = (ch: string) => `min-h-[46px] min-w-0 flex-1 px-0 rounded-[10px] border-2 border-[#17233B] font-black text-[17px] leading-none shadow-[0_3px_0_#17233B] active:translate-y-0.5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#FFC93C] bg-white text-[#17233B]`
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return
     const keys = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('button[data-kb]') || [])
@@ -60,12 +59,12 @@ export default function ArabicKeyboard({ value, onChange, onSubmit, initialMode 
           <button type="button" className={keyCls('')} onClick={() => setVariants(null)}>إغلاق</button>
         </div>
       )}
-      {[NUMBERS, ...ROWS].map((row, i) => (
+      {[NUMBERS, HAMZA, ...ROWS].map((row, i) => (
         <div key={i} className="flex gap-1">
           {row.map((ch) => (
-            <button key={ch} type="button" data-kb aria-label={used.has(ch) ? `${ch} مستخدم` : ch} className={keyCls(ch)}
+            <button key={ch} type="button" data-kb aria-label={ch} className={keyCls(ch)}
               {...longProps(ch)} onMouseDown={(e) => e.preventDefault()} onClick={() => press(ch)}>
-              {ch}{used.has(ch) ? <span aria-hidden="true" className="text-xs align-top">✓</span> : null}
+              {ch}
             </button>
           ))}
         </div>

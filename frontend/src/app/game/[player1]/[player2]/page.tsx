@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { awardSessionOnce } from '@/lib/feedback';
+import { currentIdentity, accountClub, ensureGuestName } from '@/lib/identity';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '');
 const WS_BASE = (process.env.NEXT_PUBLIC_WS_URL || 'https://sot-4.onrender.com')
@@ -35,8 +36,7 @@ function GamePageInner() {
   const [identityMismatch, setIdentityMismatch] = useState('');
   useEffect(() => {
     try {
-      const u = JSON.parse(localStorage.getItem('mzad-user') || 'null');
-      const name = u?.name || localStorage.getItem('hanka-guest') || localStorage.getItem('mazad-player-name') || '';
+      const name = currentIdentity().name || ensureGuestName();
       if (name === player1 || name === player2) setMe(name);
       else if (name && !vsBot) setIdentityMismatch(name);
       else if (name) setMe(name);
@@ -50,7 +50,7 @@ function GamePageInner() {
   const [emojiPop, setEmojiPop] = useState<any>(null);
   const emojiTsRef = useRef(0);
   useEffect(() => {
-    try { const c = localStorage.getItem('mzad-club'); if (c) setMyClub(JSON.parse(c)); } catch { /* */ }
+    setMyClub(accountClub());  // الضيف بلا نادٍ موروث، والنادي اختياري
   }, []);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -98,14 +98,21 @@ function GamePageInner() {
   const stateRef = useRef<any>(null);
   stateRef.current = state;
 
+  const versionRef = useRef(-1);
+  const applyState = useCallback((s: any) => {
+    if (!s || typeof s !== 'object') return s;
+    const v = Number(s.version ?? -1);
+    if (v >= 0 && v < versionRef.current) return stateRef.current;  // رد قديم لا يرجّع الشاشة
+    if (v >= 0) versionRef.current = v;
+    setState(s);
+    return s;
+  }, []);
   const fetchState = useCallback(async (sid: string) => {
     const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/state`, { cache: 'no-store' });
     if (!r.ok) throw new Error('state');
     const j = await r.json();
-    const s = j?.data || j;
-    setState(s);
-    return s;
-  }, []);
+    return applyState(j?.data || j);
+  }, [applyState]);
 
   const start = useCallback(async () => {
     setPhase('waking');
@@ -174,7 +181,7 @@ function GamePageInner() {
             setEmojiPop({ emoji: msg.data.emoji, from: opponentLabel });
             setTimeout(() => setEmojiPop(null), 2600);
           }
-          else if (msg?.data && typeof msg.data === 'object' && msg.data.current_card !== undefined) setState(msg.data);
+          else if (msg?.data && typeof msg.data === 'object' && msg.data.current_card !== undefined) applyState(msg.data);
           else fetchState(sessionId).catch(() => null);
         } catch { /* ignore */ }
       };
@@ -226,11 +233,18 @@ function GamePageInner() {
   const card = state?.current_card || state?.current_player || null;
   const price = Number(state?.current_bid ?? state?.highest_bid ?? card?.base_price ?? 0);
   const highestBidder = state?.highest_bidder ?? null;
-  const myBudget = Number(state?.players?.[me]?.budget ?? 150);
+  const startBudget = Number(state?.start_budget ?? 120);
+  const myBudget = Number(state?.players?.[me]?.budget ?? startBudget);
   const round = Math.min(Number(state?.current_round || 1), 9);
   const finished = state?.status === 'finished';
   const iAmHighest = highestBidder === me;
   const myTurn = !state?.turn || state.turn === me;
+  const botThinking = !!state?.bot_thinking || busy;
+  const timerPaused = botThinking || !!state?.timer_paused;
+  const oppBudget = Number(state?.players?.[opponent]?.budget ?? startBudget);
+  const remainingRounds = Math.max(0, 9 - round);
+  const reserve = remainingRounds * 6;
+  const maxSafeBid = myBudget - reserve;
   const canBid = phase === 'playing' && state?.status === 'active' && !!card && !iAmHighest && myTurn && !busy;
 
   // مؤقّت موحّد: يُحسب من موعد الخادم النهائي، فكل الشاشات ترى نفس الرقم
@@ -241,7 +255,9 @@ function GamePageInner() {
   useEffect(() => {
     if (phase !== 'playing' || finished) return;
     const tick = () => {
-      const deadline = stateRef.current?.round_deadline;
+      const st = stateRef.current;
+      if (st?.timer_paused || st?.bot_thinking) { setSeconds(Number(st?.seconds_left ?? st?.timer ?? 30)); return; }
+      const deadline = st?.round_deadline;
       if (deadline) setSeconds(Math.max(0, Math.ceil(deadline - (Date.now() + serverOffsetRef.current) / 1000)));
     };
     tick();
@@ -251,7 +267,7 @@ function GamePageInner() {
   const timeoutRoundRef = useRef('');
   useEffect(() => {
     const key = `${round}-${state?.round_deadline || ''}`;
-    if (seconds === 0 && state?.status === 'active' && sessionId && state?.round_deadline && timeoutRoundRef.current !== key) {
+    if (seconds === 0 && state?.status === 'active' && sessionId && state?.round_deadline && !state?.timer_paused && !state?.bot_thinking && !busy && timeoutRoundRef.current !== key) {
       timeoutRoundRef.current = key;
       act('timeout', {}, 'انتهى الوقت، نحسم الجولة…');
     }
@@ -271,6 +287,7 @@ function GamePageInner() {
       });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.detail || 'فشلت العملية');
+      if (j?.data?.current_card !== undefined) applyState(j.data);
       // لا نعلّق الأزرار على جلب الحالة: نحررها فور الرد ونحدّث بالخلفية
       setBusy(false); setBusyLabel('');
       fetchState(sessionId).catch(() => null);
@@ -302,10 +319,10 @@ function GamePageInner() {
   const commentaryDone = !!match && simPhase === 'done';
   // آخر دقيقة: 90 عادي، 120 أشواط إضافية، وبعدها البلنتيات
   const maxMinute = match ? Math.max(90, ...simEvents.map((e: any) => e.minute || 0)) : 90;
-  // تشغيل ساعة المباراة: 45 ثانية إجمالًا (نحو 41 للعب + استراحة)
+  // تشغيل ساعة المباراة: ~22 ثانية لعب + استراحة قصيرة
   useEffect(() => {
     if (!match || simPaused || simPhase !== 'live') return;
-    const perMinute = 41000 / maxMinute;
+    const perMinute = 22000 / maxMinute;  // محاكاة سريعة ~22 ثانية
     const t = setInterval(() => {
       setSimMinute((m) => {
         const next = m + 1;
@@ -328,7 +345,7 @@ function GamePageInner() {
   // استراحة الشوطين تنتهي تلقائيًا أو بزر
   useEffect(() => {
     if (simPhase !== 'halftime' || simPaused) return;
-    const t = setTimeout(() => { setSimPhase('live'); playWhistle(false); }, 4200 / simSpeed);
+    const t = setTimeout(() => { setSimPhase('live'); playWhistle(false); }, 2200 / simSpeed);
     return () => clearTimeout(t);
   }, [simPhase, simPaused, simSpeed, playWhistle]);
   const skipSim = () => { halftimeDoneRef.current = true; setSimMinute(maxMinute); setSimPhase('done'); playWhistle(true); };
@@ -456,7 +473,7 @@ function GamePageInner() {
           </div>
           <div className="flex justify-center">
             <span className="z-10 w-10 h-10 rounded-full flex items-center justify-center font-black text-sm text-white shadow-lg border-2 border-white"
-              style={{ background: e.type === 'goal' ? '#0E6B57' : '#1E3A5F' }}>{e.minute}'</span>
+              style={{ background: e.type === 'goal' ? '#0E6B57' : '#1E3A5F' }}>{e.type === 'penalty' || e.type === 'penalties_start' ? '🎯' : `${e.minute}'`}</span>
           </div>
           <div className={!mine ? 'pl-2' : ''}>
             {!mine && (
@@ -487,9 +504,9 @@ function GamePageInner() {
                 </div>
                 <div className="mt-1 inline-block rounded-full bg-red-600 px-4 py-1 font-black text-sm shadow">
                   {simPhase === 'done' ? '🏁 انتهت المباراة' : simPhase === 'halftime' ? '⏸️ استراحة الشوطين'
-                    : simMinute > 120 ? '🎯 ضربات الترجيح' : simMinute > 90 ? `⏱️ أشواط إضافية ${simMinute}'` : `⏱️ الدقيقة ${simMinute}'`}
+                    : simMinute >= 120 && match?.penalties ? '🎯 ضربات الترجيح' : simMinute > 90 ? `⏱️ أشواط إضافية ${simMinute}'` : `⏱️ الدقيقة ${simMinute}'`}
                 </div>
-                {simMinute > 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
+                {simMinute >= 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
                   return pens ? <div className="mt-1 font-black text-yellow-300">البلنتيات {pens[me]} - {pens[oppId]}</div> : null; })()}
               </div>
               {shield(opponentLabel, false)}
@@ -607,6 +624,12 @@ function GamePageInner() {
                 </div>
               </div>
 
+              {Array.isArray(match?.explanation) && (
+                <section className="rounded-3xl bg-[#FFF8E8] text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E] space-y-2">
+                  <h2 className="font-black text-lg">🧮 ليش صارت النتيجة كذا؟</h2>
+                  {match.explanation.map((line: string, i: number) => <p key={i} className="font-bold text-sm">{line}</p>)}
+                </section>
+              )}
               <details className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E]">
                 <summary className="font-black text-lg cursor-pointer">🎙️ التعليق النصي الكامل</summary>
                 <div className="mt-2 space-y-1.5">
@@ -644,13 +667,14 @@ function GamePageInner() {
           </div>
           <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
             <p className="text-[11px] font-black text-[#334155]">الوقت</p>
-            <p className="text-2xl font-black" style={{ color: seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{seconds}ث</p>
+            <p className="text-2xl font-black" style={{ color: !timerPaused && seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{timerPaused ? '⏸️' : `${seconds}ث`}</p>
           </div>
         </div>
 
         <div className={`rounded-full py-2.5 text-center font-black text-white shadow ${iAmHighest ? '' : ''}`}
           style={{ background: iAmHighest ? '#047857' : highestBidder ? '#B91C1C' : '#FFC800', color: iAmHighest || highestBidder ? '#FFFFFF' : '#0B1E4B' }}>
-          {iAmHighest ? '✅ أنت الأعلى الآن، انتظر الخصم'
+          {botThinking ? (vsBot ? '🤖 البوت يفكر… مؤقتك واقف وما ينقص' : '⏳ جاري التنفيذ… المؤقت واقف')
+            : iAmHighest ? '✅ أنت الأعلى الآن، انتظر الخصم'
             : highestBidder ? `⚠️ ${opponentLabel} أعلى منك، زايد أو انسحب`
             : myTurn ? '👉 دورك: زايد على اللاعب أو انسحب' : `⏳ دور ${opponentLabel} يزايد أو ينسحب`}
         </div>
@@ -666,16 +690,24 @@ function GamePageInner() {
             <p className="font-black" style={{ color: '#065F46' }}>
               {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
             </p>
+            {card?.category && <span className="rounded-full px-4 py-1 font-black bg-[#0B2A5B] text-white">{card.category} · القوة مخفية</span>}
             <div className="rounded-full px-6 py-2 font-black text-xl text-white shadow" style={{ background: '#2B1A0E' }}>
-              السعر وصل: {money(price)}
+              السعر وصل: {money(price)}{card?.base_price ? ` · الأساس ${money(card.base_price)}` : ''}
             </div>
           </div>
+        </div>
+
+        <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E] space-y-1">
+          <p className="font-black">💰 ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×6M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
+          <p className="font-bold">خصمك {opponentLabel}: ميزانيته {money(oppBudget)} · صرف {money(startBudget - oppBudget)}</p>
+          {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700">⚠️ وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك بديل أضعف من نفس المركز برسوم.</p>}
+          {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700">⚠️ انتبه: +10M تتجاوز احتياطك، الأزرار المتجاوزة مقفلة.</p>}
         </div>
 
         {/* أزرار بسيطة */}
         <div className="grid grid-cols-3 gap-2">
           {[1, 5, 10].map((inc, idx) => (
-            <button key={inc} onClick={() => bid(inc)} disabled={!canBid}
+            <button key={inc} onClick={() => bid(inc)} disabled={!canBid || price + inc > maxSafeBid}
               className="py-4 rounded-full font-black text-xl shadow-lg active:translate-y-1 disabled:opacity-40 border-[3px] border-[#06122E]"
               style={{ background: ['#22C55E', '#FFC800', '#FF4D8D'][idx], color: idx === 1 ? '#0B1E4B' : '#fff', boxShadow: '0 6px 0 #06122E', transform: `rotate(${idx === 1 ? 0 : idx === 0 ? -1 : 1}deg)` }}>
               {busy ? '⏳' : `+${inc}M`}
@@ -685,7 +717,7 @@ function GamePageInner() {
         <button onClick={doWithdraw} disabled={!canBid}
           className="w-full py-4 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-40"
           style={{ color: '#BE185D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
-          {busy ? '⏳ جاري التنفيذ…' : 'خلاص، ما أبغاه 🙅'}
+          {busy ? '⏳ جاري التنفيذ…' : 'انسحب 🙅 (بديل أضعف من نفس المركز + رسوم)'}
         </button>
         {busy && (
           <p className="text-center font-black rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] py-2.5 px-3 shadow" role="status">
@@ -698,22 +730,26 @@ function GamePageInner() {
           <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
             🏆 الجولة {state.last_result.round}: فاز {state.last_result.winner === me ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
             {state.last_result.replacement && (
-              <span className="block mt-1 text-sm">🎲 والبديل لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}){state.last_result.replacement.replacement_tier ? ` · فئة ${state.last_result.replacement.replacement_tier}` : ''} مجانًا</span>
+              <span className="block mt-1 text-sm">🎲 والبديل الأضعف لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}){state.last_result.replacement.category ? ` · فئة ${state.last_result.replacement.category}` : ''} مقابل رسوم {money(state.last_result.replacement.cost)}</span>
             )}
           </div>
         )}
         {Array.isArray(state?.bid_log) && state.bid_log.length > 0 && (
           <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E]">
-            <p className="font-black mb-1.5">📜 سجل المزايدات</p>
-            {state.bid_log.slice(-6).reverse().map((e: any, i: number) => (
+            <p className="font-black mb-1.5">📜 سجل المزايدات الكامل ({state.bid_log.length})</p>
+            <div className="max-h-48 overflow-y-auto space-y-1">
+            {[...state.bid_log].reverse().map((e: any, i: number) => (
               <p key={i} className="font-bold">
                 جولة {e.round}: {e.player === me ? 'أنت' : opponentLabel}
                 {e.action === 'bid' ? ` زايد ${money(e.amount)} على ${e.card_name || ''}`
                   : e.action === 'won' ? ` فاز بـ${e.card_name || ''} مقابل ${money(e.amount)}`
-                  : e.action === 'replacement' ? ` جاه البديل بالحظ: ${e.card_name || ''} 🎲`
+                  : e.action === 'replacement' ? ` جاه بديل أضعف: ${e.card_name || ''} برسوم ${money(e.amount)} 🎲`
+                  : e.action === 'timeout' ? ` انتهى وقته على ${e.card_name || ''} ⏰`
+                  : e.action === 'pass_opening' ? ` مرّر الافتتاح على ${e.card_name || ''}`
                   : ` انسحب من ${e.card_name || ''}`}
               </p>
             ))}
+            </div>
           </div>
         )}
 
