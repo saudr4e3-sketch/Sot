@@ -145,7 +145,10 @@ class BalootFixes(unittest.TestCase):
         g["turn"] = 0; g["trick"] = []
         g["hands"] = [[card("♠", "K")], [card("♠", "A")], [card("♥", "7")], [card("♦", "7")]]
         reason = sawa_reason(room, 0)
-        self.assertIn("تنكسر", reason)
+        self.assertIn("مو مضمون", reason)
+        # لا تسريب: لا ورقة مخفية ولا اسم صاحبها في السبب
+        self.assertNotIn("A♠", reason)
+        self.assertNotIn(room["seats"][1], reason)
         g["hands"][1] = [card("♣", "7")]
         self.assertIsNone(sawa_reason(room, 0))
         g["turn"] = 1
