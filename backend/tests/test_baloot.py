@@ -103,3 +103,29 @@ class BalootRules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class Baloot10x(unittest.TestCase):
+    def test_project_sequence_order(self):
+        hand = [card("♥", r) for r in ["9", "10", "J", "Q"]] + [card("♠", "7")]
+        proj, _ = projects_for(hand, "♠")
+        self.assertEqual(proj[0]["name"], "خمسين")
+        hand2 = [card("♥", r) for r in ["Q", "K", "A"]] + [card("♠", "7"), card("♦", "7")]
+        proj2, _ = projects_for(hand2, "♠")
+        self.assertEqual(proj2[0]["name"], "سرا")
+
+    def test_public_table_and_profile(self):
+        from app import baloot_game as bg
+        room = new_room("مضيف", "room", public=True, table_name="مجلسنا", target=76)
+        bg.ROOMS[room["code"]] = room
+        tables = bg.public_tables()
+        self.assertTrue(any(t["code"] == room["code"] and t["target"] == 76 for t in tables))
+        pr = bg._profile("لاعب-اختبار")
+        self.assertEqual(pr["rating"], 1000)
+
+    def test_undeclared_project_scores_none(self):
+        room = new_room("أ", "bots"); room["bots"] = [True] * 4; deal(room)
+        g = room["g"]; g["buyer"] = 0; g["trump"] = "♠"; g["sun"] = False
+        g["projects"] = {"0": [{"name": "سرا", "points": 2, "cards": [], "rank_key": 3, "top": 5}]}
+        g["baloot"] = {}; g["abnat"] = [100, 62]; g["tricks_won"] = [5, 3]; g["declared"] = []
+        finish_round(room)
+        self.assertEqual(g["result"]["proj"], [0, 0])
