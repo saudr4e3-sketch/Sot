@@ -19,7 +19,9 @@ TRUMP_ORDER = ["J", "9", "A", "10", "K", "Q", "8", "7"]
 SUN_PTS = {"A": 11, "10": 10, "K": 4, "Q": 3, "J": 2, "9": 0, "8": 0, "7": 0}
 TRUMP_PTS = {"J": 20, "9": 14, "A": 11, "10": 10, "K": 4, "Q": 3, "8": 0, "7": 0}
 TARGET = 152
-TURN_SEC = 45
+TURN_SEC = 25
+def turn_sec(room):
+    return {"fast": 20, "normal": 25, "slow": 30}.get(room.get("speed", "normal"), 25)
 BOTS = ["خويّك البوت", "خصم البوت ١", "خصم البوت ٢"]
 QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "ما تعرف تلعب؟",
          "دقّها", "احفظ الحكم", "غذّ خويك", "مشروعك قوي", "القيد عندي", "جولة نظيفة", "الثأر قريب", "خلّصنا",
@@ -281,7 +283,7 @@ def deal(room):
                  "mult": 1, "closed": False, "qahwa": False, "double_stage": 0,
                  "trick": [], "leader": (room["dealer"] + 1) % 4, "tricks": [],
                  "abnat": [0, 0], "tricks_won": [0, 0], "projects": {}, "baloot": {},
-                 "proj_revealed": False, "declared": [], "baloot_declared": [], "last_trick": None, "deadline": time.time() + TURN_SEC,
+                 "proj_revealed": False, "declared": [], "baloot_declared": [], "last_trick": None, "deadline": time.time() + turn_sec(room),
                  "bot_due": time.time() + bot_delay(room), "result": None, "sawa_by": None,
                  "deck_seed": seed, "deck_hash": deck_hash, "deck_order": [cid(c) for c in deck]}
     room["phase"] = "playing"
@@ -305,7 +307,7 @@ def finish_bidding(room, buyer, trump, sun):
     g["phase"] = "double"
     g["double_stage"] = 0
     g["turn"] = (buyer + 1) % 4  # خصم يبدأ الدبل
-    g["deadline"] = time.time() + TURN_SEC
+    g["deadline"] = time.time() + turn_sec(room)
     g["bot_due"] = time.time() + bot_delay(room)
     g["buyer_had_ace"] = any(c["rank"] == "A" for c in g["hands"][buyer])
     g["bid_log"].append(f"المشتري {room['seats'][buyer]}: {'صن' if sun else 'حكم ' + SUIT_AR[trump]}")
@@ -388,7 +390,7 @@ def apply_bid(room, seat, action, suit=""):
                 return
         else:
             g["turn"] = (seat + 1) % 4
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
+        g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room)
         return
     if g["phase"] == "double":
         stage = g["double_stage"]
@@ -407,7 +409,7 @@ def apply_bid(room, seat, action, suit=""):
         else:
             _err("حركة دبل غير متاحة")
         g["bid_log"].append(f"{name}: {action}")
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
+        g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room)
         return
     _err("مو وقت شراء")
 
@@ -417,7 +419,7 @@ def start_play(room):
     g["phase"] = "play"
     g["leader"] = (room["dealer"] + 1) % 4
     g["turn"] = g["leader"]
-    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
+    g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room)
 
 
 def sawa_reason(room, seat):
@@ -459,7 +461,7 @@ def apply_play(room, seat, c):
         pass
     if len(g["trick"]) < 4:
         g["turn"] = (seat + 1) % 4
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room) * 0.8
+        g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room) * 0.8
         return
     # اكتملت الأكلة: تبقى معروضة وتُبرز الفائزة، ثم تُجمع عند الحركة التالية/المهلة القصيرة
     win = trick_winner(g["trick"], g["trump"])
@@ -475,7 +477,7 @@ def apply_play(room, seat, c):
     if len(g["tricks"]) == 8:
         finish_round(room); return
     g["leader"] = win; g["turn"] = win
-    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room) + 0.35
+    g["deadline"] = time.time() + turn_sec(room); g["bot_due"] = time.time() + bot_delay(room) + 0.35
 
 
 def qaid_review(room, seat, trick_index):
@@ -761,7 +763,7 @@ def state(room, name=""):
             "closed": g["closed"], "qahwa": g["qahwa"], "bid_log": g["bid_log"][-10:], "bid_events": g.get("bid_events", [])[-12:],
             "trick": g["trick"], "last_trick": g["last_trick"], "tricks": g["tricks"],
             "abnat": g["abnat"], "tricks_won": g["tricks_won"], "result": g["result"], "sawa_by": g.get("sawa_by"),
-            "seconds_left": max(0, round(g["deadline"] - time.time())),
+            "seconds_left": max(0, round(g["deadline"] - time.time())), "turn_sec": turn_sec(room),
             "hand_counts": [len(h) for h in g["hands"]],
             "my_hand": sort_hand(g["hands"][my_seat], g["trump"]) if my_seat is not None else [],
             "legal": [cid(c) for c in legal_cards(g["hands"][my_seat], g["trick"], g["trump"], my_seat, g["closed"])]
@@ -902,7 +904,7 @@ async def next_round(code: str, body: NameIn):
 async def pause(code: str, body: NameIn):
     room = _room(code); _seat(room, body.name.strip())
     room["paused"] = not room["paused"]
-    if room.get("g"): room["g"]["deadline"] = time.time() + TURN_SEC; room["g"]["bot_due"] = time.time() + bot_delay(room)
+    if room.get("g"): room["g"]["deadline"] = time.time() + turn_sec(room); room["g"]["bot_due"] = time.time() + bot_delay(room)
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.post("/baloot/{code}/chat")
