@@ -4,7 +4,7 @@
 دبل/ثري/فور/قهوة، مشاريع سرا/خمسين/مية/أربعمية/بلوت، سوا وقيد،
 حساب ١٦ حكم / ٢٦ صن نحو ١٥٢. بوتات شركاء وغرفة أصدقاء برمز.
 """
-import random, string, time
+import hashlib, random, string, time
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from app.room_store import load_rooms as _load, save_rooms as _save_rooms
@@ -13,7 +13,7 @@ router = APIRouter(tags=["Baloot"])
 ROOMS = _load("baloot")
 SUITS = ["♠", "♥", "♦", "♣"]
 SUIT_AR = {"♠": "سبيت", "♥": "هاص", "♦": "ديمن", "♣": "شيريا"}
-RANKS = ["7", "8", "9", "J", "Q", "K", "10", "A"]  # تتالي المشاريع
+RANKS = ["7", "8", "9", "10", "J", "Q", "K", "A"]  # تتالي المشاريع: ٧٨٩١٠ ولد بنت شايب إكة
 SUN_ORDER = ["A", "10", "K", "Q", "J", "9", "8", "7"]
 TRUMP_ORDER = ["J", "9", "A", "10", "K", "Q", "8", "7"]
 SUN_PTS = {"A": 11, "10": 10, "K": 4, "Q": 3, "J": 2, "9": 0, "8": 0, "7": 0}
@@ -21,7 +21,9 @@ TRUMP_PTS = {"J": 20, "9": 14, "A": 11, "10": 10, "K": 4, "Q": 3, "8": 0, "7": 0
 TARGET = 152
 TURN_SEC = 45
 BOTS = ["خويّك البوت", "خصم البوت ١", "خصم البوت ٢"]
-QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "ما تعرف تلعب؟"]
+QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "ما تعرف تلعب؟", "دقّها", "احفظ الحكم", "غذّ خويك", "مشروعك قوي", "القيد عندي", "جولة نظيفة", "الثأر قريب", "خلّصنا"]
+GIFTS = ["🎁", "🌹", "☕", "🏆", "👏", "🔥"]
+PROFILES = _load("baloot_profiles")
 EMOTES = ["🔥", "😎", "😂", "😭", "👏", "☕", "🎁", "🌹", "🏆"]
 
 
@@ -55,15 +57,15 @@ def projects_for(hand, trump):
             if len(cur) > len(best): best = list(cur)
         if len(best) >= 3:
             n = min(len(best), 5)
-            seq = best[-n:] if len(best) > 5 else best
+            seq = best[-5:] if len(best) > 5 else best
             name = {3: "سرا", 4: "خمسين", 5: "مية"}[n]
             pts = {3: (4 if sun else 2), 4: (10 if sun else 5), 5: (20 if sun else 10)}[n]
             top = max(seq, key=lambda r: SUN_ORDER.index(r) * -1)
-            cands.append((n, pts, name, [card(suit, r) for r in seq], RANKS.index(seq[-1])))
+            cands.append(((5.5 if n == 5 else n), pts, name, [card(suit, r) for r in seq], RANKS.index(seq[-1])))
     for rank in ["10", "J", "Q", "K", "A"]:
         if sum(1 for c in hand if c["rank"] == rank) == 4:
             if rank == "A" and sun:
-                cands.append((6, 40, "أربعمية", [card(s, "A") for s in SUITS], 9))
+                cands.append((6.5, 40, "أربعمية", [card(s, "A") for s in SUITS], 9))
             elif rank != "A" or not sun:
                 cands.append((5, 10 if not sun else 20, "مية", [card(s, rank) for s in SUITS], RANKS.index(rank)))
     cands.sort(key=lambda x: (x[0], x[4]), reverse=True)
@@ -142,7 +144,7 @@ def score_round(buyer_team, trump, abnat, proj_pts, baloot_pts, tricks_won, mult
         if tricks_won[t] == 8:
             base = 25 if trump else 44
             pts = [0, 0]
-            pts[t] = base + (proj_pts[t] * (2 if mult > 1 else 1)) + baloot_pts[t]
+            pts[t] = base + proj_pts[t] + baloot_pts[t]  # الكبوت لا يتضاعف
             return pts, f"كبوت! {base} + مشاريع"
     opp_pts = round_points(abnat[opp], trump)
     buyer_pts = total - opp_pts
@@ -176,9 +178,12 @@ def _err(m): raise HTTPException(400, m)
 
 class CreateIn(BaseModel):
     name: str = Field(max_length=40)
-    mode: str = "bots"  # bots | room | single | normal | daily
+    mode: str = "bots"  # bots | room | single | normal | daily | tournament
     level: str = "normal"  # easy | normal | hard
     speed: str = "normal"  # slow | normal | fast
+    public: bool = False
+    table_name: str = Field(default="", max_length=40)
+    target: int = 152
 class JoinIn(BaseModel):
     code: str = Field(max_length=8); name: str = Field(max_length=40)
 class NameIn(BaseModel):
@@ -188,20 +193,24 @@ class BidIn(BaseModel):
 class PlayIn(BaseModel):
     name: str = Field(max_length=40); suit: str; rank: str
 class ChatIn(BaseModel):
-    name: str = Field(max_length=40); text: str = Field(max_length=40)
+    name: str = Field(max_length=40); text: str = Field(max_length=80); to_seat: int = -1
 class SeatIn(BaseModel):
     name: str = Field(max_length=40); seat: int
 
 
-def new_room(name, mode, level="normal", speed="normal"):
+def new_room(name, mode, level="normal", speed="normal", public=False, table_name="", target=152):
     seats = [name, None, None, None]
-    if mode in ("bots", "single", "normal", "daily"):
+    if mode in ("bots", "single", "normal", "daily", "tournament"):
         seats = [name, BOTS[1], BOTS[0], BOTS[2]]
     return {"code": _code(), "host": name, "mode": mode, "seats": seats,
             "bots": [False, mode != "room", mode != "room", mode != "room"], "level": level, "speed": speed,
+            "public": bool(public), "table_name": table_name.strip() or ("طاولة " + name),
+            "target": target if target in (76, 152, 228) else 152,
+            "created_at": time.time(), "ready": [False] * 4, "spectators": [], "gifts": [],
+            "rematch": [], "presence": {},
             "phase": "lobby", "scores": [0, 0], "dealer": 3, "round_no": 0,
             "history": [], "chat": [], "paused": False, "g": None, "winner": None,
-            "stats": {"rounds": 0, "projects": 0, "sakkah": []}}
+            "stats": {"rounds": 0, "projects": 0, "sakkah": [], "kaboot": 0, "sawa": 0, "doubles": 0}}
 
 
 def bot_delay(room):
@@ -211,7 +220,12 @@ def bot_delay(room):
 def deal(room):
     deck = [card(s, r) for s in SUITS for r in RANKS]
     rng = random.Random(time.strftime("%Y-%m-%d") + str(room["round_no"])) if room.get("mode") == "daily" else random
-    rng.shuffle(deck)
+    seed = str(random.getrandbits(128)) if room.get("mode") != "daily" else time.strftime("%Y-%m-%d") + str(room["round_no"])
+    if room.get("mode") != "daily":
+        rng = random.Random(seed); rng.shuffle(deck)
+    else:
+        rng.shuffle(deck)
+    deck_hash = hashlib.sha256((seed + "|" + ",".join(cid(c) for c in deck)).encode()).hexdigest()
     room["dealer"] = (room["dealer"] + 1) % 4
     hands = [sort_hand(deck[i * 5:(i + 1) * 5]) for i in range(4)]
     room["g"] = {"hands": hands, "rest": deck[20:], "upcard": deck[20],
@@ -220,8 +234,9 @@ def deal(room):
                  "mult": 1, "closed": False, "qahwa": False, "double_stage": 0,
                  "trick": [], "leader": (room["dealer"] + 1) % 4, "tricks": [],
                  "abnat": [0, 0], "tricks_won": [0, 0], "projects": {}, "baloot": {},
-                 "proj_revealed": False, "last_trick": None, "deadline": time.time() + TURN_SEC,
-                 "bot_due": time.time() + bot_delay(room), "result": None, "sawa_by": None}
+                 "proj_revealed": False, "declared": [], "baloot_declared": [], "last_trick": None, "deadline": time.time() + TURN_SEC,
+                 "bot_due": time.time() + bot_delay(room), "result": None, "sawa_by": None,
+                 "deck_seed": seed, "deck_hash": deck_hash, "deck_order": [cid(c) for c in deck]}
     room["phase"] = "playing"
     room["round_no"] += 1
 
@@ -245,6 +260,7 @@ def finish_bidding(room, buyer, trump, sun):
     g["turn"] = (buyer + 1) % 4  # خصم يبدأ الدبل
     g["deadline"] = time.time() + TURN_SEC
     g["bot_due"] = time.time() + bot_delay(room)
+    g["buyer_had_ace"] = any(c["rank"] == "A" for c in g["hands"][buyer])
     g["bid_log"].append(f"المشتري {room['seats'][buyer]}: {'صن' if sun else 'حكم ' + SUIT_AR[trump]}")
 
 
@@ -333,15 +349,14 @@ def apply_bid(room, seat, action, suit=""):
             start_play(room); return
         if action in ("دبل", "دبل مقفول") and stage == 0:
             g["mult"] = 2; g["closed"] = action.endswith("مقفول"); g["doubler"] = seat
-            g["double_stage"] = 1; g["turn"] = partner(seat)  # المشتري أو خويه يرد
-            if team(g["turn"]) != team(g["buyer"]): g["turn"] = g["buyer"]
+            g["double_stage"] = 1; g["turn"] = g["buyer"]  # المشتري وحده يرد بثري
         elif action == "ثري" and stage == 1:
-            g["mult"] = 3; g["double_stage"] = 2; g["turn"] = g["doubler"]
+            g["mult"] = 3; g["closed"] = False; g["double_stage"] = 2; g["turn"] = g["doubler"]
         elif action in ("فور", "فور مقفول") and stage == 2:
             g["mult"] = 4; g["closed"] = g["closed"] or action.endswith("مقفول")
             g["double_stage"] = 3; g["turn"] = g["buyer"]
         elif action == "قهوة" and stage == 3:
-            g["qahwa"] = True; start_play(room); return
+            g["qahwa"] = True; g["closed"] = False; start_play(room); return
         else:
             _err("حركة دبل غير متاحة")
         g["bid_log"].append(f"{name}: {action}")
@@ -416,24 +431,37 @@ def finish_round(room, sawa_seat=None):
         g["sawa_by"] = sawa_seat
         for s in range(4): g["hands"][s] = []
     # المشاريع: لفريق صاحب أقوى مشروع فقط
+    declared = set(g.get("declared", []))
     best = None
     for seat in range(4):
+        if seat not in declared: continue
         for p in g["projects"].get(str(seat), []):
             key = (p["rank_key"], p["top"], -((seat - room["dealer"] - 1) % 4))
             if best is None or key > best[0]: best = (key, team(seat))
     proj_pts = [0, 0]
-    if best:
+    if best and g["tricks_won"][best[1]] > 0:
         for seat in range(4):
-            if team(seat) == best[1]:
+            if seat in declared and team(seat) == best[1]:
                 proj_pts[best[1]] += sum(p["points"] for p in g["projects"].get(str(seat), []))
     baloot_pts = [0, 0]
     for seat in range(4):
-        if g["baloot"].get(str(seat)): baloot_pts[team(seat)] += 2
+        in_project = seat in declared and any(
+            {cid(c) for c in p["cards"]} >= {g["trump"] + "K", g["trump"] + "Q"}
+            for p in g["projects"].get(str(seat), [])) if g["trump"] else False
+        if g["baloot"].get(str(seat)) and (seat in g.get("baloot_declared", []) or in_project):
+            baloot_pts[team(seat)] += 2
     pts, why = score_round(team(g["buyer"]), g["trump"], g["abnat"], proj_pts,
                            baloot_pts, g["tricks_won"], g["mult"], g["qahwa"])
+    if (g["sun"] and g["buyer"] == (room["dealer"] + 1) % 4 and g.get("buyer_had_ace")
+            and g["tricks_won"][team(g["buyer"])] == 0):
+        pts = [0, 0]; pts[1 - team(g["buyer"])] = 88 + proj_pts[1 - team(g["buyer"])]
+        why = "كبوت معكوس: ٨٨ + مشاريع"
     room["scores"] = [room["scores"][t] + pts[t] for t in (0, 1)]
     room["stats"]["rounds"] += 1
     room["stats"]["projects"] += sum(len(v) for v in g["projects"].values())
+    if 8 in g["tricks_won"]: room["stats"]["kaboot"] = room["stats"].get("kaboot", 0) + 1
+    if sawa_seat is not None: room["stats"]["sawa"] = room["stats"].get("sawa", 0) + 1
+    if g["mult"] > 1: room["stats"]["doubles"] = room["stats"].get("doubles", 0) + 1
     g["result"] = {"points": pts, "why": why, "abnat": list(g["abnat"]),
                    "proj": proj_pts, "baloot": baloot_pts, "scores": list(room["scores"]),
                    "buyer": g["buyer"], "sun": g["sun"], "trump": g["trump"], "mult": g["mult"]}
@@ -444,7 +472,7 @@ def finish_round(room, sawa_seat=None):
     if g["qahwa"]:
         room["winner"] = team(g["buyer"]) if pts[team(g["buyer"])] > 0 else 1 - team(g["buyer"])
         room["phase"] = "finished"; room["stats"].setdefault("sakkah", []).append(list(room["scores"]))
-    elif room["mode"] == "single" or max(room["scores"]) >= TARGET:
+    elif room["mode"] == "single" or max(room["scores"]) >= room.get("target", TARGET):
         room["winner"] = 0 if room["scores"][0] >= room["scores"][1] else 1
         room["phase"] = "finished"
 
@@ -536,6 +564,10 @@ def advance(room):
             action, suit = bot_bid(room, seat)
             apply_bid(room, seat, action, suit)
         elif g["phase"] == "play":
+            if len(g["tricks"]) == 0 and seat not in g.setdefault("declared", []):
+                g["declared"].append(seat)
+            if g["baloot"].get(str(seat)) and seat not in g.setdefault("baloot_declared", []):
+                g["baloot_declared"].append(seat)
             if can_sawa(room, seat):
                 finish_round(room, sawa_seat=seat)
             else:
@@ -567,16 +599,61 @@ def hint(room, seat):
     return "انتظر دورك، وراقب الأكلات اللي راحت والمشاريع المعلنة."
 
 
+def _profile(name):
+    return PROFILES.setdefault(name, {"name": name, "played": 0, "won": 0, "rounds": 0,
+        "projects": 0, "kaboot": 0, "sawa": 0, "rating": 1000, "streak": 0,
+        "best_streak": 0, "gifts": 0, "daily": "", "last": 0})
+
+def _record_profiles(room):
+    if room.get("recorded"): return
+    room["recorded"] = True
+    for seat, name in enumerate(room["seats"]):
+        if not name or room["bots"][seat]: continue
+        pr = _profile(name); won = room["winner"] == team(seat)
+        pr["played"] += 1; pr["won"] += 1 if won else 0
+        pr["rounds"] += room["stats"].get("rounds", 0)
+        pr["projects"] += sum(len(room["g"]["projects"].get(str(seat), [])) for _ in [0]) if room.get("g") else 0
+        pr["kaboot"] += room["stats"].get("kaboot", 0) if won else 0
+        pr["sawa"] += room["stats"].get("sawa", 0) if won else 0
+        pr["streak"] = pr["streak"] + 1 if won else 0
+        pr["best_streak"] = max(pr["best_streak"], pr["streak"])
+        pr["rating"] = max(100, pr["rating"] + (18 if won else -12))
+        if room["mode"] == "daily": pr["daily"] = time.strftime("%Y-%m-%d")
+        pr["last"] = time.time()
+    _save_rooms("baloot_profiles", PROFILES)
+
+def leaderboard(limit=20):
+    rows = sorted(PROFILES.values(), key=lambda x: (x.get("rating", 1000), x.get("won", 0)), reverse=True)
+    return [{**r, "level": 1 + r.get("played", 0) // 3} for r in rows[:limit]]
+
+def public_tables():
+    now = time.time(); out = []
+    for room in ROOMS.values():
+        if not room.get("public") or room["phase"] == "finished": continue
+        if now - room.get("created_at", now) > 86400: continue
+        out.append({"code": room["code"], "table_name": room.get("table_name", "طاولة بلوت"),
+                    "host": room["host"], "seats": room["seats"], "bots": room["bots"],
+                    "phase": room["phase"], "scores": room["scores"], "mode": room["mode"],
+                    "level": room.get("level", "normal"), "target": room.get("target", TARGET),
+                    "spectators": len(room.get("spectators", []))})
+    return sorted(out, key=lambda x: x["phase"] != "lobby")[:30]
+
 def state(room, name=""):
     advance(room)
+    if room["phase"] == "finished": _record_profiles(room)
+    if name: room.setdefault("presence", {})[name] = time.time()
     g = room.get("g")
     my_seat = room["seats"].index(name) if name in room["seats"] else None
     data = {"code": room["code"], "host": room["host"], "mode": room["mode"],
             "seats": room["seats"], "bots": room["bots"], "phase": room["phase"],
             "scores": room["scores"], "dealer": room["dealer"], "round_no": room["round_no"],
             "history": room["history"], "chat": room["chat"][-20:], "paused": room["paused"],
-            "winner": room["winner"], "my_seat": my_seat, "target": TARGET,
-            "quick": QUICK, "emotes": EMOTES, "stats": room["stats"], "level": room.get("level","normal"), "speed": room.get("speed","normal")}
+            "winner": room["winner"], "my_seat": my_seat, "target": room.get("target", TARGET),
+            "public": room.get("public", False), "table_name": room.get("table_name", "طاولة بلوت"),
+            "ready": room.get("ready", [False] * 4), "spectators": room.get("spectators", []),
+            "gifts": room.get("gifts", [])[-12:], "rematch": room.get("rematch", []),
+            "presence": room.get("presence", {}), "server_now": time.time(),
+            "quick": QUICK, "emotes": EMOTES, "gift_options": GIFTS, "stats": room["stats"], "level": room.get("level","normal"), "speed": room.get("speed","normal")}
     if g:
         data["g"] = {
             "phase": g["phase"], "turn": g["turn"], "upcard": g["upcard"] if g["phase"] in ("bid1", "bid2") else None,
@@ -595,6 +672,14 @@ def state(room, name=""):
                          for s, v in g["projects"].items()} if g["proj_revealed"] or g["phase"] == "round_end" else {},
             "my_projects": [{"name": p["name"], "points": p["points"]} for p in g["projects"].get(str(my_seat), [])] if my_seat is not None else [],
             "my_baloot": bool(g["baloot"].get(str(my_seat))) if my_seat is not None else False,
+            "declared": g.get("declared", []), "baloot_declared": g.get("baloot_declared", []),
+            "can_declare": bool(my_seat is not None and g["phase"] == "play" and len(g["tricks"]) == 0
+                                and my_seat not in g.get("declared", []) and g["projects"].get(str(my_seat))),
+            "deck_hash": g.get("deck_hash", ""),
+            "deck_proof": ({"seed": g.get("deck_seed"), "order": g.get("deck_order")}
+                           if g["phase"] == "round_end" else None),
+            "can_kawesh": bool(my_seat is not None and g["phase"] in ("bid1", "bid2")
+                               and all(c["rank"] in ("7", "8", "9") for c in g["hands"][my_seat])),
         }
     return data
 
@@ -604,12 +689,12 @@ def state(room, name=""):
 async def create(body: CreateIn):
     name = body.name.strip()
     if not name: _err("اكتب اسمك أول")
-    mode = body.mode if body.mode in ("bots", "room", "single", "normal", "daily") else "bots"
+    mode = body.mode if body.mode in ("bots", "room", "single", "normal", "daily", "tournament") else "bots"
     level = body.level if body.level in ("easy", "normal", "hard") else "normal"
     speed = body.speed if body.speed in ("slow", "normal", "fast") else "normal"
-    room = new_room(name, mode, level, speed)
+    room = new_room(name, mode, level, speed, body.public, body.table_name, body.target)
     ROOMS[room["code"]] = room
-    if mode in ("bots", "single", "normal", "daily"): deal(room)
+    if mode in ("bots", "single", "normal", "daily", "tournament"): deal(room)
     _save()
     return {"success": True, "data": state(room, name)}
 
@@ -619,10 +704,11 @@ async def join(body: JoinIn):
     room = _room(body.code); name = body.name.strip()
     if not name: _err("اكتب اسمك أول")
     if name not in room["seats"]:
-        if room["phase"] != "lobby": _err("بدأت الصكة، انتظر غرفة جديدة")
         empty = [i for i, s in enumerate(room["seats"]) if not s]
-        if not empty: _err("الطاولة مليانة")
-        room["seats"][empty[0]] = name; room["bots"][empty[0]] = False
+        if room["phase"] == "lobby" and empty:
+            room["seats"][empty[0]] = name; room["bots"][empty[0]] = False
+        elif name not in room.setdefault("spectators", []):
+            room["spectators"].append(name)  # مشاهدة بلا كشف يد أحد
         _save()
     return {"success": True, "data": state(room, name)}
 
@@ -714,9 +800,14 @@ async def pause(code: str, body: NameIn):
 @router.post("/api/baloot/{code}/chat")
 async def chat(code: str, body: ChatIn):
     room = _room(code); seat = _seat(room, body.name.strip())
-    text = body.text.strip()
-    if text not in QUICK and text not in EMOTES: _err("رسالة سريعة بس")
+    text = " ".join(body.text.strip().split())[:80]
+    if not text: _err("اكتب رسالة")
     room["chat"].append({"seat": seat, "name": body.name.strip(), "text": text, "at": time.time()})
+    if text in GIFTS and 0 <= body.to_seat < 4:
+        room.setdefault("gifts", []).append({"from_seat": seat, "to_seat": body.to_seat,
+            "gift": text, "name": body.name.strip(), "at": time.time()})
+        pr = _profile(room["seats"][body.to_seat]); pr["gifts"] = pr.get("gifts", 0) + 1
+        _save_rooms("baloot_profiles", PROFILES)
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.get("/baloot/{code}/hint")
@@ -724,3 +815,70 @@ async def chat(code: str, body: ChatIn):
 async def get_hint(code: str, name: str = ""):
     room = _room(code); seat = _seat(room, name.strip())
     return {"success": True, "data": {"hint": hint(room, seat)}}
+
+
+@router.get("/baloot/lobby/tables")
+@router.get("/api/baloot/lobby/tables")
+async def lobby_tables():
+    return {"success": True, "data": {"tables": public_tables(), "leaderboard": leaderboard()}}
+
+@router.get("/baloot/profile/{name}")
+@router.get("/api/baloot/profile/{name}")
+async def profile(name: str):
+    pr = dict(_profile(name.strip())); pr["level"] = 1 + pr.get("played", 0) // 3
+    return {"success": True, "data": {"profile": pr, "leaderboard": leaderboard()}}
+
+@router.post("/baloot/{code}/ready")
+@router.post("/api/baloot/{code}/ready")
+async def ready(code: str, body: NameIn):
+    room = _room(code); seat = _seat(room, body.name.strip())
+    room.setdefault("ready", [False] * 4)[seat] = not room["ready"][seat]
+    _save(); return {"success": True, "data": state(room, body.name.strip())}
+
+@router.post("/baloot/{code}/rematch")
+@router.post("/api/baloot/{code}/rematch")
+async def rematch(code: str, body: NameIn):
+    room = _room(code); seat = _seat(room, body.name.strip())
+    votes = room.setdefault("rematch", [])
+    if seat not in votes: votes.append(seat)
+    humans = [i for i in range(4) if not room["bots"][i] and room["seats"][i]]
+    if room["phase"] == "finished" and all(i in votes for i in humans):
+        room["scores"] = [0, 0]; room["history"] = []; room["winner"] = None
+        room["round_no"] = 0; room["rematch"] = []; room["recorded"] = False
+        room["stats"] = {"rounds": 0, "projects": 0, "sakkah": [], "kaboot": 0, "sawa": 0, "doubles": 0}
+        deal(room)
+    _save(); return {"success": True, "data": state(room, body.name.strip())}
+
+@router.post("/baloot/{code}/kick")
+@router.post("/api/baloot/{code}/kick")
+async def kick(code: str, body: SeatIn):
+    room = _room(code)
+    if body.name.strip() != room["host"]: raise HTTPException(403, "المضيف بس")
+    if room["phase"] != "lobby" or body.seat not in range(4): _err("الإبعاد قبل البدء بس")
+    if room["seats"][body.seat] == room["host"]: _err("ما تقدر تبعد نفسك")
+    room["seats"][body.seat] = None; room["bots"][body.seat] = False
+    room.setdefault("ready", [False] * 4)[body.seat] = False
+    _save(); return {"success": True, "data": state(room, body.name.strip())}
+
+
+@router.post("/baloot/{code}/declare")
+@router.post("/api/baloot/{code}/declare")
+async def declare(code: str, body: NameIn):
+    room = _room(code); seat = _seat(room, body.name.strip()); g = room["g"]
+    if not g or g["phase"] != "play" or len(g["tricks"]) != 0:
+        _err("إعلان المشاريع مع أول ورقة بس")
+    if seat not in g.setdefault("declared", []): g["declared"].append(seat)
+    if g["baloot"].get(str(seat)) and seat not in g.setdefault("baloot_declared", []):
+        g["baloot_declared"].append(seat)
+    _save(); return {"success": True, "data": state(room, body.name.strip())}
+
+@router.post("/baloot/{code}/kawesh")
+@router.post("/api/baloot/{code}/kawesh")
+async def kawesh(code: str, body: NameIn):
+    room = _room(code); seat = _seat(room, body.name.strip()); g = room["g"]
+    if not g or g["phase"] not in ("bid1", "bid2") or not all(
+            c["rank"] in ("7", "8", "9") for c in g["hands"][seat]):
+        _err("الكوش ليد كلها سبعات وثمانيات وتسعات بس")
+    room["dealer"] = (room["dealer"] - 1) % 4  # إعادة توزيع بنفس الموزع
+    deal(room); room["g"]["bid_log"].append(f"{body.name.strip()}: كوش، توزيعة جديدة")
+    _save(); return {"success": True, "data": state(room, body.name.strip())}
