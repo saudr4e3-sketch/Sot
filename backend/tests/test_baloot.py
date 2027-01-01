@@ -73,5 +73,33 @@ class BalootRules(unittest.TestCase):
         self.assertEqual(sum(g["abnat"]), total)
         self.assertEqual(sum(g["tricks_won"]), 8)
 
+    def test_bot_levels_many_rounds(self):
+        for level in ("easy", "normal", "hard"):
+            for i in range(60):
+                room = new_room("سعود", "bots", level, "fast")
+                room["bots"] = [True] * 4
+                deal(room)
+                for _ in range(500):
+                    g = room["g"]
+                    if g["phase"] == "round_end":
+                        break
+                    seat = g["turn"]
+                    if g["phase"] in ("bid1", "bid2", "double"):
+                        action, suit = bot_bid(room, seat)
+                        apply_bid(room, seat, action, suit)
+                    elif can_sawa(room, seat):
+                        finish_round(room, sawa_seat=seat); break
+                    else:
+                        apply_play(room, seat, bot_play(room, seat))
+                g = room["g"]
+                self.assertEqual(g["phase"], "round_end", (level, i))
+                self.assertEqual(sum(g["abnat"]), 162 if g["trump"] else 130)
+
+    def test_daily_same_deal(self):
+        r1 = new_room("أ", "daily"); r2 = new_room("ب", "daily")
+        deal(r1); deal(r2)
+        self.assertEqual(r1["g"]["upcard"], r2["g"]["upcard"])
+        self.assertEqual(r1["g"]["hands"][0], r2["g"]["hands"][0])
+
 if __name__ == "__main__":
     unittest.main()

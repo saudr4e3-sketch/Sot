@@ -176,7 +176,9 @@ def _err(m): raise HTTPException(400, m)
 
 class CreateIn(BaseModel):
     name: str = Field(max_length=40)
-    mode: str = "bots"  # bots | room | single (جولة واحدة ضد بوتات)
+    mode: str = "bots"  # bots | room | single | normal | daily
+    level: str = "normal"  # easy | normal | hard
+    speed: str = "normal"  # slow | normal | fast
 class JoinIn(BaseModel):
     code: str = Field(max_length=8); name: str = Field(max_length=40)
 class NameIn(BaseModel):
@@ -191,20 +193,24 @@ class SeatIn(BaseModel):
     name: str = Field(max_length=40); seat: int
 
 
-def new_room(name, mode):
+def new_room(name, mode, level="normal", speed="normal"):
     seats = [name, None, None, None]
-    if mode in ("bots", "single", "normal"):
+    if mode in ("bots", "single", "normal", "daily"):
         seats = [name, BOTS[1], BOTS[0], BOTS[2]]
     return {"code": _code(), "host": name, "mode": mode, "seats": seats,
-            "bots": [False, mode != "room", mode != "room", mode != "room"],
+            "bots": [False, mode != "room", mode != "room", mode != "room"], "level": level, "speed": speed,
             "phase": "lobby", "scores": [0, 0], "dealer": 3, "round_no": 0,
             "history": [], "chat": [], "paused": False, "g": None, "winner": None,
-            "stats": {"rounds": 0, "projects": 0}}
+            "stats": {"rounds": 0, "projects": 0, "sakkah": []}}
 
+
+def bot_delay(room):
+    return {"slow": 1.8, "normal": 1.1, "fast": 0.55}.get(room.get("speed","normal"), 1.1)
 
 def deal(room):
     deck = [card(s, r) for s in SUITS for r in RANKS]
-    random.shuffle(deck)
+    rng = random.Random(time.strftime("%Y-%m-%d") + str(room["round_no"])) if room.get("mode") == "daily" else random
+    rng.shuffle(deck)
     room["dealer"] = (room["dealer"] + 1) % 4
     hands = [sort_hand(deck[i * 5:(i + 1) * 5]) for i in range(4)]
     room["g"] = {"hands": hands, "rest": deck[20:], "upcard": deck[20],
@@ -214,7 +220,7 @@ def deal(room):
                  "trick": [], "leader": (room["dealer"] + 1) % 4, "tricks": [],
                  "abnat": [0, 0], "tricks_won": [0, 0], "projects": {}, "baloot": {},
                  "proj_revealed": False, "last_trick": None, "deadline": time.time() + TURN_SEC,
-                 "bot_due": time.time() + 1.2, "result": None, "sawa_by": None}
+                 "bot_due": time.time() + bot_delay(room), "result": None, "sawa_by": None}
     room["phase"] = "playing"
     room["round_no"] += 1
 
@@ -237,7 +243,7 @@ def finish_bidding(room, buyer, trump, sun):
     g["double_stage"] = 0
     g["turn"] = (buyer + 1) % 4  # خصم يبدأ الدبل
     g["deadline"] = time.time() + TURN_SEC
-    g["bot_due"] = time.time() + 1.2
+    g["bot_due"] = time.time() + bot_delay(room)
     g["bid_log"].append(f"المشتري {room['seats'][buyer]}: {'صن' if sun else 'حكم ' + SUIT_AR[trump]}")
 
 
@@ -318,7 +324,7 @@ def apply_bid(room, seat, action, suit=""):
                 return
         else:
             g["turn"] = (seat + 1) % 4
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.2
+        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
         return
     if g["phase"] == "double":
         stage = g["double_stage"]
@@ -338,7 +344,7 @@ def apply_bid(room, seat, action, suit=""):
         else:
             _err("حركة دبل غير متاحة")
         g["bid_log"].append(f"{name}: {action}")
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.2
+        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
         return
     _err("مو وقت شراء")
 
@@ -348,7 +354,7 @@ def start_play(room):
     g["phase"] = "play"
     g["leader"] = (room["dealer"] + 1) % 4
     g["turn"] = g["leader"]
-    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.2
+    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room)
 
 
 def can_sawa(room, seat):
@@ -379,7 +385,7 @@ def apply_play(room, seat, c):
         pass
     if len(g["trick"]) < 4:
         g["turn"] = (seat + 1) % 4
-        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.0
+        g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room) * 0.85
         return
     # اكتملت الأكلة: تبقى معروضة وتُبرز الفائزة، ثم تُجمع عند الحركة التالية/المهلة القصيرة
     win = trick_winner(g["trick"], g["trump"])
@@ -395,7 +401,7 @@ def apply_play(room, seat, c):
     if len(g["tricks"]) == 8:
         finish_round(room); return
     g["leader"] = win; g["turn"] = win
-    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.6
+    g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + bot_delay(room) + 0.7
 
 
 def finish_round(room, sawa_seat=None):
@@ -436,7 +442,7 @@ def finish_round(room, sawa_seat=None):
     g["phase"] = "round_end"
     if g["qahwa"]:
         room["winner"] = team(g["buyer"]) if pts[team(g["buyer"])] > 0 else 1 - team(g["buyer"])
-        room["phase"] = "finished"
+        room["phase"] = "finished"; room["stats"].setdefault("sakkah", []).append(list(room["scores"]))
     elif room["mode"] == "single" or max(room["scores"]) >= TARGET:
         room["winner"] = 0 if room["scores"][0] >= room["scores"][1] else 1
         room["phase"] = "finished"
@@ -446,43 +452,75 @@ def finish_round(room, sawa_seat=None):
 def hand_power(hand, trump):
     return sum(points(c, trump) for c in hand) + sum(6 for c in hand if trump and c["suit"] == trump)
 
-def bot_bid(room, seat):
+def seen_cards(room):
     g = room["g"]
-    acts = bid_actions(room, seat)
-    hand = g["hands"][seat]
+    return [p["card"] for t in g["tricks"] for p in t["plays"]] + [p["card"] for p in g["trick"]]
+
+def bot_bid(room, seat):
+    g = room["g"]; acts = bid_actions(room, seat); hand = g["hands"][seat]
+    level = room.get("level", "normal")
+    proj, bal = projects_for(hand + [g["upcard"]], g["upcard"]["suit"])
     if g["phase"] == "double":
-        # يدبّل نادرًا بيد قوية، ولا قهوة
-        if "دبل" in acts and hand_power(hand, g["trump"]) > 55 and random.random() < 0.5:
-            return "دبل", ""
+        power = hand_power(hand, g["trump"]) + sum(p["points"] for p in g["projects"].get(str(seat), []))
+        threshold = {"easy": 70, "normal": 58, "hard": 50}.get(level, 58)
+        if "دبل" in acts and power > threshold and random.random() < (0.35 if level == "easy" else 0.7):
+            return ("دبل مقفول" if "دبل مقفول" in acts and level == "hard" and power > 66 else "دبل"), ""
+        if "ثري" in acts and power > threshold + 8: return "ثري", ""
+        if "فور" in acts and power > threshold + 14: return "فور", ""
         return "بس", ""
-    sun_power = sum(points(c, None) for c in hand) + sum(4 for c in hand if c["rank"] == "A")
-    if "صن" in acts and sun_power >= 34:
-        return "صن", ""
+    sun_power = sum(points(c, None) for c in hand) + sum(5 for c in hand if c["rank"] == "A") + sum(2 for c in hand if c["rank"] == "10")
+    sun_need = {"easy": 40, "normal": 34, "hard": 31}.get(level, 34)
+    if "أشكل" in acts and sun_power >= sun_need + 6 and level != "easy": return "أشكل", ""
+    if "صن" in acts and sun_power >= sun_need: return "صن", ""
     if g["phase"] == "bid1" and "حكم" in acts:
-        t = g["upcard"]["suit"]
-        if sum(1 for c in hand if c["suit"] == t) >= 2 or any(c["suit"] == t and c["rank"] in ("J", "9") for c in hand):
-            if random.random() < 0.85: return "حكم", ""
+        t = g["upcard"]["suit"]; mine = [c for c in hand if c["suit"] == t]
+        power = sum(points(c, t) for c in mine) + len(mine) * 4 + sum(p["points"] for p in proj)
+        need = {"easy": 34, "normal": 27, "hard": 23}.get(level, 27)
+        if power >= need and random.random() < (0.6 if level == "easy" else 0.95): return "حكم", ""
     if g["phase"] == "bid2" and "حكم ثاني" in acts:
-        for s in SUITS:
-            if s != g["upcard"]["suit"] and sum(1 for c in hand if c["suit"] == s) >= 3:
-                return "حكم ثاني", s
+        best = None
+        for suit in SUITS:
+            if suit == g["upcard"]["suit"]: continue
+            mine = [c for c in hand if c["suit"] == suit]
+            power = sum(points(c, suit) for c in mine) + len(mine) * 4
+            if best is None or power > best[0]: best = (power, suit)
+        if best and best[0] >= {"easy": 38, "normal": 31, "hard": 27}.get(level, 31): return "حكم ثاني", best[1]
     return "بس", ""
 
 def bot_play(room, seat):
-    g = room["g"]
-    legal = legal_cards(g["hands"][seat], g["trick"], g["trump"], seat, g["closed"])
+    g = room["g"]; trump = g["trump"]; level = room.get("level", "normal")
+    legal = legal_cards(g["hands"][seat], g["trick"], trump, seat, g["closed"])
+    if level == "easy" and random.random() < 0.35:
+        return random.choice(legal)
+    seen = seen_cards(room)
+    def is_master(c):
+        # أعلى ورقة باقية من نوعها (مع حساب الحكم)
+        return not any(o["suit"] == c["suit"] and strength(o, trump) > strength(c, trump)
+                       and o not in g["hands"][seat] and o not in seen for o in
+                       [card(s, r) for s in SUITS for r in RANKS])
     if not g["trick"]:
-        # يبدأ بورقة قوية من نوع طويل
-        return max(legal, key=lambda c: (points(c, g["trump"]), strength(c, g["trump"])))
-    win = trick_winner(g["trick"], g["trump"])
-    trick_pts = sum(points(p["card"], g["trump"]) for p in g["trick"])
+        masters = [c for c in legal if is_master(c) and points(c, trump) >= 10]
+        if masters: return max(masters, key=lambda c: points(c, trump))
+        # إشارة للخوي: ابدأ بحكم صغير إذا خويك المشتري، وإلا نوع طويل
+        if trump and g["buyer"] == partner(seat):
+            small_trump = [c for c in legal if c["suit"] == trump and points(c, trump) == 0]
+            if small_trump and level == "hard": return small_trump[0]
+        by_suit = {}
+        for c in legal: by_suit.setdefault(c["suit"], []).append(c)
+        longest = max(by_suit.values(), key=len)
+        return max(longest, key=lambda c: (strength(c, trump), points(c, trump)))
+    win = trick_winner(g["trick"], trump)
+    trick_pts = sum(points(p["card"], trump) for p in g["trick"])
+    last = len(g["trick"]) == 3
     if team(win) == team(seat):
-        return min(legal, key=lambda c: points(c, g["trump"]))  # يرمي خفيف لخويه
-    winning = [c for c in legal if trick_winner(g["trick"] + [{"seat": seat, "card": c}], g["trump"]) == seat]
-    if winning and (trick_pts >= 10 or len(g["trick"]) == 3):
-        return min(winning, key=lambda c: points(c, g["trump"]))
-    return min(legal, key=lambda c: points(c, g["trump"]))
-
+        # خويك ماسك: غذّه بورقة ثقيلة إذا الأكلة مضمونة وآخر، وإلا خفيف
+        if last: return max(legal, key=lambda c: points(c, trump))
+        return min(legal, key=lambda c: (points(c, trump), strength(c, trump)))
+    winning = [c for c in legal if trick_winner(g["trick"] + [{"seat": seat, "card": c}], trump) == seat]
+    if winning and (trick_pts >= 8 or last or level == "hard"):
+        return min(winning, key=lambda c: (points(c, trump), strength(c, trump)))
+    # لا تحرق ورقة ثقيلة على أكلة رخيصة
+    return min(legal, key=lambda c: (points(c, trump), strength(c, trump)))
 
 def advance(room):
     if room["phase"] != "playing" or room.get("paused") or not room.get("g"):
@@ -522,7 +560,9 @@ def hint(room, seat):
         return f"عندك {aces} إكة و{trumps} من نوع المشترى ({SUIT_AR[t]}). الصن يحتاج إكك وعشرات، والحكم يحتاج ولد/تسعة الحكم أو طول بالنوع."
     if g["phase"] == "play" and g["turn"] == seat:
         c = bot_play(room, seat)
-        return f"المقترحة {c['rank']}{c['suit']}: قانونية وتوازن بين كسب الأكلة وحفظ الورق الثقيل لخويك."
+        win = trick_winner(g["trick"], g["trump"]) if g["trick"] else None
+        why = "خويك ماسك الأكلة فغذّه أو احفظ الثقيل" if win is not None and team(win) == team(seat) else "تكسب بأرخص ورقة ممكنة أو ترمي خفيف"
+        return f"المقترحة {c['rank']}{c['suit']}: {why}."
     return "انتظر دورك، وراقب الأكلات اللي راحت والمشاريع المعلنة."
 
 
@@ -535,7 +575,7 @@ def state(room, name=""):
             "scores": room["scores"], "dealer": room["dealer"], "round_no": room["round_no"],
             "history": room["history"], "chat": room["chat"][-20:], "paused": room["paused"],
             "winner": room["winner"], "my_seat": my_seat, "target": TARGET,
-            "quick": QUICK, "emotes": EMOTES, "stats": room["stats"]}
+            "quick": QUICK, "emotes": EMOTES, "stats": room["stats"], "level": room.get("level","normal"), "speed": room.get("speed","normal")}
     if g:
         data["g"] = {
             "phase": g["phase"], "turn": g["turn"], "upcard": g["upcard"] if g["phase"] in ("bid1", "bid2") else None,
@@ -563,10 +603,12 @@ def state(room, name=""):
 async def create(body: CreateIn):
     name = body.name.strip()
     if not name: _err("اكتب اسمك أول")
-    mode = body.mode if body.mode in ("bots", "room", "single", "normal") else "bots"
-    room = new_room(name, mode)
+    mode = body.mode if body.mode in ("bots", "room", "single", "normal", "daily") else "bots"
+    level = body.level if body.level in ("easy", "normal", "hard") else "normal"
+    speed = body.speed if body.speed in ("slow", "normal", "fast") else "normal"
+    room = new_room(name, mode, level, speed)
     ROOMS[room["code"]] = room
-    if mode in ("bots", "single", "normal"): deal(room)
+    if mode in ("bots", "single", "normal", "daily"): deal(room)
     _save()
     return {"success": True, "data": state(room, name)}
 
@@ -664,7 +706,7 @@ async def next_round(code: str, body: NameIn):
 async def pause(code: str, body: NameIn):
     room = _room(code); _seat(room, body.name.strip())
     room["paused"] = not room["paused"]
-    if room.get("g"): room["g"]["deadline"] = time.time() + TURN_SEC; room["g"]["bot_due"] = time.time() + 1.2
+    if room.get("g"): room["g"]["deadline"] = time.time() + TURN_SEC; room["g"]["bot_due"] = time.time() + bot_delay(room)
     _save(); return {"success": True, "data": state(room, body.name.strip())}
 
 @router.post("/baloot/{code}/chat")
