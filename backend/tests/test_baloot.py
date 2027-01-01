@@ -129,3 +129,66 @@ class Baloot10x(unittest.TestCase):
         g["baloot"] = {}; g["abnat"] = [100, 62]; g["tricks_won"] = [5, 3]; g["declared"] = []
         finish_round(room)
         self.assertEqual(g["result"]["proj"], [0, 0])
+
+class BalootFixes(unittest.TestCase):
+    def _room_playing(self):
+        from app.baloot_game import new_room, deal, apply_bid
+        room = new_room("سعود", "bots", "hard", "fast")
+        deal(room)
+        apply_bid(room, room["g"]["turn"], "صن")
+        apply_bid(room, room["g"]["turn"], "بس")
+        return room
+
+    def test_sawa_specific_reason(self):
+        from app.baloot_game import sawa_reason, card
+        room = self._room_playing(); g = room["g"]
+        g["turn"] = 0; g["trick"] = []
+        g["hands"] = [[card("♠", "K")], [card("♠", "A")], [card("♥", "7")], [card("♦", "7")]]
+        reason = sawa_reason(room, 0)
+        self.assertIn("تنكسر", reason)
+        g["hands"][1] = [card("♣", "7")]
+        self.assertIsNone(sawa_reason(room, 0))
+        g["turn"] = 1
+        self.assertIn("مو دورك", sawa_reason(room, 0))
+
+    def test_qaid_objection_review(self):
+        from app.baloot_game import qaid_review, apply_play, legal_cards
+        room = self._room_playing(); g = room["g"]
+        # أكلة كاملة قانونية ثم اعتراض
+        for _ in range(4):
+            seat = g["turn"]
+            apply_play(room, seat, legal_cards(g["hands"][seat], g["trick"], g["trump"], seat)[0])
+        entry = qaid_review(room, 0, 0)
+        self.assertFalse(entry["upheld"])
+        self.assertIn("راجعنا الأكلة 1", entry["verdict"])
+        # تلاعب مقصود: فائز خاطئ يجب أن يُكشف
+        g["tricks"][0]["winner"] = (g["tricks"][0]["winner"] + 1) % 4
+        entry2 = qaid_review(room, 0, 0)
+        self.assertTrue(entry2["upheld"])
+
+    def test_every_trick_and_last_card(self):
+        """إنسان ضد بوتات: كل أكلة حتى آخر ورقة بلا تعليق."""
+        import time
+        from app.baloot_game import advance, apply_bid, apply_play, legal_cards, bot_bid
+        for trial in range(30):
+            from app.baloot_game import new_room, deal
+            room = new_room("سعود", "bots", "hard", "fast")
+            deal(room)
+            guard = 0
+            while room["g"]["phase"] != "round_end" and guard < 400:
+                guard += 1
+                g = room["g"]; seat = g["turn"]
+                if room["bots"][seat]:
+                    g["bot_due"] = time.time() - 10  # محاكاة تأخر: لحاق فوري
+                    advance(room)
+                elif g["phase"] in ("bid1", "bid2", "double"):
+                    action, suit = bot_bid(room, seat)
+                    apply_bid(room, seat, action, suit)
+                else:
+                    legal = legal_cards(g["hands"][seat], g["trick"], g["trump"], seat, g["closed"])
+                    self.assertTrue(legal, f"لا ورقة قانونية تجربة {trial}")
+                    apply_play(room, seat, legal[-1])  # آخر ورقة قانونية دائمًا
+            self.assertEqual(room["g"]["phase"], "round_end", f"علقت تجربة {trial}")
+            self.assertTrue(len(room["g"]["tricks"]) == 8 or room["g"].get("sawa_by") is not None,
+                            "انتهت بلا ٨ أكلات ولا سوا")
+            self.assertTrue(all(len(h) == 0 for h in room["g"]["hands"]))
