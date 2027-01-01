@@ -22,7 +22,7 @@ TARGET = 152
 TURN_SEC = 45
 BOTS = ["خويّك البوت", "خصم البوت ١", "خصم البوت ٢"]
 QUICK = ["كفووو", "سرّع اللعب", "الصكة لنا", "الخوي قوي", "نعم الطرا", "الله بالخير", "ههههه", "ما تعرف تلعب؟"]
-EMOTES = ["🔥", "😎", "😂", "😭", "👏", "☕"]
+EMOTES = ["🔥", "😎", "😂", "😭", "👏", "☕", "🎁", "🌹", "🏆"]
 
 
 def card(suit, rank): return {"suit": suit, "rank": rank}
@@ -193,7 +193,7 @@ class SeatIn(BaseModel):
 
 def new_room(name, mode):
     seats = [name, None, None, None]
-    if mode in ("bots", "single"):
+    if mode in ("bots", "single", "normal"):
         seats = [name, BOTS[1], BOTS[0], BOTS[2]]
     return {"code": _code(), "host": name, "mode": mode, "seats": seats,
             "bots": [False, mode != "room", mode != "room", mode != "room"],
@@ -208,7 +208,7 @@ def deal(room):
     room["dealer"] = (room["dealer"] + 1) % 4
     hands = [sort_hand(deck[i * 5:(i + 1) * 5]) for i in range(4)]
     room["g"] = {"hands": hands, "rest": deck[20:], "upcard": deck[20],
-                 "phase": "bid1", "turn": (room["dealer"] + 1) % 4, "passes": 0,
+                 "phase": "bid1", "turn": (room["dealer"] + 1) % 4, "passes": 0, "bid_events": [],
                  "buyer": None, "trump": None, "sun": False, "bid_log": [],
                  "mult": 1, "closed": False, "qahwa": False, "double_stage": 0,
                  "trick": [], "leader": (room["dealer"] + 1) % 4, "tricks": [],
@@ -277,6 +277,8 @@ def double_actions(room, seat):
 def apply_bid(room, seat, action, suit=""):
     g = room["g"]
     name = room["seats"][seat]
+    label = action + (f" {SUIT_AR[suit]}" if action == "حكم ثاني" and suit in SUIT_AR else "")
+    g.setdefault("bid_events", []).append({"seat": seat, "text": label, "at": time.time()})
     if g["phase"] in ("bid1", "bid2"):
         if action == "صن":
             g["bid_log"].append(f"{name}: صن")
@@ -310,8 +312,10 @@ def apply_bid(room, seat, action, suit=""):
                 g["turn"] = (room["dealer"] + 1) % 4
                 g["bid_log"].append("الدورة الثانية")
             else:
-                g["bid_log"].append("ولا: توزيعة جديدة")
-                deal(room); return
+                deal(room)
+                room["g"]["bid_events"].append({"seat": seat, "text": "ولا", "at": time.time()})
+                room["g"]["bid_log"].append("ولا: توزيعة جديدة")
+                return
         else:
             g["turn"] = (seat + 1) % 4
         g["deadline"] = time.time() + TURN_SEC; g["bot_due"] = time.time() + 1.2
@@ -536,7 +540,7 @@ def state(room, name=""):
         data["g"] = {
             "phase": g["phase"], "turn": g["turn"], "upcard": g["upcard"] if g["phase"] in ("bid1", "bid2") else None,
             "buyer": g["buyer"], "trump": g["trump"], "sun": g["sun"], "mult": g["mult"],
-            "closed": g["closed"], "qahwa": g["qahwa"], "bid_log": g["bid_log"][-10:],
+            "closed": g["closed"], "qahwa": g["qahwa"], "bid_log": g["bid_log"][-10:], "bid_events": g.get("bid_events", [])[-12:],
             "trick": g["trick"], "last_trick": g["last_trick"], "tricks": g["tricks"],
             "abnat": g["abnat"], "tricks_won": g["tricks_won"], "result": g["result"],
             "seconds_left": max(0, round(g["deadline"] - time.time())),
@@ -559,10 +563,10 @@ def state(room, name=""):
 async def create(body: CreateIn):
     name = body.name.strip()
     if not name: _err("اكتب اسمك أول")
-    mode = body.mode if body.mode in ("bots", "room", "single") else "bots"
+    mode = body.mode if body.mode in ("bots", "room", "single", "normal") else "bots"
     room = new_room(name, mode)
     ROOMS[room["code"]] = room
-    if mode in ("bots", "single"): deal(room)
+    if mode in ("bots", "single", "normal"): deal(room)
     _save()
     return {"success": True, "data": state(room, name)}
 
