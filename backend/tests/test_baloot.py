@@ -198,7 +198,7 @@ class BalootFixes(unittest.TestCase):
 
     def test_acceptance_timer_and_double_with_pass(self):
         from app.baloot_game import new_room, deal, turn_sec, apply_bid, double_actions
-        for speed, sec in [('fast', 20), ('normal', 25), ('slow', 30)]:
+        for speed, sec in [('fast', 12), ('normal', 20), ('slow', 30)]:
             room = new_room('سعود', 'bots', 'normal', speed); deal(room)
             self.assertEqual(turn_sec(room), sec)
             self.assertLessEqual(room['g']['deadline'] - __import__('time').time(), sec + 0.1)
@@ -280,3 +280,44 @@ class BalootComprehensiveReport(unittest.TestCase):
         sender = bg._profile_view("لاعب-تقرير"); recipient = bg._profile_view("خوي-تقرير")
         self.assertEqual(sender["gifts_sent"], 1); self.assertEqual(recipient["gifts_received"], 1)
         self.assertTrue(next(m for m in sender["missions"] if m["id"] == "gift")["done"])
+
+class BalootJawakerKammelnaReport(unittest.TestCase):
+    def test_mandatory_trump_raise_rules(self):
+        from app import baloot_game as bg
+        C=bg.card
+        # led trump: must follow and raise if able
+        hand=[C('♠','7'),C('♠','J'),C('♥','A')]
+        trick=[{'seat':1,'card':C('♠','9')}]
+        self.assertEqual(bg.legal_cards(hand,trick,'♠',2),[C('♠','J')])
+        # partner led ace, third cannot follow: must trump to protect
+        hand=[C('♠','7'),C('♦','K')]
+        trick=[{'seat':2,'card':C('♥','A')},{'seat':3,'card':C('♥','7')}]
+        self.assertEqual(bg.legal_cards(hand,trick,'♠',0),[C('♠','7')])
+        # partner winning non-ace: free
+        trick=[{'seat':2,'card':C('♥','K')},{'seat':3,'card':C('♥','7')}]
+        self.assertEqual(set(map(bg.cid,bg.legal_cards(hand,trick,'♠',0))),{'♠7','♦K'})
+        # opponent trumped: must overtrump if able
+        hand=[C('♠','7'),C('♠','J'),C('♦','K')]
+        trick=[{'seat':2,'card':C('♥','A')},{'seat':3,'card':C('♠','9')}]
+        self.assertEqual(bg.legal_cards(hand,trick,'♠',0),[C('♠','J')])
+
+    def test_modes_hint_projects_type_only_private_chat(self):
+        import asyncio
+        from app import baloot_game as bg
+        self.assertEqual(bg.new_room('أ','tutorial')['target'],0)
+        self.assertEqual(bg.new_room('أ','single')['target'],0)
+        self.assertEqual(bg.new_room('أ','daily')['target'],76)
+        self.assertEqual(bg.new_room('أ','tournament')['target'],228)
+        room=bg.new_room('سعود','tutorial','easy','fast');bg.ROOMS[room['code']]=room;bg.deal(room);g=room['g']
+        self.assertIn('دور',bg.hint(room,0))
+        g['projects']={str(i):[{'name':'سرا','points':2,'cards':[bg.card('♠','7')],'rank_key':3,'top':5}] for i in range(4)}
+        g['declared']=[1];g['proj_revealed']=True;g['phase']='play'
+        visible=bg.state(room,room['seats'][0])['g']
+        self.assertNotIn('cards',visible['projects']['1'][0])
+        self.assertEqual(visible['project_announcements'][0]['types'],['سرا'])
+        asyncio.run(bg.chat(room['code'],bg.ChatIn(name='سعود',text='خاصة لخويي',scope='partner')))
+        self.assertTrue(any(c['text']=='خاصة لخويي' for c in bg.state(room,room['seats'][2])['chat']))
+        self.assertFalse(any(c['text']=='خاصة لخويي' for c in bg.state(room,room['seats'][1])['chat']))
+        # tutorial finish does not record profile played
+        before=bg._profile('سعود').get('played',0);room['phase']='finished';bg._record_profiles(room)
+        self.assertEqual(bg._profile('سعود').get('played',0),before)
