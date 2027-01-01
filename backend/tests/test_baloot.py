@@ -308,6 +308,8 @@ class BalootJawakerKammelnaReport(unittest.TestCase):
         self.assertEqual(bg.new_room('أ','single')['target'],0)
         self.assertEqual(bg.new_room('أ','daily')['target'],76)
         self.assertEqual(bg.new_room('أ','tournament')['target'],228)
+        self.assertEqual(bg.new_room('أ','bots',target=228)['target'],76)
+        self.assertEqual(bg.new_room('أ','normal',target=228)['target'],228)
         room=bg.new_room('سعود','tutorial','easy','fast');bg.ROOMS[room['code']]=room;bg.deal(room);g=room['g']
         self.assertIn('دور',bg.hint(room,0))
         g['projects']={str(i):[{'name':'سرا','points':2,'cards':[bg.card('♠','7')],'rank_key':3,'top':5}] for i in range(4)}

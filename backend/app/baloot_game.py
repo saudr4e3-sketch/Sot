@@ -251,7 +251,7 @@ def new_room(name, mode, level="normal", speed="normal", public=False, table_nam
     return {"code": _code(), "host": name, "mode": mode, "seats": seats,
             "bots": [False, mode != "room", mode != "room", mode != "room"], "level": level, "speed": speed,
             "public": bool(public), "table_name": table_name.strip() or ("طاولة " + name),
-            "target": 0 if mode in ("single", "tutorial") else 76 if mode == "daily" else 228 if mode == "tournament" else target if target in (76, 152, 228) else 152,
+            "target": 0 if mode in ("single", "tutorial") else 76 if mode in ("daily", "bots") else 228 if mode == "tournament" else target if target in (76, 152, 228) else 152,
             "created_at": time.time(), "ready": [False] * 4, "spectators": [], "gifts": [],
             "rematch": [], "presence": {},
             "phase": "lobby", "scores": [0, 0], "dealer": 3, "round_no": 0,
