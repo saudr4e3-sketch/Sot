@@ -19,18 +19,44 @@ const TABLE_BG = {
   ].join(','),
 }
 
-function PlayingCard({ c, onClick, legal, dim, small, win }: any) {
+const PIPS: any = { '7': [0,1,2,3,4,5,6], '8': [0,1,2,3,4,5,6,7], '9': [0,1,2,3,4,5,6,7,8], '10': [0,1,2,3,4,5,6,7,8,9], A: [4] }
+function PlayingCard({ c, onClick, legal, dim, small, win, deal }: any) {
+  const isFace = ['J', 'Q', 'K'].includes(c.rank)
+  const faceBg = c.rank === 'K' ? 'linear-gradient(160deg,#F5C542,#B45309)' : c.rank === 'Q' ? 'linear-gradient(160deg,#F9A8D4,#9D174D)' : 'linear-gradient(160deg,#93C5FD,#1E40AF)'
   return (
     <button type="button" onClick={onClick} disabled={!onClick}
-      className={`relative shrink-0 rounded-[10px] bg-[#FFFDF6] border-[3px] font-black flex flex-col items-center justify-center transition
-        ${small ? 'w-14 h-20 text-lg' : 'w-[72px] h-[102px] text-2xl'}
-        ${win ? 'border-[#FFC93C] ring-4 ring-[#FFC93C]/70 -translate-y-2' : legal ? 'border-[#22C55E] ring-2 ring-[#22C55E]/60 hover:-translate-y-2 cursor-pointer' : 'border-[#17233B]'}
-        ${dim ? 'opacity-45' : ''} ${red(c.suit) ? 'text-[#C81E3A]' : 'text-[#17233B]'}`}>
-      <span className="leading-none">{c.rank}</span>
-      <span className={small ? 'text-2xl leading-none' : 'text-4xl leading-none'}>{c.suit}</span>
-      <span className="absolute bottom-1 left-1.5 text-xs rotate-180">{c.rank}{c.suit}</span>
+      style={deal ? { animation: `baloot-deal .45s ${deal * 70}ms both` } : undefined}
+      className={`relative shrink-0 rounded-[11px] border-[3px] font-black transition-all duration-200
+        shadow-[0_6px_14px_rgba(0,0,0,.45),inset_0_0_0_2px_#fff,inset_0_-14px_18px_rgba(0,0,0,.08)]
+        ${small ? 'w-14 h-20' : 'w-[74px] h-[104px]'}
+        ${win ? 'border-[#FFC93C] ring-4 ring-[#FFC93C]/80 -translate-y-2 scale-105' : legal ? 'border-[#22C55E] ring-2 ring-[#22C55E]/70 hover:-translate-y-3 cursor-pointer' : 'border-[#17233B]'}
+        ${dim ? 'opacity-40 saturate-50' : ''} ${red(c.suit) ? 'text-[#C81E3A]' : 'text-[#17233B]'}`}
+      >
+      <span className="absolute inset-0 rounded-[8px]" style={{ background: 'linear-gradient(165deg,#FFFFFF,#FFF7E0 60%,#F3E9CF)' }} />
+      <span className={`absolute top-0.5 right-1.5 flex flex-col items-center leading-none ${small ? 'text-sm' : 'text-lg'}`}>
+        <span>{c.rank}</span><span className={small ? 'text-xs' : 'text-sm'}>{c.suit}</span>
+      </span>
+      {isFace ? (
+        <span className="absolute inset-x-2.5 top-4 bottom-4 rounded-lg border-2 border-black/30 flex flex-col items-center justify-center text-white shadow-inner" style={{ background: faceBg }}>
+          <span className={small ? 'text-2xl' : 'text-4xl'}>{c.rank === 'K' ? '♛' : c.rank === 'Q' ? '♕' : '♞'}</span>
+          <span className={small ? 'text-sm' : 'text-xl'}>{c.suit}</span>
+        </span>
+      ) : (
+        <span className="absolute inset-x-3 top-4 bottom-3 grid grid-cols-3 grid-rows-4 place-items-center">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <span key={i} className={`${small ? 'text-[13px]' : 'text-lg'} leading-none ${(PIPS[c.rank] || []).includes(i % 10) && i < 10 ? '' : 'invisible'} ${c.rank === 'A' ? 'text-4xl row-span-4 col-span-3' : ''}`}>
+              {c.rank === 'A' && i > 0 ? '' : c.suit}
+            </span>
+          ))}
+        </span>
+      )}
+      <span className="absolute bottom-0.5 left-1.5 text-xs rotate-180 leading-none">{c.rank}{c.suit}</span>
     </button>
   )
+}
+function CardBack({ small }: any) {
+  return <span className={`inline-block rounded-[5px] border border-white/70 shadow ${small ? 'w-3.5 h-5' : 'w-8 h-11'}`}
+    style={{ background: 'repeating-linear-gradient(45deg,#8B1E3F 0 4px,#6E1230 4px 8px),#8B1E3F', boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.35)' }} />
 }
 
 export default function Baloot() {
@@ -43,7 +69,14 @@ export default function Baloot() {
   const [chatTab, setChatTab] = useState('quick')
   const [hint, setHint] = useState('')
   const [gifts, setGifts] = useState(0)
-  const [stats, setStats] = useState<any>({ played: 0, won: 0, projects: 0 })
+  const [stats, setStats] = useState<any>({ played: 0, won: 0, projects: 0, streak: 0, rating: 1000, daily: '' })
+  const [level, setLevel] = useState('normal')
+  const [speed, setSpeed] = useState('normal')
+  const [sound, setSound] = useState(true)
+  const [vibrate, setVibrate] = useState(true)
+  const [confirmCard, setConfirmCard] = useState(false)
+  const [selected, setSelected] = useState('')
+  const [tutorial, setTutorial] = useState(false)
   const ref = useRef<any>(null); ref.current = st
   const me = name.trim()
 
@@ -79,14 +112,36 @@ export default function Baloot() {
     if (st?.phase === 'finished' && st?.code && counted.current !== st.code + st.round_no) {
       counted.current = st.code + st.round_no
       const myTeam = (st.my_seat ?? 0) % 2
-      const next = { played: stats.played + 1, won: stats.won + (st.winner === myTeam ? 1 : 0),
-                     projects: stats.projects + (st.stats?.projects || 0) }
+      const wonGame = st.winner === myTeam
+      const today = new Date().toISOString().slice(0, 10)
+      const next = { played: stats.played + 1, won: stats.won + (wonGame ? 1 : 0),
+                     projects: stats.projects + (st.stats?.projects || 0),
+                     streak: wonGame ? (stats.streak || 0) + 1 : 0,
+                     rating: Math.max(100, (stats.rating || 1000) + (wonGame ? 18 : -12)),
+                     daily: st.mode === 'daily' ? today : (stats.daily || '') }
       setStats(next)
       try { localStorage.setItem('baloot-stats', JSON.stringify(next)) } catch { /* */ }
     }
   }, [st?.phase]) // eslint-disable-line
 
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2600) }
+  const feedback = (freq = 660) => {
+    try { if (vibrate) navigator.vibrate?.(25) } catch { /* */ }
+    try {
+      if (!sound) return
+      const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext
+      if (!Ctx) return
+      const ctx = new Ctx(); const o = ctx.createOscillator(); const gn = ctx.createGain()
+      o.frequency.value = freq; gn.gain.value = 0.05; o.connect(gn); gn.connect(ctx.destination)
+      o.start(); o.stop(ctx.currentTime + 0.09)
+    } catch { /* */ }
+  }
+  const playCard = (c: any) => {
+    const id = c.suit + c.rank
+    if (confirmCard && selected !== id) { setSelected(id); feedback(440); return }
+    setSelected(''); feedback(720)
+    call(`/baloot/${st.code}/play`, { name: me, suit: c.suit, rank: c.rank })
+  }
   const call = async (path: string, body: any) => {
     setErr('')
     try {
@@ -101,14 +156,14 @@ export default function Baloot() {
   const create = (mode: string) => {
     const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
     setName(n); try { localStorage.setItem('hanka-guest', n) } catch { /* */ }
-    call('/baloot/create', { name: n, mode })
+    call('/baloot/create', { name: n, mode, level, speed })
   }
 
   const g = st?.g
   const mySeat = st?.my_seat ?? 0
   const myTeam = mySeat % 2
   const rel = (offset: number) => (mySeat + offset) % 4
-  const level = 1 + Math.floor(stats.played / 3)
+  const playerLevel = 1 + Math.floor(stats.played / 3)
   const badges = ['أول صكة', 'ثلاث صكك', 'فوز أول', 'خمسة انتصارات', 'صاحب مشاريع']
     .filter((_, i) => [stats.played >= 1, stats.played >= 3, stats.won >= 1, stats.won >= 5, stats.projects >= 5][i])
 
@@ -135,7 +190,7 @@ export default function Baloot() {
         </div>
         <div className="flex -space-x-2" dir="ltr">
           {Array.from({ length: Math.min(g?.hand_counts?.[seat] || 0, 8) }).map((_, i) =>
-            <span key={i} className="w-3.5 h-5 rounded-[3px] bg-[#8B1E3F] border border-white/60 inline-block" />)}
+            <CardBack key={i} small />)}
         </div>
       </div>
     )
@@ -146,7 +201,8 @@ export default function Baloot() {
     const p = plays.find((x: any) => x.seat === seat)
     if (!p) return <div className="w-14 h-20" />
     const win = !g?.trick?.length && g?.last_trick?.winner === seat
-    return <PlayingCard c={p.card} small win={win} />
+    const tilt = ((seat - mySeat + 4) % 4) * 4 - 6
+    return <div style={{ transform: `rotate(${tilt}deg)` }}><PlayingCard c={p.card} small win={win} /></div>
   }
 
   if (!st) return (
@@ -157,12 +213,34 @@ export default function Baloot() {
         <p className="font-bold text-white/80">العب الآن: صن وحكم ومشاريع ودبل نحو ١٥٢، كضيف فورًا أو مع أصدقائك.</p>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="اسمك (اختياري)"
           className="w-full text-center text-lg font-black rounded-full py-3 text-[#17233B]" maxLength={30} />
+        <div className="flex gap-2 font-black">
+          {[['easy', 'بوت سهل'], ['normal', 'بوت عادي'], ['hard', 'بوت محنك']].map(([v, l]) => (
+            <button key={v} onClick={() => setLevel(v)} className={`flex-1 py-2 rounded-full border-2 cursor-pointer ${level === v ? 'bg-[#FFC93C] text-[#17233B] border-black' : 'bg-white/10 border-white/20'}`}>{l}</button>
+          ))}
+        </div>
+        <div className="flex gap-2 font-black">
+          {[['slow', 'هادئ'], ['normal', 'سرعة عادية'], ['fast', 'سريع']].map(([v, l]) => (
+            <button key={v} onClick={() => setSpeed(v)} className={`flex-1 py-2 rounded-full border-2 cursor-pointer ${speed === v ? 'bg-[#38BDF8] text-[#17233B] border-black' : 'bg-white/10 border-white/20'}`}>{l}</button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-2.5">
           <button onClick={() => create('bots')} className="py-5 rounded-3xl bg-[#22C55E] text-white text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">▶ لعبة ودية<br /><span className="text-sm font-bold">مع خويّك البوت</span></button>
           <button onClick={() => create('normal')} className="py-5 rounded-3xl bg-[#0EA5E9] text-white text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">لعبة عادية<br /><span className="text-sm font-bold">صكة كاملة ضد بوتات</span></button>
           <button onClick={() => create('single')} className="py-5 rounded-3xl bg-[#FFC93C] text-[#17233B] text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">① جولة واحدة<br /><span className="text-sm font-bold">سريعة للتجربة</span></button>
           <button onClick={() => create('room')} className="py-5 rounded-3xl bg-white text-[#17233B] text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer">＋ أنشئ<br /><span className="text-sm font-bold">طاولة أصدقاء برمز</span></button>
+          <button onClick={() => create('daily')} className="py-5 rounded-3xl bg-[#7C3AED] text-white text-lg font-black border-[3px] border-black shadow-[0_5px_0_#000] cursor-pointer col-span-2">🌟 تحدي اليوم<br /><span className="text-sm font-bold">نفس التوزيعة للكل اليوم{stats.daily === new Date().toISOString().slice(0, 10) ? ' · خلصته اليوم ✓' : ''}</span></button>
         </div>
+        <button onClick={() => setTutorial(!tutorial)} className="w-full py-3 rounded-full bg-white/10 font-black cursor-pointer">🎓 تعليم تفاعلي سريع</button>
+        {tutorial && (
+          <div className="bg-white/10 rounded-3xl p-4 text-right font-bold space-y-2">
+            <p>١) الشراء: ٥ ورقات ومكشوفة. صن بلا حكم، حكم بنوع المكشوفة، أشكل لخويك، بس تمرير.</p>
+            <p>٢) بعد الشراء خصمك قد يدبّل، وأنت ترد ثري ثم فور ثم قهوة.</p>
+            <p>٣) العب من نفس النوع، وإذا ما عندك دق بالحكم. الخضراء قانونية.</p>
+            <p>٤) المشاريع سرا/خمسين/مية/أربعمية تُكشف بعد أول أكلة، والبلوت شايب وبنت الحكم.</p>
+            <p>٥) الحساب نحو ١٥٢، وقيد يعرض النشرة، وسوا إذا باقي الأكلات مضمونة لك.</p>
+            <button onClick={() => create('single')} className="w-full py-3 rounded-full bg-[#22C55E] font-black cursor-pointer">جرّب جولة تعليمية الآن</button>
+          </div>
+        )}
         <div className="flex gap-2">
           <input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())} placeholder="رمز الطاولة"
             className="flex-1 min-w-0 text-center text-lg font-black rounded-full py-3 text-[#17233B]" maxLength={8} />
@@ -171,7 +249,7 @@ export default function Baloot() {
         </div>
         {toast && <p className="bg-[#C81E3A] rounded-2xl py-2 font-black">{toast}</p>}
         <div className="bg-white/10 rounded-3xl p-4 text-right font-bold text-sm space-y-1">
-          <p>👤 مستواك {level} · لعبت {stats.played} · فزت {stats.won} · مشاريع {stats.projects} · هدايا {gifts}</p>
+          <p>👤 مستواك {playerLevel} · تصنيفك {stats.rating || 1000} · سلسلة فوز {stats.streak || 0} · لعبت {stats.played} · فزت {stats.won} · مشاريع {stats.projects}</p>
           <p>{badges.length ? 'شاراتك: ' + badges.join(' · ') : 'العب أول صكة وخذ أول شارة'}</p>
         </div>
         <Link href="/" className="inline-block font-black underline">رجوع للجلسة</Link>
@@ -185,6 +263,7 @@ export default function Baloot() {
     g.sun ? 'صن' : g.trump ? `حكم ${SUIT_AR[g.trump]} ${g.trump}` : ''
   return (
     <main dir="rtl" className="min-h-screen bg-[#101828] text-white p-3 pb-6 relative">
+      <style>{`@keyframes baloot-deal{from{opacity:0;transform:translateY(26px) rotate(-4deg) scale(.85)}to{opacity:1;transform:none}}`}</style>
       <div className="max-w-xl mx-auto space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="bg-black/50 rounded-2xl px-3 py-2 flex gap-4 text-center">
@@ -251,14 +330,20 @@ export default function Baloot() {
               setHint(r?.data?.hint || ''); setPanel('')
             }}>💡 تلميح يشرح لي</button>
             <button className="block w-full text-right py-2 cursor-pointer" onClick={() => setPanel('profile')}>👤 بروفايلي ومستواي وشاراتي</button>
-            <p className="font-bold text-white/70">مهلة الدور ٤٥ ثانية، وعند الغياب يكمل البوت بهدوء.</p>
+            {[['الصوت', sound, setSound], ['الاهتزاز', vibrate, setVibrate], ['تأكيد الورقة بضغطتين', confirmCard, setConfirmCard]].map(([l, v, fn]: any) => (
+              <button key={l} onClick={() => fn(!v)} className="flex w-full justify-between py-2 cursor-pointer">
+                <span>{l}</span><span className={v ? 'text-[#22C55E]' : 'text-white/50'}>{v ? 'مفعّل' : 'موقف'}</span>
+              </button>
+            ))}
+            <p className="font-bold text-white/70">مهلة الدور ٤٥ ثانية، وعند الغياب يكمل البوت بهدوء. مستوى البوت {st.level} وسرعته {st.speed}.</p>
           </div>
         )}
         {panel === 'profile' && (
           <div className="bg-[#1F2937] rounded-3xl p-4 text-center space-y-2">
             <div className="text-3xl font-black">{me}</div>
-            <div className="font-black text-[#FFC93C]">المستوى {level}</div>
-            <p className="font-bold">لعبت {stats.played} صكة · فزت {stats.won} · مشاريع {stats.projects}</p>
+            <div className="font-black text-[#FFC93C]">المستوى {playerLevel}</div>
+            <p className="font-bold">تصنيف {stats.rating || 1000} · سلسلة فوز {stats.streak || 0} · لعبت {stats.played} · فزت {stats.won} · مشاريع {stats.projects}</p>
+            {!!st.history?.length && <p className="font-bold text-sm">سجل الصكة: {st.history.map((h: any) => `${h.scores[myTeam]}-${h.scores[1 - myTeam]}`).join(' ← ')}</p>}
             <p className="text-2xl">{badges.map(() => '⭐').join(' ') || 'لا شارات بعد'}</p>
             <p className="font-bold text-sm">{badges.join(' · ')}</p>
             <p className="font-black">الهدايا الرمزية: {gifts} 🎁</p>
@@ -337,7 +422,7 @@ export default function Baloot() {
 
         {st.phase !== 'lobby' && g && (
           <>
-            <div className="border-4 border-[#A67C52] rounded-[30px] px-2 py-3 relative overflow-hidden shadow-[inset_0_0_40px_rgba(0,0,0,.45)]" style={TABLE_BG}>
+            <div className="border-4 border-[#A67C52] rounded-[30px] px-2 py-3 relative overflow-hidden shadow-[inset_0_0_60px_rgba(0,0,0,.55),0_18px_40px_rgba(0,0,0,.5)]" style={TABLE_BG}>
               <div className="absolute inset-0 flex items-center justify-center opacity-10 text-8xl font-black select-none">◆</div>
               <div className="relative flex justify-center">{seatBox(rel(2))}</div>
               <div className="relative flex items-center justify-between">
@@ -375,9 +460,9 @@ export default function Baloot() {
             <div className="flex justify-center -space-x-3 overflow-x-auto py-1" dir="ltr">
               {(g.my_hand || []).map((c: any) => {
                 const legal = (g.legal || []).includes(c.suit + c.rank)
-                return <PlayingCard key={c.suit + c.rank} c={c} legal={legal}
+                return <PlayingCard key={c.suit + c.rank} c={c} legal={legal} win={selected === c.suit + c.rank || (g.trump && c.suit === g.trump && !legal)}
                   dim={g.phase === 'play' && g.turn === mySeat && !legal}
-                  onClick={legal ? () => call(`/baloot/${st.code}/play`, { name: me, suit: c.suit, rank: c.rank }) : undefined} />
+                  onClick={legal ? () => playCard(c) : undefined} deal={g.my_hand.indexOf(c) + 1} />
               })}
             </div>
 
