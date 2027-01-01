@@ -103,6 +103,16 @@ export default function GameArt({ kind, size = 56 }: { kind: string; size?: numb
       <circle cx="33" cy="81.5" r="2.5" fill="#FFFFFF" /><circle cx="43" cy="81.5" r="2.5" fill="#FFFFFF" />
       <circle cx="53" cy="81.5" r="2.5" fill="#FFFFFF" /><circle cx="63" cy="81.5" r="2.5" fill="#FFFFFF" />
     </Tile>)
+  if (kind === 'baloot') return (
+    <Tile bg="#2A1230" label="شعار بلوت" size={size}>
+      <g transform="rotate(-14 36 52)"><rect x="20" y="28" width="32" height="46" rx="6" fill="#FFFDF6" stroke={INK} strokeWidth="4" />
+      <text x="36" y="60" textAnchor="middle" fontSize="26" fontWeight="900" fill="#C81E3A">♥</text></g>
+      <g transform="rotate(14 64 52)"><rect x="48" y="28" width="32" height="46" rx="6" fill="#FFFDF6" stroke={INK} strokeWidth="4" />
+      <text x="64" y="52" textAnchor="middle" fontSize="18" fontWeight="900" fill={INK}>A</text>
+      <text x="64" y="70" textAnchor="middle" fontSize="20" fontWeight="900" fill={INK}>♠</text></g>
+      <circle cx="50" cy="22" r="10" fill="#FFC93C" stroke={INK} strokeWidth="3" />
+      <text x="50" y="27" textAnchor="middle" fontSize="11" fontWeight="900" fill={INK}>152</text>
+    </Tile>)
   if (kind === 'huroof') return (
     <Tile bg="#24104D" label="شعار حروف مع سعود" size={size}>
       <polygon points="30,18 44,26 44,42 30,50 16,42 16,26" fill="#22C55E" stroke={INK} strokeWidth="3" />

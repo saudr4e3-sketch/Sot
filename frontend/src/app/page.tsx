@@ -463,6 +463,7 @@ export default function Home() {
       { e: 'imposter', t: 'مين المحتال؟', d: 'الكل يعرف الكلمة إلا واحد', path: '/imposter', c: 'bg-[#7C3AED] text-white' },
       { e: 'basta', t: 'بسطة: حروف مع سعود وشنكرة وفيود', d: 'ألعاب الجمعات والرمضان بثلاثتها', path: '/basta', c: 'bg-[#0E7C7B] text-white' },
       { e: 'tahneeka', t: 'تحنيكة', d: 'فريقان وأكبر 6 إجابات ونقاط معكوسة', path: '/tahneeka', c: 'bg-[#C05621] text-white' },
+      { e: 'baloot', t: 'بلوت', d: 'صن وحكم ومشاريع ودبل نحو 152', path: '/baloot', c: 'bg-[#2A1230] text-white' },
     ]
     return (
       <main className="min-h-screen text-white p-4" dir="rtl" style={{ background: 'linear-gradient(45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), linear-gradient(-45deg, rgba(56,189,248,.14) 25%, transparent 25%, transparent 75%, rgba(56,189,248,.14) 75%), #0B2A6B', backgroundSize: '44px 44px' }}>
@@ -928,6 +929,14 @@ export default function Home() {
               <button type="button" onClick={() => router.push('/tahneeka')}
                 className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#C05621] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب تحنيكة</button>
             </div>
+            <div className={`rotate-1 rounded-3xl border-[3px] border-[#06122E] bg-[#2A1230] text-white shadow-[0_6px_0_#06122E] p-5 ${intent === 'group' ? 'ring-8 ring-white/70 scale-[1.02]' : ''}`}>
+              <div className="mb-2"><GameArt kind="baloot" size={68} /></div>
+              <h3 className="text-2xl font-black">بلوت</h3>
+              <p className="font-bold mt-1">صن وحكم وأشكل، مشاريع ودبل وسوا وقيد، نحو ١٥٢.</p>
+              <p className="text-xs font-black opacity-80 mt-1">٤ لاعبين شركاء · بوتات أو أصدقاء · جولة سريعة</p>
+              <button type="button" onClick={() => router.push('/baloot')}
+                className="mt-3 px-5 py-3 min-h-[44px] rounded-full font-black bg-[#FFC93C] text-[#17233B] border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] active:translate-y-0.5 cursor-pointer">العب بلوت</button>
+            </div>
           </div>
 
           {/* وش نلعب؟ + غرفة جلسة موحدة + يومي وصدارة */}
@@ -948,14 +957,14 @@ export default function Home() {
                 const rec = picker.players === 'solo' ? ['تخمين الصور', '/takhmeen']
                   : picker.mood === 'fun' ? ['حصة الفنية', '/fannia']
                   : picker.mood === 'think' ? ['تحدي الصور', '/picture'] : ['مزاد المحنكين', '/mazad']
-                const all: [string, string][] = [['مزاد المحنكين', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['مين المحتال؟', '/imposter'], ['بسطة', '/basta'], ['تحنيكة', '/tahneeka']]
+                const all: [string, string][] = [['مزاد المحنكين', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['مين المحتال؟', '/imposter'], ['بسطة', '/basta'], ['تحنيكة', '/tahneeka'], ['بلوت', '/baloot']]
                 const recs = [rec as [string, string], ...all.filter((a) => a[1] !== rec[1])].slice(0, 3)
                 return <div className="flex flex-wrap gap-2">{recs.map(([l, href], i) => (
                   <button key={href} type="button" onClick={() => router.push(href)}
                     className={`px-4 py-2 rounded-full font-black border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E] ${i === 0 ? 'bg-[#FF4D8D] text-white' : 'bg-white'}`}>{i === 0 ? 'نرشح لك: ' : ''}{l} ▶️</button>
                 ))}</div>
               })()}
-              <button type="button" onClick={() => router.push(['/mazad', '/picture', '/takhmeen', '/fannia', '/imposter', '/basta', '/tahneeka'][Math.floor(Math.random() * 7)])}
+              <button type="button" onClick={() => router.push(['/mazad', '/picture', '/takhmeen', '/fannia', '/imposter', '/basta', '/tahneeka', '/baloot'][Math.floor(Math.random() * 8)])}
                 className="px-4 py-2 rounded-full font-black bg-[#7C3AED] text-white border-[3px] border-[#06122E] shadow-[0_4px_0_#06122E]">🎲 عشوائي، فاجئني</button>
               <p className="text-xs font-bold">حسابك يحفظ نقاطك وأصدقاءك وبروفايلك.</p>
             </div>
@@ -967,7 +976,7 @@ export default function Home() {
                     <img alt="QR الجلسة" className="w-28 h-28 rounded-2xl border-[3px] border-[#06122E] bg-white p-1"
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(typeof window !== 'undefined' ? window.location.origin + '/?session=' + sessionCode : sessionCode)}`} />
                     <div className="flex flex-wrap gap-2">
-                      {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['المحتال', '/imposter'], ['بسطة', '/basta'], ['تحنيكة', '/tahneeka']].map(([l, href]) => (
+                      {[['المزاد', '/mazad'], ['تحدي الصور', '/picture'], ['تخمين الصور', '/takhmeen'], ['حصة الفنية', '/fannia'], ['المحتال', '/imposter'], ['بسطة', '/basta'], ['تحنيكة', '/tahneeka'], ['بلوت', '/baloot']].map(([l, href]) => (
                         <button key={href} type="button" onClick={() => router.push(href)}
                           className="px-3 py-1.5 rounded-full font-black bg-white border-[3px] border-[#06122E]">{l}</button>
                       ))}
