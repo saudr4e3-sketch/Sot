@@ -932,6 +932,11 @@ try:
     app.include_router(tahneeka_router)
 except Exception as _tah_err:
     logging.getLogger("main").error("tahneeka_game router failed: %s", _tah_err)
+try:
+    from app.baloot_game import router as baloot_router
+    app.include_router(baloot_router)
+except Exception as _bal_err:
+    logging.getLogger("main").error("baloot_game router failed: %s", _bal_err)
 
 
 # ==================== مسارات المراقبة والتشخيص ====================
