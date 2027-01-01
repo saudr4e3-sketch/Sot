@@ -528,7 +528,9 @@ def finish_round(room, sawa_seat=None):
     if 8 in g["tricks_won"]: room["stats"]["kaboot"] = room["stats"].get("kaboot", 0) + 1
     if sawa_seat is not None: room["stats"]["sawa"] = room["stats"].get("sawa", 0) + 1
     if g["mult"] > 1: room["stats"]["doubles"] = room["stats"].get("doubles", 0) + 1
-    g["result"] = {"points": pts, "why": why, "abnat": list(g["abnat"]),
+    if sawa_seat is not None:
+        why = f"سوا من {room['seats'][sawa_seat]}: أخذ باقي الأكلات · " + why
+    g["result"] = {"points": pts, "why": why, "sawa_by": sawa_seat, "abnat": list(g["abnat"]),
                    "proj": proj_pts, "baloot": baloot_pts, "scores": list(room["scores"]),
                    "buyer": g["buyer"], "sun": g["sun"], "trump": g["trump"], "mult": g["mult"]}
     room["history"].append({"round": room["round_no"], "points": pts,
@@ -736,7 +738,7 @@ def state(room, name=""):
             "buyer": g["buyer"], "trump": g["trump"], "sun": g["sun"], "mult": g["mult"],
             "closed": g["closed"], "qahwa": g["qahwa"], "bid_log": g["bid_log"][-10:], "bid_events": g.get("bid_events", [])[-12:],
             "trick": g["trick"], "last_trick": g["last_trick"], "tricks": g["tricks"],
-            "abnat": g["abnat"], "tricks_won": g["tricks_won"], "result": g["result"],
+            "abnat": g["abnat"], "tricks_won": g["tricks_won"], "result": g["result"], "sawa_by": g.get("sawa_by"),
             "seconds_left": max(0, round(g["deadline"] - time.time())),
             "hand_counts": [len(h) for h in g["hands"]],
             "my_hand": sort_hand(g["hands"][my_seat], g["trump"]) if my_seat is not None else [],
