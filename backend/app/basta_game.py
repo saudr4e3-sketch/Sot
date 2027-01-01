@@ -632,7 +632,7 @@ def state_for(room, name="", view="player"):
                     "bot_pending": bool(g.get("bot_at")),
                     "question": q["question"], "cat": q["cat"],
                     "answers": [{"text": a["text"] if (g["revealed"][i] or host) else None,
-                                 "points": a["points"], "revealed": g["revealed"][i]}
+                                 "points": a["points"] if (g["revealed"][i] or host) else None, "revealed": g["revealed"][i]}
                                 for i, a in enumerate(q["answers"])],
                     "source_note": "النقاط تقدير تحريري أصلي لأشهب الإجابات، لا إحصاء رسمي"}
     return out
@@ -694,7 +694,7 @@ async def basta_create(req: CreateReq):
     players = [{"name": name, "team": 0, "bot": False}]
     if mode == "bots":
         if req.game == "shankara":
-            players += [{"name": b, "team": 0, "bot": True} for b in BOT_NAMES[:5]]
+            players += [{"name": b, "team": i % 2, "bot": True} for i, b in enumerate(BOT_NAMES[:5])]
         else:
             players += [{"name": BOT_NAMES[0], "team": 1, "bot": True}]
     elif mode == "device":

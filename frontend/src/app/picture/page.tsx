@@ -1,4 +1,5 @@
 'use client'
+import { currentIdentity, accountFriends, ensureGuestName } from '@/lib/identity'
 
 import GameArt from '@/components/GameArt'
 import { useEffect, useRef, useState } from 'react'
@@ -61,11 +62,9 @@ export default function PictureChallenge() {
 
   useEffect(() => {
     try {
-      const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '') // حساب أو ضيف مؤقت
+      const saved = currentIdentity().name
       if (saved) setName(saved)
-      const f = localStorage.getItem('mzad-friends')
-      if (f) setFriends(JSON.parse(f))
+      setFriends(accountFriends())
       fetch(`${API_BASE}/picture/bank-info`).then((r) => r.json()).then((j) => setBankInfo(j?.data)).catch(() => {})
       const q = new URLSearchParams(window.location.search)
       const c = q.get('code')
@@ -134,7 +133,7 @@ export default function PictureChallenge() {
 
   const needName = () => {
     if (!name.trim()) { setError('سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋'); return true }
-    try { localStorage.setItem('mazad-player-name', name.trim()) } catch { /* */ }
+    ensureGuestName(name.trim())
     return false
   }
   const create = (vsBot: boolean) => { if (!needName()) call('/picture/create', { name: name.trim(), vs_bot: vsBot }) }
@@ -198,7 +197,7 @@ export default function PictureChallenge() {
           <Link href="/" className={`${btn} bg-white text-[#0B1E4B] shrink-0`}>🏠 الرئيسية</Link>
         </header>
 
-        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">👁️ كشف تدريجي وتخمين متزامن: كل كشف يقلل نقاط الجولة</p><div className="flex justify-center gap-2 flex-wrap">{[0,1,2,3].map(i=><button key={i} type="button" onClick={()=>{setReveal(i); if(state?.code) call(`/picture/${state.code}/reveal`,{name:name.trim(),level:i})}} className={`${btn} ${reveal===i?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{i===0?'مخفي':`كشف ${i}`}</button>)}</div><div className="mx-auto max-w-sm rounded-3xl bg-white text-[#160f2e] p-4 font-black" style={{filter:`blur(${Math.max(0,12-reveal*4)}px)`}}>صورة الجولة تتضح تدريجيًا{state?.reveal_points!=null?` · نقاط الكشف الآن ${state.reveal_points}`:''}</div></section>
+        <section className={`${card} bg-[#24104d] text-center space-y-2`}><p className="font-black">👁️ كشف تدريجي وتخمين متزامن: كل كشف يقلل نقاط الجولة</p><div className="flex justify-center gap-2 flex-wrap">{[0,1,2,3].map(i=><button key={i} type="button" onClick={()=>{setReveal(i); if(state?.code) call(`/picture/${state.code}/reveal`,{name:name.trim(),level:i})}} className={`${btn} ${reveal===i?'bg-[#ffc93c] text-[#160f2e]':'bg-white text-[#160f2e]'}`}>{i===0?'مخفي':`كشف ${i}`}</button>)}</div><div className="mx-auto max-w-sm rounded-3xl bg-white text-[#160f2e] p-4 font-black" style={{filter:`blur(${Math.max(0,12-reveal*4)}px)`}}>{state?.my_picture_image ? <img alt="صورتك مكشوفة تدريجيًا" src={state.my_picture_image} className="mx-auto max-h-48 rounded-2xl" /> : state?.my_picture_emoji ? <span className="text-7xl">{state.my_picture_emoji}</span> : 'صورتك مخفية — اضغط كشف لتوضيحها'}{state?.reveal_points!=null?` · نقاط الكشف الآن ${state.reveal_points}`:''}</div></section>
         {offline && state && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black">انقطع الاتصال لحظة… مكانك ونقاطك محفوظة، ونعيد المحاولة تلقائيًا 🔄</p>}
         {busy && <p role="status" className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] px-4 py-2 font-black text-center">جاري الاتصال وتجهيز الغرفة…</p>}
         {error && <p className="rounded-2xl bg-[#FF4D8D] border-[3px] border-[#06122E] px-4 py-2 font-black">{error}</p>}

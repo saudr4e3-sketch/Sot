@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { accountFriends } from '@/lib/identity'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
 
@@ -12,8 +13,7 @@ export default function FriendInviteButtons({ game, url, roomCode }: {
   const [msg, setMsg] = useState('')
   useEffect(() => {
     try {
-      const f = localStorage.getItem('mzad-friends')
-      if (f) setFriends(JSON.parse(f))
+      setFriends(accountFriends())
     } catch { /* */ }
   }, [])
   const hasAccount = typeof window !== 'undefined' && !!localStorage.getItem('mzad-token')

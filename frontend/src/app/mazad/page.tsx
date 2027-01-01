@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import SocialPresence from '@/components/SocialPresence'
 import { useRouter } from 'next/navigation'
+import { currentIdentity, accountFriends, ensureGuestName } from '@/lib/identity'
 
 // بدء «مزاد المحنكين» داخل اللعبة: الاسم من الحساب، واللعب مع شخص بدعوة من الأصدقاء.
 
@@ -19,14 +20,15 @@ export default function MazadStart() {
   const [difficulty, setDifficulty] = useState('normal')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [isGuest, setIsGuest] = useState(true)
 
   useEffect(() => {
     try {
-      const user = localStorage.getItem('mzad-user')
-      const name = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '') // حساب أو ضيف
-      setMe(name)
-      const f = localStorage.getItem('mzad-friends')
-      if (f) setFriends([...new Set(JSON.parse(f) as string[])].filter((x) => x && x !== name))
+      const id = currentIdentity()
+      const name = id.name || ensureGuestName()
+      setMe(name); setIsGuest(id.isGuest)
+      // الضيف النظيف لا يرى أصدقاء حساب سابق
+      setFriends(id.isGuest ? [] : accountFriends().filter((x) => x !== name))
       const friend = new URLSearchParams(window.location.search).get('friend')
       if (friend) setMsg(`اختر ${friend} من أصدقائك تحت وادعه للمزاد ⚔️`)
     } catch { /* */ }
@@ -69,15 +71,14 @@ export default function MazadStart() {
 
         {!me.trim() ? (
           <section className={`${card} bg-[#12275A] text-center space-y-3`}>
-            <p className="font-black text-lg">سجّل دخولك من الرئيسية أول، واسم حسابك بيُستخدم هنا تلقائيًا 👋</p>
-            <Link href="/" className={`${btn} bg-[#FFC800] text-[#0B1E4B] inline-block`}>روح سجّل دخولك</Link>
+            <p className="font-black text-lg">نجهّز اسمك كضيف…</p>
           </section>
         ) : (
           <>
             <section className={`${card} bg-[#12275A] space-y-3`}>
-              <p className="font-black text-lg">أهلًا {me} 👋 ادعُ صديقًا من قائمتك للمزاد:</p>
+              <p className="font-black text-lg">أهلًا {me} 👋 {isGuest ? 'أنت ضيف: العب ضد البوت فورًا، والأصدقاء والنقاط المحفوظة للحساب بس.' : 'ادعُ صديقًا من قائمتك للمزاد:'}</p>
               {msg && <p className="rounded-2xl bg-[#FFC800] text-[#0B1E4B] font-black px-4 py-2">{msg}</p>}
-              {friends.length === 0 && (
+              {!isGuest && friends.length === 0 && (
                 <p className="font-bold text-white/85">ما عندك أصدقاء مضافين بعد، أضفهم من خانة الأصدقاء في الرئيسية 👥 أو العب ضد البوت تحت.</p>
               )}
               <div className="space-y-2">
@@ -94,13 +95,13 @@ export default function MazadStart() {
               <p className="font-black text-lg">أو واجه البوت 🤖</p>
               <label className="block font-black">قوة البوت</label>
               <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full text-[#0B1E4B] font-black">
-                <option value="easy">على قدك 😌</option>
-                <option value="normal">محنك 🧠</option>
-                <option value="hard">وحش المزاد 🔥</option>
+                <option value="easy">على قدك 😌 يخطئ ويترك النجوم أحيانًا</option>
+                <option value="normal">محنك 🧠 يوازن ميزانيته ومراكزه</option>
+                <option value="hard">وحش المزاد 🔥 يخطط للنجوم ولا يبالغ</option>
               </select>
               <button type="button" onClick={() => router.push(`/game/${encodeURIComponent(me.trim())}/Goat_Bot?difficulty=${difficulty}`)}
                 className={`${btn} bg-[#FFC800] text-[#0B1E4B] text-lg w-full`}>🤖 العب ضد البوت وورّيه شطارتك</button>
-              <p className="text-sm font-bold text-white/85">📋 ٩ جولات مزاد وميزانيتك 150M، ومدرب واحد آخر جولة. الخاسر يجيه بديل بالحظ، وبعدها مباراة ٤٥ ثانية تحسمها، والتعادل أشواط إضافية وبلنتيات 🎯</p>
+              <p className="text-sm font-bold text-white/85">📋 ٩ جولات وميزانيتك 120M، ومدرب واحد آخر جولة. القوة مخفية وتشوف فئة البطاقة بس (⭐/🔥/✅/🟡/⚪). لازم تترك احتياط 6M لكل جولة باقية. الخاسر يجيه بديل أضعف بوضوح من نفس المركز ويدفع رسمه، فالخسارة مو أفضل من الفوز. المحاكاة سريعة: قوة الفريق 45٪ + المدرب 25٪ + الحظ 30٪، والتعادل أشواط إضافية وبلنتيات 🎯</p>
             </section>
           </>
         )}

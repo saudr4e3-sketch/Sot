@@ -160,6 +160,7 @@ def _norm(text: str) -> str:
     text = unicodedata.normalize("NFKC", text or "").strip().lower()
     text = re.sub(r"[ً-ٰٟ]", "", text)
     text = text.replace("إ", "ا").replace("أ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
+    text = text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
     text = re.sub(r"[^\w\s]", " ", text)
     return " ".join(w[2:] if w.startswith("ال") and len(w) > 3 else w for w in text.split())
 

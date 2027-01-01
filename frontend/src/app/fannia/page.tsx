@@ -1,4 +1,5 @@
 'use client'
+import { currentIdentity, accountFriends } from '@/lib/identity'
 
 import GameArt from '@/components/GameArt'
 import { useEffect, useRef, useState } from 'react'
@@ -39,11 +40,9 @@ export default function HessaFannia() {
 
   useEffect(() => {
     try {
-      const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '') // حساب أو ضيف مؤقت
+      const saved = currentIdentity().name
       if (saved) setName(saved)
-      const f = localStorage.getItem('mzad-friends')
-      if (f) setFriends(JSON.parse(f))
+      setFriends(accountFriends())
       const c = new URLSearchParams(window.location.search).get('code')
       if (c) setJoinCode(c.toUpperCase())
 
@@ -332,7 +331,7 @@ export default function HessaFannia() {
                 )}
                 {state.feedback && <p className="font-black rounded-2xl bg-[#FFC800] border-[3px] border-[#06122E] px-4 py-2">{state.feedback}</p>}
                 <canvas ref={canvasRef} width={800} height={600}
-                  className="w-full rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
+                  className="w-full max-h-[46vh] rounded-2xl border-[3px] border-[#06122E] bg-white touch-none"
                   onMouseDown={startDraw} onMouseMove={moveDraw} onMouseUp={endDraw} onMouseLeave={endDraw}
                   onTouchStart={startDraw} onTouchMove={moveDraw} onTouchEnd={endDraw} />
                 {isDrawer && (

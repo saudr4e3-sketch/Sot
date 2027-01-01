@@ -1,4 +1,5 @@
 'use client'
+import { ensureGuestName, currentIdentity } from '@/lib/identity'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -71,8 +72,7 @@ export default function Basta() {
 
   useEffect(() => {
     try {
-      const user = localStorage.getItem('mzad-user')
-      const saved = user ? (JSON.parse(user)?.name || '') : (localStorage.getItem('hanka-guest') || '')
+      const saved = currentIdentity().name
       if (saved) setName(saved)
       const q = new URLSearchParams(window.location.search)
       if (q.get('code')) setJoinCode((q.get('code') || '').toUpperCase())
@@ -125,7 +125,7 @@ export default function Basta() {
   const act = (action: string, payload: any = {}) =>
     state?.code ? call(`/basta/${state.code}/action`, { name: me || state.host, action, payload }) : Promise.resolve(null)
   const create = (mode: string) => {
-    const n = me || `ضيف-${Math.floor(1000 + Math.random() * 9000)}`
+    const n = ensureGuestName(me)
     if (!me) setName(n)
     setView(mode === 'device' ? 'host' : 'player')
     call('/basta/create', { game, name: n, mode, settings: { size, team_names: teamNames, team_colors: teamColors, more_questions: moreQuestions, mobile_buzzer: mobileBuzzer, jokers: classic ? 0 : jokers, categories: huroofCats, classic, numbers_mode: !classic && numbersMode, steal_timer: stealTimer } })
@@ -634,7 +634,7 @@ export default function Basta() {
                       <div key={i} className="rounded-2xl border-2 px-4 py-3 font-black flex justify-between gap-2"
                         style={{ borderColor: '#F2B705', background: a.revealed ? '#FFF6E9' : '#24365E', color: a.revealed ? INK : '#fff' }}>
                         <span>{i + 1}. {a.revealed || view === 'host' ? a.text : '؟؟؟'}</span>
-                        <span className="text-[#F2B705]">{a.points}</span>
+                        <span className="text-[#F2B705]">{a.revealed ? a.points : "؟"}</span>
                       </div>
                     ))}
                   </div>

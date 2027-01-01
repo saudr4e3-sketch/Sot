@@ -492,6 +492,7 @@ def _norm(text: str) -> str:
     text = unicodedata.normalize("NFKC", (text or "").strip().lower())
     text = re.sub(r"[ً-ٰٟ]", "", text)
     text = text.replace("إ", "ا").replace("أ", "ا").replace("آ", "ا")
+    text = text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
     text = text.replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
     text = re.sub(r"^(ال|و)", "", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -742,6 +743,8 @@ def state_for(room, name: str):
                     if (is_player and name in room["pictures"]) else [],
         "hint_tier": _hint_tier(room, name) if is_player else 0,
         "my_reveal_level": room.get("reveal_levels", {}).get(name, 0) if is_player else 0,
+        "my_picture_image": (room["pictures"][name].get("image") if (is_player and name in room["pictures"] and room.get("reveal_levels", {}).get(name, 0) > 0) else None),
+        "my_picture_emoji": (room["pictures"][name].get("emoji") if (is_player and name in room["pictures"] and room.get("reveal_levels", {}).get(name, 0) > 0) else None),
         "reveal_blur_px": REVEAL_BLUR_PX[room.get("reveal_levels", {}).get(name, 0)] if is_player else REVEAL_BLUR_PX[0],
         "reveal_points": REVEAL_POINTS[room.get("reveal_levels", {}).get(name, 0)] if is_player else REVEAL_POINTS[0],
         "explanation": ({p: room["pictures"][p]["hint"] for p in players if p in room["pictures"]} if reveal else None),
