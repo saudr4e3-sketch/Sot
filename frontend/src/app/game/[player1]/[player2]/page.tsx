@@ -15,12 +15,25 @@ const POS_AR: Record<string, string> = {
  GK: 'حارس مرمى', DEF: 'مدافع', MID: 'خط وسط', ATT: 'مهاجم', MGR: 'مدرب', COACH: 'مدرب',
 };
 const money = (v: any) => `${Math.round(Number(v) || 0)}M`;
-// بديل أفاتار الأحرف عند فشل صورة اللاعب الحقيقية
-const avatarFallback = (name: string) =>
- `https://ui-avatars.com/api/?name=${encodeURIComponent(name || '?')}&background=0B2A5B&color=FFF8E8&size=512&bold=true&format=png`;
+// رقم معزول الاتجاه: لا ينعكس داخل نص عربي أبدًا
+function Num({ children, className }: any) {
+ return <span dir="ltr" className={className} style={{ unicodeBidi: 'isolate' }}>{children}</span>;
+}
+// بديل محترم مرسوم محليًا عند غياب صورة حرة موثقة: قميص وأحرف، بلا خدمة خارجية
+const avatarFallback = (name: string) => {
+ const initials = String(name || '؟').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '؟';
+ const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'>`
+ + `<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#123B7A'/><stop offset='1' stop-color='#06122E'/></linearGradient></defs>`
+ + `<rect width='512' height='512' fill='url(#g)'/><circle cx='256' cy='196' r='118' fill='rgba(255,248,232,.16)'/>`
+ + `<path d='M150 430 L196 318 Q256 288 316 318 L362 430 L316 430 L316 356 L196 356 L196 430Z' fill='#FFF8E8'/>`
+ + `<path d='M196 318 Q256 288 316 318 L300 356 L212 356Z' fill='#D99A2B'/>`
+ + `<circle cx='256' cy='212' r='62' fill='#F2C49B'/><path d='M194 206 Q198 146 256 144 Q314 146 318 206 L300 188 Q256 168 212 188Z' fill='#17233B'/>`
+ + `<text x='256' y='472' text-anchor='middle' font-family='sans-serif' font-size='46' font-weight='900' fill='#F7C65C'>${initials}</text></svg>`;
+ return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
 const imgFallback = (name: string) => (e: any) => {
  const el = e.currentTarget as HTMLImageElement;
- if (!el.src.includes('ui-avatars.com')) el.src = avatarFallback(name);
+ if (!el.src.startsWith('data:image/svg')) el.src = avatarFallback(name);
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // شاشة المباراة بلا إيموجي: أيقونات SVG مرسومة، ونص التعليق يُنقّى من أي رمز واصل من الخادم
@@ -45,6 +58,7 @@ function EventIcon({ type, scored }: { type?: string; scored?: boolean }) {
  <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><path d="M12 2.5 20 5v6c0 5-3.4 8.7-8 10.5C7.4 19.7 4 16 4 11V5Z" fill="#0E6B57" stroke="#06122E" strokeWidth="1.4" /><path d="m8.2 12 2.6 2.6 5-5.4" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
  );
  if (type === 'yellow') return <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="#FFC800" stroke="#06122E" strokeWidth="1.5" /></svg>;
+ if (type === 'red') return <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="#C81E3A" stroke="#06122E" strokeWidth="1.5" /></svg>;
  if (type === 'sub') return <svg viewBox="0 0 24 24" className={common} aria-hidden="true" fill="none" stroke="#0E6B57" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V6m0 0L3.8 9.2M7 6l3.2 3.2M17 4v14m0 0 3.2-3.2M17 18l-3.2-3.2" /></svg>;
  if (type === 'chance' || (type === 'penalty' && !scored)) return <svg viewBox="0 0 24 24" className={common} aria-hidden="true" fill="none" stroke="#C63B2A" strokeWidth="3" strokeLinecap="round"><path d="m5 5 14 14M19 5 5 19" /></svg>;
  if (type === 'penalty' || type === 'penalties_start') return <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#C63B2A" strokeWidth="2.4" /><circle cx="12" cy="12" r="4.5" fill="none" stroke="#C63B2A" strokeWidth="2.2" /><circle cx="12" cy="12" r="1.6" fill="#C63B2A" /></svg>;
@@ -66,7 +80,9 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  const [main, second, ink] = palettes[hash % palettes.length];
  const pattern = hash % 3;
  const latin = clean.match(/[A-Za-z]+/g);
- const initials = latin ? latin.slice(0, 2).map((w) => w[0]).join('').toUpperCase() : clean.replace(/\s+/g, '').slice(0, 2);
+ const words = clean.replace(/^ال/, '').split(/[\s-]+/).filter(Boolean);
+ const initials = latin ? latin.slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+ : words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.[0] || '؟');
  const uid = `${mine ? 'm' : 'o'}${hash % 997}`;
  return (
  <div className="flex w-[86px] flex-col items-center gap-1 sm:w-28"
@@ -90,7 +106,7 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  <text x="40" y="64" textAnchor="middle" fontSize={initials.length > 1 ? 19 : 23} fontWeight="900" fill={ink} stroke="rgba(255,255,255,.55)" strokeWidth="0.6">{initials}</text>
  <path d="M24 72h32" stroke={ink} strokeWidth="2.4" strokeLinecap="round" opacity="0.75" />
  </svg>
- <span className="max-w-full truncate text-center text-[13px] font-black leading-tight text-white drop-shadow sm:text-sm">{clean}</span>
+ <span className="max-w-full break-words text-center text-[13px] font-black leading-tight text-white drop-shadow [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden sm:text-sm">{clean}</span>
  </div>
  );
 }
@@ -293,7 +309,7 @@ function GamePageInner() {
  }
  // ضد البوت: يرد بإيموجي أحيانًا
  if (vsBot && Math.random() < 0.55) {
- const replies = ['', '', '', ''];
+ const replies = ['\u{1F525}', '\u{1F60E}', '\u{1F602}', '\u{1F44F}'];
  setTimeout(() => {
  setEmojiPop({ emoji: replies[Math.floor(Math.random() * replies.length)], from: opponentLabel });
  setTimeout(() => setEmojiPop(null), 2600);
@@ -369,8 +385,8 @@ function GamePageInner() {
  fetchState(sessionId).catch(() => null);
  } finally { setBusy(false); setBusyLabel(''); }
  };
- const bid = (inc: number) => { if (canBid) act('bid', { player_id: me, amount: price + inc }, `⏳ جاري تنفيذ مزايدتك ${money(price + inc)}…`); };
- const doWithdraw = () => act('skip', { player_id: me }, '⏳ جاري الانسحاب…');
+ const bid = (inc: number) => { if (canBid) act('bid', { player_id: me, amount: price + inc }, `جاري تنفيذ مزايدتك ${money(price + inc)}…`); };
+ const doWithdraw = () => act('skip', { player_id: me }, 'جاري الانسحاب…');
 
  // نهاية المزاد: المحاكاة تلقائيًا، القوة تظهر هنا فقط
  useEffect(() => {
@@ -388,7 +404,12 @@ function GamePageInner() {
  }, [finished, sessionId]);
 
  const commentary: string[] = match ? (Array.isArray(match.commentary) && match.commentary.length ? match.commentary : buildCommentary(match, me, opponent, opponentLabel)) : [];
- const simEvents: any[] = match ? (Array.isArray(match.events) && match.events.length ? [...match.events].sort((a, b) => a.minute - b.minute) : buildEvents(match, me, opponent)) : [];
+ const simEvents: any[] = match ? (Array.isArray(match.events) && match.events.length ? [...match.events].sort((a, b) => {
+ const order: Record<string, number> = { goal: 0, var: 1, chance: 2, save: 2, yellow: 2, red: 2, corner: 2, foul: 2, offside: 2, woodwork: 2, sub: 3, extra_time: 4, penalties_start: 5, penalty: 6 };
+ return (a.minute - b.minute)
+ || (((a.type === 'penalty' || a.type === 'penalties_start') ? (a.seq || 0) : 0) - ((b.type === 'penalty' || b.type === 'penalties_start') ? (b.seq || 0) : 0))
+ || ((order[a.type] ?? 5) - (order[b.type] ?? 5));
+ }) : buildEvents(match, me, opponent)) : [];
  const commentaryDone = !!match && simPhase === 'done';
  // آخر دقيقة: 90 عادي، 120 أشواط إضافية، وبعدها البلنتيات
  const maxMinute = match ? Math.max(90, ...simEvents.map((e: any) => e.minute || 0)) : 90;
@@ -434,17 +455,17 @@ function GamePageInner() {
  <style>{`@keyframes emojiPop{0%{opacity:0;transform:scale(.4) rotate(-10deg)}60%{opacity:1;transform:scale(1.15) rotate(4deg)}100%{opacity:1;transform:scale(1)}}`}</style>
  </div>
  )}
- <div className="fixed bottom-5 left-5 z-50 flex flex-col items-center gap-2">
+ <div className="fixed bottom-[152px] left-2 z-50 flex flex-col items-center gap-2">
  {showEmojis && (
  <div className="flex gap-2 rounded-full bg-white p-2 shadow-2xl border-[3px] border-[#06122E]" style={{ animation: 'emojiPop .3s ease both' }}>
- {['', '', '', ''].map((e) => (
+ {['\u{1F525}', '\u{1F60E}', '\u{1F602}', '\u{1F44F}'].map((e) => (
  <button key={e} onClick={() => sendEmoji(e)} className="text-4xl hover:scale-125 active:scale-95 transition" aria-label={`إرسال ${e}`}>{e}</button>
  ))}
  </div>
  )}
  <button onClick={() => setShowEmojis((v) => !v)} aria-label="إرسال إيموجي للخصم"
- className="w-16 h-16 rounded-full bg-[#FFC800] border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] text-3xl active:translate-y-1">
- 
+ className="w-12 h-12 rounded-full bg-[#FFC800] border-[3px] border-[#06122E] shadow-[0_6px_0_#06122E] active:translate-y-1 flex items-center justify-center" aria-hidden="true">
+ <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#FFF8E8" stroke="#06122E" strokeWidth="2.4" /><circle cx="13" cy="16" r="2.2" fill="#06122E" /><circle cx="27" cy="16" r="2.2" fill="#06122E" /><path d="M12 24 Q20 32 28 24" fill="none" stroke="#06122E" strokeWidth="2.8" strokeLinecap="round" /></svg>
  </button>
  </div>
  </>
@@ -463,9 +484,9 @@ function GamePageInner() {
  return (
  <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF' }}>
  {emojiWidget}
- <div className="text-6xl animate-bounce">⏳</div>
+ <div className="animate-bounce"><BallIcon size={64} /></div>
  <p className="text-2xl font-black">ننتظر دخول {opponentLabel}…</p>
- <p className="font-bold text-[#DBEAFE]">الدعوة وصلته، والمزاد والمؤقت ما يبدون إلا إذا دخل. كود الغرفة: {sessionId}</p>
+ <p className="font-bold text-[#DBEAFE]">الدعوة وصلته، والمزاد والمؤقت ما يبدون إلا إذا دخل. كود الغرفة: <Num>{sessionId}</Num></p>
  <button onClick={() => { try { navigator.clipboard.writeText(window.location.href) } catch { /* */ } }}
  className="px-8 py-3 rounded-full font-black text-[#0B1E4B]" style={{ background: '#FFC800' }}> انسخ رابط الدعوة</button>
  </main>
@@ -474,7 +495,7 @@ function GamePageInner() {
  if (phase === 'waking') {
  return (
  <main dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ background: '#0B1E4B', color: '#FFFFFF', backgroundImage: 'linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)', backgroundSize: '44px 44px' }}>
- <div className="text-6xl animate-bounce"></div>
+ <div className="animate-bounce"><BallIcon size={64} /></div>
  <p className="text-xl font-black">{wakeMsg}</p>
  <p className="text-sm font-bold text-[#DBEAFE]">لا تسكّر الصفحة، المزاد بيبدأ لحاله</p>
  </main>
@@ -500,20 +521,15 @@ function GamePageInner() {
  const halfOpp = simEvents.filter((e) => e.type === 'goal' && e.team === oppId && e.minute <= 45).length;
  const winner = match?.winner;
  const oppPlain = vsBot ? 'البوت' : opponent;
- // اسم الشعار: نادي الحساب إن وجد، وإلا نادي مدرب التشكيلة، وإلا اسم اللاعب
- const coachClub = (pid: string) => {
- const squad = match?.squads?.[pid] || state?.players?.[pid]?.squad || [];
- const coach = squad.find((c: any) => ['MGR', 'COACH'].includes(c?.position));
- return coach?.club || coach?.club_en || '';
- };
- const myCrestName = myClub?.name || coachClub(me) || me;
- const oppCrestName = coachClub(oppId) || oppPlain;
+ // اسم الفريق والشعار باسم صاحب التشكيلة نفسه، لا نادي المدرب الحقيقي
+ const myCrestName = me;
+ const oppCrestName = oppPlain;
  // شاشة الملعب: آخر حدث ظهر هو «الحدث الحالي» لدقيقتين، وبعدها ترجع النقاط لتموضعها
  const currentEvent = shownEvents.length ? shownEvents[shownEvents.length - 1] : null;
  const freshEvent = currentEvent && simPhase === 'live' && simMinute - currentEvent.minute <= 2 ? currentEvent : null;
  const pitchCommentary = simPhase === 'halftime' ? 'استراحة الشوطين، الفريقان في غرف الملابس…'
  : freshEvent && Array.isArray(match?.commentary) && match.commentary.length === simEvents.length + 2
- ? stripEmoji(String(match.commentary[shownEvents.length] || '').replace(/Bot_AI/g, 'البوت'))
+ ? stripEmoji(String(match.commentary[shownEvents.length] || '').replace(/Bot_AI/g, 'البوت')).replace(/(\d)-(\d)/g, '$1 - $2')
  : freshEvent ? (freshEvent.type === 'goal' ? `هدف! ${freshEvent.player || ''}`
  : freshEvent.type === 'save' ? `تصدٍّ رائع من ${freshEvent.player || ''}!`
  : freshEvent.type === 'chance' ? `فرصة ضائعة من ${freshEvent.player || ''}`
@@ -523,12 +539,23 @@ function GamePageInner() {
  : simMinute === 0 ? 'التشكيلتان على الملعب، صافرة البداية!'
  : `${['المباراة جارية والكرة تتنقل بين الخطوط…', 'صراع في وسط الملعب على الاستحواذ…', 'الفريقان يتبادلان الهجمات…'][simMinute % 3]} الدقيقة ${simMinute}'`;
  const goalFresh = freshEvent?.type === 'goal' ? freshEvent : null;
+ // بعد دقيقة التبديل يحل الداخل من الدكة محل الخارج في خانته بالملعب
+ const effectiveSquad = (squad: any[], pid: string) => {
+ let out = [...squad];
+ shownEvents.filter((e: any) => e.type === 'sub' && e.team === pid).forEach((e: any) => {
+ out = out.map((c: any) => c?.name === e.player
+ ? { ...c, name: e.player_in, position: e.player_in_position || c.position, image: e.player_in_image || c.image, ovr: e.player_in_ovr ?? c.ovr }
+ : c);
+ });
+ return out;
+ };
  const eventCard = (e: any, i: number) => {
  const mine = e.team === me || !e.team;
  const icon = <EventIcon type={e.type} scored={e.scored} />;
  const title = e.type === 'goal' ? `هدف! ${e.player}`
  : e.type === 'chance' ? `فرصة ضائعة: ${e.player}`
  : e.type === 'yellow' ? `بطاقة صفراء: ${e.player}`
+ : e.type === 'red' ? `حمراء! صفراء ثانية: ${e.player}`
  : e.type === 'save' ? `تصدٍّ رائع: ${e.player}`
  : e.type === 'sub' ? `تبديل: يدخل ${e.player_in || ''}`
  : e.type === 'var' ? 'VAR: مراجعة الهدف… مؤكد!'
@@ -541,9 +568,9 @@ function GamePageInner() {
  : e.type === 'penalties_start' ? 'لسه تعادل! ضربات الترجيح'
  : `${e.player || ''}`;
  const sub = e.type === 'goal'
- ? `${e.assist ? `صناعة: ${e.assist} · ` : ''}النتيجة ${e.score ? `${e.score[me]}-${e.score[oppId]}` : ''}`
+ ? `${e.assist ? `صناعة: ${e.assist} · ` : ''}النتيجة ${e.score ? `${e.score[me]} - ${e.score[oppId]}` : ''}`
  : e.type === 'sub' ? `يخرج: ${e.player}`
- : e.type === 'penalty' ? `البلنتيات ${e.pens ? `${e.pens[me]}-${e.pens[oppId]}` : ''}`
+ : e.type === 'penalty' ? `البلنتيات ${e.pens ? `${e.pens[me]} - ${e.pens[oppId]}` : ''}`
  : !e.team ? 'الحسم قرب!'
  : mine ? 'لفريقك' : `لـ${oppPlain}`;
  return (
@@ -559,7 +586,7 @@ function GamePageInner() {
  </div>
  <div className="flex justify-center">
  <span className="z-10 w-10 h-10 rounded-full flex items-center justify-center font-black text-sm text-white shadow-lg border-2 border-white"
- style={{ background: e.type === 'goal' ? '#0E6B57' : '#1E3A5F' }}>{e.type === 'penalty' || e.type === 'penalties_start' ? <EventIcon type="penalty" scored /> : `${e.minute}'`}</span>
+ style={{ background: e.type === 'goal' ? '#0E6B57' : e.type === 'red' ? '#C81E3A' : '#1E3A5F' }}>{e.type === 'penalty' || e.type === 'penalties_start' ? <EventIcon type="penalty" scored /> : <Num>{`${e.minute}'`}</Num>}</span>
  </div>
  <div className={!mine ? 'pl-2' : ''}>
  {!mine && (
@@ -593,21 +620,21 @@ function GamePageInner() {
  {simPhase === 'done' ? 'انتهت' : simPhase === 'halftime' ? 'استراحة' : 'مباشر'}
  </div>
  <div className="text-5xl font-black leading-none tracking-wider sm:text-6xl" style={{ animation: 'simPulse .5s ease' }} key={`${liveMy}-${liveOpp}`}>
- {match ? `${liveMy} - ${liveOpp}` : '? - ?'}
+ {match ? <Num>{`${liveMy} - ${liveOpp}`}</Num> : '? - ?'}
  </div>
  <div dir="rtl" className="mx-auto mt-1.5 w-fit rounded-full bg-red-600 px-3.5 py-0.5 text-[13px] font-black shadow">
  {simPhase === 'done' ? 'انتهت المباراة' : simPhase === 'halftime' ? "استراحة الشوطين 45'"
  : simMinute >= 120 && match?.penalties ? 'ضربات الترجيح' : simMinute > 90 ? `أشواط إضافية ${simMinute}'` : `الدقيقة ${simMinute}'`}
  </div>
  {simMinute >= 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
- return pens ? <div dir="rtl" className="mt-1 text-sm font-black text-yellow-300">البلنتيات {pens[me]} - {pens[oppId]}</div> : null; })()}
+ return pens ? <div dir="rtl" className="mt-1 text-sm font-black text-yellow-300">البلنتيات <Num>{`${pens[me]} - ${pens[oppId]}`}</Num></div> : null; })()}
  </div>
  <TeamCrest name={oppCrestName} mine={false} celebrate={goalFresh?.team === oppId} parity={(goalFresh?.minute || 0) % 2} />
  </div>
  {match && commentaryDone && (
  <p dir="rtl" className="border-t border-white/15 px-4 py-2 text-center text-lg font-black">
  {winner === me ? 'فزت! مبروك يا بطل' : winner === 'تعادل' ? 'تعادل' : 'خسرت هذه المرة، العب من جديد'}
- {match?.penalties ? ` بضربات الترجيح ${match.penalties[me]}-${match.penalties[oppId]}` : match?.extra_time ? ' بعد الأشواط الإضافية' : ''}
+ {match?.penalties ? <> بضربات الترجيح <Num>{`${match.penalties[me]} - ${match.penalties[oppId]}`}</Num></> : match?.extra_time ? ' بعد الأشواط الإضافية' : ''}
  </p>
  )}
  </div>
@@ -616,13 +643,13 @@ function GamePageInner() {
  {!commentaryDone && (
  <>
  <MatchPitch
- mySquad={match?.squads?.[me] || state?.players?.[me]?.squad || []}
- oppSquad={match?.squads?.[oppId] || state?.players?.[oppId]?.squad || []}
+ mySquad={effectiveSquad(match?.squads?.[me] || state?.players?.[me]?.squad || [], me)}
+ oppSquad={effectiveSquad(match?.squads?.[oppId] || state?.players?.[oppId]?.squad || [], oppId)}
  formation={match?.formation || state?.formation || '4-3-3'}
  event={freshEvent} minute={simMinute} live={simPhase === 'live'}
  me={me} oppId={oppId} myLabel={me} oppLabel={oppPlain}
  />
- <p className="flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-[#06122E]/85 px-4 py-2.5 text-center text-sm font-black shadow-lg" role="status">
+ <p className="sticky bottom-2 z-40 flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-[#06122E]/95 px-4 py-2.5 text-center text-sm font-black shadow-2xl" role="status">
  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#F7C65C" stroke="#06122E" strokeWidth="1.4" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" /></svg>
  {pitchCommentary}
  </p>
@@ -650,7 +677,7 @@ function GamePageInner() {
  <button onClick={() => setSimSpeed((v) => (v === 1 ? 4 : 1))}
  className="px-5 py-2.5 rounded-full font-black shadow-lg active:translate-y-0.5"
  style={{ background: simSpeed === 4 ? '#F7C65C' : '#fff', color: '#2B1A0E' }}>
- {simSpeed === 4 ? '1×' : '4×'}
+ {simSpeed === 4 ? <><Num>4×</Num> · إبطاء</> : <>عادية · تسريع <Num>4×</Num></>}
  </button>
  <button onClick={skipSim}
  className="px-5 py-2.5 rounded-full font-black bg-white/20 border border-white/40 shadow-lg active:translate-y-0.5">
@@ -689,7 +716,7 @@ function GamePageInner() {
  style={{ height: `${Math.min(100, (simMinute / maxMinute) * 100)}%` }} />
  <div className="relative flex justify-center mb-2">
  <span className="z-10 w-14 h-14 rounded-full flex items-center justify-center font-black text-lg bg-[#071633] border-4 border-yellow-300 shadow-xl">
- {simMinute}'
+ <Num>{`${simMinute}'`}</Num>
  </span>
  </div>
  {!match && <p className="relative text-center font-black py-6">جاري لعب المباراة…</p>}
@@ -699,8 +726,8 @@ function GamePageInner() {
  <div className="relative">{shownEvents.map(eventCard)}</div>
  {commentaryDone && (
  <p className="relative text-center font-black text-lg mt-3 drop-shadow">
- صافرة النهاية: {me} {match?.[me] ?? liveMy} - {match?.[oppId] ?? liveOpp} {oppPlain}
- {match?.penalties ? ` · البلنتيات ${match.penalties[me]}-${match.penalties[oppId]}` : ''}
+ صافرة النهاية: {me} <Num>{`${match?.[me] ?? liveMy} - ${match?.[oppId] ?? liveOpp}`}</Num> {oppPlain}
+ {match?.penalties ? ` · البلنتيات ${match.penalties[me]} - ${match.penalties[oppId]}` : ''}
  </p>
  )}
  </div>
@@ -718,7 +745,7 @@ function GamePageInner() {
  <p className="text-center text-white font-black">{pid === me ? me : oppPlain}</p>
  {(match?.squads?.[pid] || state?.players?.[pid]?.squad || []).map((c: any, i: number) => (
  <div key={i} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow text-[#0B1E4B]">
- <img key={`${c.id || ''}-${c.name}`} src={c.image || avatarFallback(c.name)} alt={c.name} className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#D99A2B]" onError={imgFallback(c.name)} />
+ <img key={`${c.id || ''}-${c.name}`} src={c.image || avatarFallback(c.name)} alt={c.name} loading="lazy" decoding="async" className="w-11 h-11 shrink-0 rounded-full bg-[#F2E3BE] object-cover object-[50%_18%] border-2 border-[#D99A2B]" onError={imgFallback(c.name)} />
  <div className="flex-1 min-w-0">
  <p className="font-black text-sm truncate">{c.name}</p>
  <p className="text-[11px] font-bold text-[#334155]">{POS_AR[c.position] || c.position}</p>
@@ -736,8 +763,8 @@ function GamePageInner() {
  {match?.stats && (
  <section className="rounded-3xl bg-white text-[#0B1E4B] p-5 shadow border-[3px] border-[#06122E] space-y-2">
  <h2 className="font-black text-lg text-center">إحصاءات المباراة {match.man_of_match ? `· نجم المباراة: ${match.man_of_match}` : ''}</h2>
- {[['الاستحواذ ٪','possession'],['التسديدات','shots'],['على المرمى','on_target'],['الأهداف المتوقعة xG','xg'],['الركنيات','corners'],['الأخطاء','fouls'],['بطاقات صفراء','yellows'],['تصديات الحارس','saves']].map(([label,key]: any) => (
- <div key={key} className="grid grid-cols-3 text-center font-black text-sm"><span>{match.stats[me]?.[key]}</span><span className="text-[#475569]">{label}</span><span>{match.stats[oppId]?.[key]}</span></div>
+ {[['الاستحواذ ٪','possession'],['التسديدات','shots'],['على المرمى','on_target'],['الأهداف المتوقعة xG','xg'],['الركنيات','corners'],['الأخطاء','fouls'],['بطاقات صفراء','yellows'],['بطاقات حمراء','reds'],['تصديات الحارس','saves']].map(([label,key]: any) => (
+ <div key={key} className="grid grid-cols-3 text-center font-black text-sm"><Num>{match.stats[me]?.[key] ?? 0}</Num><span className="text-[#475569]">{label}</span><Num>{match.stats[oppId]?.[key] ?? 0}</Num></div>
  ))}
  </section>
  )}
@@ -776,40 +803,40 @@ function GamePageInner() {
  <div className="grid grid-cols-3 gap-2 text-center">
  <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
  <p className="text-[11px] font-black text-[#334155]">فلوسك </p>
- <p className="text-2xl font-black" style={{ color: '#0E6B57' }}>{money(myBudget)}</p>
+ <p className="text-2xl font-black" style={{ color: '#0E6B57' }}><Num>{money(myBudget)}</Num></p>
  </div>
  <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
  <p className="text-[11px] font-black text-[#334155]">الجولة</p>
- <p className="text-2xl font-black">{round} / {totalRounds}</p>
+ <p className="text-2xl font-black"><Num>{`${round} / ${totalRounds}`}</Num></p>
  </div>
  <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
  <p className="text-[11px] font-black text-[#334155]">الوقت</p>
- <p className="text-2xl font-black" style={{ color: !timerPaused && seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{timerPaused ? '⏸' : `${seconds}ث`}</p>
+ <p className="text-2xl font-black" style={{ color: !timerPaused && seconds <= 5 ? '#C63B2A' : '#2B1A0E' }}>{timerPaused ? 'واقف' : <Num>{`${seconds}ث`}</Num>}</p>
  </div>
  </div>
 
  <div className={`rounded-full py-2.5 text-center font-black text-white shadow ${iAmHighest ? '' : ''}`}
  style={{ background: iAmHighest ? '#047857' : highestBidder ? '#B91C1C' : '#FFC800', color: iAmHighest || highestBidder ? '#FFFFFF' : '#0B1E4B' }}>
- {botThinking ? (vsBot ? ' البوت يفكر… مؤقتك واقف وما ينقص' : '⏳ جاري التنفيذ… المؤقت واقف')
+ {botThinking ? (vsBot ? ' البوت يفكر… مؤقتك واقف وما ينقص' : 'جاري التنفيذ… المؤقت واقف')
  : iAmHighest ? ' أنت الأعلى الآن، انتظر الخصم'
  : highestBidder ? ` ${opponentLabel} أعلى منك، زايد أو انسحب`
- : myTurn ? ' دورك: زايد على اللاعب أو انسحب' : `⏳ دور ${opponentLabel} يزايد أو ينسحب`}
+ : myTurn ? ' دورك: زايد على اللاعب أو انسحب' : `دور ${opponentLabel} يزايد أو ينسحب`}
  </div>
 
  {/* بطاقة اللاعب */}
  <div className="relative rounded-[28px] p-1.5 shadow-2xl" style={{ background: 'linear-gradient(160deg,#F7C65C,#D99A2B)' }}>
  <div className="rounded-[24px] bg-[#FFF8E8] text-[#2B1A0E] p-6 flex flex-col items-center gap-3 text-center">
  {card?.image
- ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} className="w-44 h-44 rounded-[28px] object-cover object-top border-4 shadow-xl" style={{ borderColor: '#D99A2B' }}
+ ? <img key={`${card.id || ''}-${card.name || ''}`} src={card.image} alt={card?.name || ''} width={176} height={176} loading="eager" decoding="async" className="w-44 h-44 rounded-[28px] bg-[#F2E3BE] object-cover object-[50%_16%] border-4 shadow-xl" style={{ borderColor: '#D99A2B' }}
  onError={imgFallback(card?.name || '')} />
- : <div className="w-36 h-36 rounded-full flex items-center justify-center text-5xl bg-[#F2E3BE]"></div>}
+ : <img src={avatarFallback(card?.name || '')} alt={card?.name || ''} width={176} height={176} className="w-44 h-44 rounded-[28px] bg-[#F2E3BE] object-cover border-4 shadow-xl" style={{ borderColor: '#D99A2B' }} />}
  <h1 className="text-3xl font-black leading-tight">{card?.name || 'ننتظر اللاعب الجاي…'}</h1>
  <p className="font-black" style={{ color: '#065F46' }}>
  {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
  </p>
  {card?.category && <span className="rounded-full px-4 py-1 font-black bg-[#0B2A5B] text-white">{card.category} · القوة مخفية</span>}
- <div className="rounded-full px-6 py-2 font-black text-xl text-white shadow" style={{ background: '#2B1A0E' }}>
- السعر وصل: {money(price)}{card?.base_price ? ` · الأساس ${money(card.base_price)}` : ''}
+ <div className="rounded-full px-5 py-2 font-black text-lg whitespace-nowrap text-white shadow" style={{ background: '#2B1A0E' }}>
+ السعر وصل: <Num>{money(price)}</Num>{card?.base_price ? <> · الأساس <Num>{money(card.base_price)}</Num></> : ''}
  </div>
  </div>
  </div>
@@ -818,29 +845,27 @@ function GamePageInner() {
  <p className="font-black"> ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×{reservePerRound}M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
  <p className="font-bold">خصمك {opponentLabel}: ميزانيته {money(oppBudget)} · صرف {money(startBudget - oppBudget)}</p>
  {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700"> وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك بديل أضعف من نفس المركز برسوم.</p>}
- {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700"> انتبه: +10M تتجاوز احتياطك، الأزرار المتجاوزة مقفلة.</p>}
+ {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700"> انتبه: زر +10M يتجاوز احتياطك فهو مقفل.</p>}
  </div>
 
- {/* أزرار بسيطة */}
+ {/* أزرار بسيطة لاصقة أسفل الشاشة، أسماؤها ثابتة في كل الحالات */}
+ <div className="sticky bottom-2 z-40 space-y-2 rounded-[28px] bg-[#0B1E4B]/95 p-2 shadow-2xl backdrop-blur" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
  <div className="grid grid-cols-3 gap-2">
  {[1, 5, 10].map((inc, idx) => (
  <button key={inc} onClick={() => bid(inc)} disabled={!canBid || price + inc > maxSafeBid}
- className="py-4 rounded-full font-black text-xl shadow-lg active:translate-y-1 disabled:opacity-40 border-[3px] border-[#06122E]"
- style={{ background: ['#22C55E', '#FFC800', '#FF4D8D'][idx], color: idx === 1 ? '#0B1E4B' : '#fff', boxShadow: '0 6px 0 #06122E', transform: `rotate(${idx === 1 ? 0 : idx === 0 ? -1 : 1}deg)` }}>
- {busy ? '⏳' : `+${inc}M`}
+ className="py-4 rounded-full font-black text-xl shadow-lg active:translate-y-1 disabled:opacity-70 disabled:saturate-50 border-[3px] border-[#06122E]"
+ style={{ background: ['#22C55E', '#FFC800', '#FF4D8D'][idx], color: idx === 1 ? '#0B1E4B' : '#fff', boxShadow: '0 6px 0 #06122E' }}>
+ <Num>{`+${inc}M`}</Num>
  </button>
  ))}
  </div>
  <button onClick={doWithdraw} disabled={!canBid}
- className="w-full py-4 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-40"
+ className="w-full py-3.5 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-70 disabled:saturate-50"
  style={{ color: '#BE185D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
- {busy ? '⏳ جاري التنفيذ…' : 'انسحب (بديل أضعف من نفس المركز + رسوم)'}
+ انسحب
  </button>
- {busy && (
- <p className="text-center font-black rounded-2xl bg-[#FFC800] text-[#0B1E4B] border-[3px] border-[#06122E] py-2.5 px-3 shadow" role="status">
- {busyLabel || '⏳ جاري التنفيذ…'}
- </p>
- )}
+ {busy && <p className="text-center text-sm font-black text-[#FFC800]" role="status">{busyLabel || 'جاري التنفيذ…'}</p>}
+ </div>
  {error && <p className="text-center font-bold rounded-2xl bg-red-100 text-red-700 py-2.5 px-3">{error}</p>}
 
  {state?.last_result && (
@@ -887,7 +912,7 @@ function GamePageInner() {
  </div>
  <p className="text-center text-xs font-bold text-[#DBEAFE] flex items-center justify-center gap-2">
  {myClub?.logo && <img src={myClub.logo} alt={myClub.name} className="w-6 h-6 object-contain inline" onError={imgFallback(myClub.name)} />}
- {me}{myClub?.name ? ` (${myClub.name})` : ''} ضد {opponentLabel} · كود الغرفة: {sessionId}
+ {me}{myClub?.name ? ` (${myClub.name})` : ''} ضد {opponentLabel} · كود الغرفة: <Num>{sessionId}</Num>
  </p>
  </div>
  </main>
@@ -898,7 +923,7 @@ function GamePageInner() {
 const shortName = (name: string) => {
  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
  const last = parts[parts.length - 1] || '';
- return last.length > 10 ? `${last.slice(0, 9)}…` : last;
+ return last.length > 8 ? `${last.slice(0, 7)}…` : last;
 };
 
 // توزيع التشكيلة على خطوط الخطة (حارس + دفاع/وسط/هجوم)، ودائمًا 11 خانة
@@ -941,8 +966,8 @@ function MatchPitch({ mySquad, oppSquad, formation, event, minute, live, me, opp
  }, [live]);
  const now = tick * 0.11; // ثوانٍ حركية
  const sides = [
- { id: oppId, mine: false, slots: pitchSlots(oppSquad, formation), rowY: [7, 20, 34, 46] },
- { id: me, mine: true, slots: pitchSlots(mySquad, formation), rowY: [93, 80, 66, 54] },
+ { id: oppId, mine: false, slots: pitchSlots(oppSquad, formation), rowY: [7, 19, 32, 44] },
+ { id: me, mine: true, slots: pitchSlots(mySquad, formation), rowY: [93, 81, 68, 56] },
  ];
  // فريق الهجمة: في التصدي الحدث باسم الحارس، فالمهاجم هو الطرف الثاني
  const attackId = event?.team
@@ -1018,8 +1043,8 @@ function MatchPitch({ mySquad, oppSquad, formation, event, minute, live, me, opp
 
  return (
  <section dir="ltr" aria-label={`ملعب المحاكاة: ${myLabel} ضد ${oppLabel}، الدقيقة ${minute}`}
- className="relative mx-auto aspect-[4/5] w-full max-w-[520px] overflow-hidden rounded-3xl border-[3px] border-[#06122E] shadow-2xl"
- style={{ background: 'repeating-linear-gradient(0deg,#12805F 0 12.5%,#0E6B57 12.5% 25%)', animation: shake }}>
+ className="relative mx-auto aspect-[4/5] w-full overflow-hidden rounded-3xl border-[3px] border-[#06122E] shadow-2xl"
+ style={{ background: 'repeating-linear-gradient(0deg,#12805F 0 12.5%,#0E6B57 12.5% 25%)', animation: shake, maxWidth: 'min(520px, calc((100dvh - 330px) * 0.8))', minWidth: 'min(100%, 272px)' }}>
  <style>{`.sim-dot{transition:left .28s linear,top .28s linear}
  .sim-ball{transition:left .45s cubic-bezier(.22,.9,.3,1),top .45s cubic-bezier(.22,.9,.3,1)}
  @keyframes pitchShakeA{0%,100%{transform:translate(0,0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-4px,-1px)}80%{transform:translate(3px,1px)}}
@@ -1065,7 +1090,7 @@ function MatchPitch({ mySquad, oppSquad, formation, event, minute, live, me, opp
  }}>
  {p.placeholder ? '' : p.number}
  </span>
- <span className="mt-0.5 max-w-[64px] truncate rounded bg-black/40 px-1 text-[9px] font-black leading-tight text-white">
+ <span className="mt-0.5 max-w-[50px] truncate rounded bg-black/45 px-1 text-[8px] font-black leading-tight text-white">
  {p.placeholder ? POS_AR[p.position] : shortName(p.name)}
  </span>
  </button>

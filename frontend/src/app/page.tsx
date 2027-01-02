@@ -995,7 +995,7 @@ export default function Home() {
  <p className="font-black text-lg"> صدارة جلسة حنكة</p>
  {leaderboard.length === 0 && <p className="font-bold text-sm">العب وسجّل نقاطك بحسابك وتطلع هنا.</p>}
  {leaderboard.slice(0, 5).map((r: any, i: number) => (
- <p key={i} className="font-black text-sm">{['', '', '', '4⃣', '5⃣'][i]} {r.name} — {r.points} نقطة · فوز {r.wins}</p>
+ <p key={i} className="font-black text-sm"><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{i + 1}</span>. {r.name} — <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{r.points}</span> نقطة · فوز <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{r.wins}</span></p>
  ))}
  </div>
  </div>
