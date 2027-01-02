@@ -70,8 +70,50 @@ function EventIcon({ type, scored }: { type?: string; scored?: boolean }) {
  return <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#334155" /></svg>;
 }
 
+
+// شارات أندية المدربين الحقيقية من TheSportsDB (مصدر موثق، تحققنا من مطابقة اسم كل فريق 2027-01-02)،
+// وباريس من ويكيميديا. المدرب بلا نادٍ يرجع للدرع الأصلي باسم صاحب التشكيلة.
+const CLUB_BADGES: Record<string, string> = {
+ 'Manchester City': 'https://r2.thesportsdb.com/images/media/team/badge/vwpvry1467462651.png',
+ 'Brazil': 'https://r2.thesportsdb.com/images/media/team/badge/jl6dip1726167280.png',
+ 'Arsenal': 'https://r2.thesportsdb.com/images/media/team/badge/uyhbfe1612467038.png',
+ 'Atletico Madrid': 'https://r2.thesportsdb.com/images/media/team/badge/0ulh3q1719984315.png',
+ 'Real Madrid': 'https://r2.thesportsdb.com/images/media/team/badge/vwvwrw1473502969.png',
+ 'Al Hilal': 'https://r2.thesportsdb.com/images/media/team/badge/w0b80d1661656916.png',
+ 'Germany National Team': 'https://r2.thesportsdb.com/images/media/team/badge/1xysi51726167152.png',
+ 'Germany': 'https://r2.thesportsdb.com/images/media/team/badge/1xysi51726167152.png',
+ 'Aston Villa': 'https://r2.thesportsdb.com/images/media/team/badge/uwzw561787679026.png',
+ 'Benfica': 'https://r2.thesportsdb.com/images/media/team/badge/s5kxf01794325225.png',
+ 'Napoli': 'https://r2.thesportsdb.com/images/media/team/badge/l8qyxv1742982541.png',
+ 'England National Team': 'https://r2.thesportsdb.com/images/media/team/badge/vf5ttc1726166739.png',
+ 'England': 'https://r2.thesportsdb.com/images/media/team/badge/vf5ttc1726166739.png',
+ 'Fiorentina': 'https://r2.thesportsdb.com/images/media/team/badge/hc8nhu1656098030.png',
+ 'Newcastle': 'https://r2.thesportsdb.com/images/media/team/badge/kwaz8w1793219401.png',
+ 'Newcastle United': 'https://r2.thesportsdb.com/images/media/team/badge/kwaz8w1793219401.png',
+ 'Atalanta': 'https://r2.thesportsdb.com/images/media/team/badge/qix5ku1780561327.png',
+ 'Manchester United': 'https://r2.thesportsdb.com/images/media/team/badge/xzqdr11517660252.png',
+ 'Barcelona': 'https://r2.thesportsdb.com/images/media/team/badge/wq9sir1639406443.png',
+ 'Al Nassr': 'https://r2.thesportsdb.com/images/media/team/badge/84yvqi1748524565.png',
+ 'Liverpool': 'https://r2.thesportsdb.com/images/media/team/badge/kfaher1737969724.png',
+ 'Chelsea': 'https://r2.thesportsdb.com/images/media/team/badge/pbf4ul1782638263.png',
+ 'Bayern Munich': 'https://r2.thesportsdb.com/images/media/team/badge/01ogkh1716960412.png',
+ 'Marseille': 'https://r2.thesportsdb.com/images/media/team/badge/c6bazh1779212287.png',
+ 'Crystal Palace': 'https://r2.thesportsdb.com/images/media/team/badge/ia6i3m1656014992.png',
+ 'West Ham United': 'https://r2.thesportsdb.com/images/media/team/badge/yutyxs1467459956.png',
+ 'Brighton & Hove Albion': 'https://r2.thesportsdb.com/images/media/team/badge/ywypts1448810904.png',
+ 'Saudi Arabia': 'https://r2.thesportsdb.com/images/media/team/badge/24xwpq1594125742.png',
+ 'Al-Ahli': 'https://r2.thesportsdb.com/images/media/team/badge/1bbtgb1755192301.png',
+ 'Al-Ittihad': 'https://r2.thesportsdb.com/images/media/team/badge/8n1t1j1755192418.png',
+ 'River Plate': 'https://r2.thesportsdb.com/images/media/team/badge/03dmi31645539717.png',
+ 'France': 'https://r2.thesportsdb.com/images/media/team/badge/ejx5za1788198941.png',
+ 'Argentina': 'https://r2.thesportsdb.com/images/media/team/badge/3zplhu1726167477.png',
+ 'PSG': 'https://thumb.wikimedia.org/wikipedia/en/thumb/a/a7/Paris_Saint-Germain_F.C..svg/250px-Paris_Saint-Germain_F.C..svg.png',
+ 'Paris Saint-Germain': 'https://thumb.wikimedia.org/wikipedia/en/thumb/a/a7/Paris_Saint-Germain_F.C..svg/250px-Paris_Saint-Germain_F.C..svg.png',
+};
+
 // شعار أصلي مرسوم: درع بنقشة ولونين واسم الفريق كاملًا داخل الدرع، بلا أحرف مختصرة
-function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: boolean; celebrate?: boolean; parity?: number }) {
+function TeamCrest({ name, mine, celebrate, parity, logo, clubLabel }: { name: string; mine: boolean; celebrate?: boolean; parity?: number; logo?: string; clubLabel?: string }) {
+ const [logoOk, setLogoOk] = useState(true);
  const clean = stripEmoji(name) || (mine ? 'فريقي' : 'الخصم');
  const hash = [...clean].reduce((a, ch) => (a * 31 + ch.codePointAt(0)!) >>> 0, 7);
  const palettes: [string, string, string][] = mine
@@ -88,6 +130,11 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  return (
  <div className="flex w-[86px] flex-col items-center gap-1 sm:w-28"
  style={celebrate ? { animation: `${parity ? 'crestGoalB' : 'crestGoalA'} .9s ease both` } : undefined}>
+ {logo && logoOk ? (
+ <img key={logo} src={logo} alt={`شعار ${clubLabel || clean}`} width={76} height={76} loading="eager" decoding="async"
+ className="h-[62px] w-[62px] object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,.5)] sm:h-[76px] sm:w-[76px]"
+ onError={() => setLogoOk(false)} />
+ ) : (
  <svg viewBox="0 0 80 92" className="h-[62px] w-[54px] drop-shadow-[0_6px_10px_rgba(0,0,0,.45)] sm:h-[76px] sm:w-[66px]" role="img" aria-label={`شعار ${clean}`}>
  <defs>
  <clipPath id={`crest-${uid}`}><path d="M40 3 74 12v34c0 22-14 34-34 43C20 80 6 68 6 46V12Z" /></clipPath>
@@ -108,7 +155,9 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  <text key={i} x="40" y={nameLines.length > 1 ? 58 + i * 15 : 66} textAnchor="middle" fontSize={nameFont} fontWeight="900" fill={ink} stroke="rgba(255,255,255,.55)" strokeWidth="0.5" {...(line.length > 9 ? { textLength: 62, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>{line}</text>
  ))}
  </svg>
+ )}
  <span className="max-w-full break-words text-center text-[13px] font-black leading-tight text-white drop-shadow [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden sm:text-sm">{clean}</span>
+ {logo && logoOk && clubLabel && <span className="max-w-full truncate text-center text-[10px] font-black leading-tight text-[#F7C65C]">{clubLabel}</span>}
  </div>
  );
 }
@@ -526,6 +575,10 @@ function GamePageInner() {
  // اسم الفريق والشعار باسم صاحب التشكيلة نفسه، لا نادي المدرب الحقيقي
  const myCrestName = me;
  const oppCrestName = oppPlain;
+ const coachOf = (pid: string) => (match?.squads?.[pid] || state?.players?.[pid]?.squad || [])
+ .find((c: any) => ['MGR', 'COACH'].includes(c?.position));
+ const myCoach = coachOf(me);
+ const oppCoach = coachOf(oppId);
  // شاشة الملعب: آخر حدث ظهر هو «الحدث الحالي» لدقيقتين، وبعدها ترجع النقاط لتموضعها
  const currentEvent = shownEvents.length ? shownEvents[shownEvents.length - 1] : null;
  const freshEvent = currentEvent && simPhase === 'live' && simMinute - currentEvent.minute <= 2 ? currentEvent : null;
@@ -615,7 +668,7 @@ function GamePageInner() {
  style={{ background: 'linear-gradient(100deg,rgba(6,18,46,.96) 0%,rgba(11,42,91,.94) 48%,rgba(6,18,46,.96) 100%)', backdropFilter: 'blur(8px)' }}>
  <div className="h-1.5 rounded-t-3xl" style={{ background: 'linear-gradient(90deg,#F7C65C 0 42%,#FFFFFF 42% 58%,#3B82F6 58% 100%)' }} />
  <div className="flex items-center justify-between gap-1 px-3 py-2.5 sm:px-5">
- <TeamCrest name={myCrestName} mine celebrate={goalFresh?.team === me} parity={(goalFresh?.minute || 0) % 2} />
+ <TeamCrest name={myCrestName} mine celebrate={goalFresh?.team === me} parity={(goalFresh?.minute || 0) % 2} logo={CLUB_BADGES[myCoach?.club_en || '']} clubLabel={myCoach?.club} />
  <div className="min-w-[118px] text-center">
  <div className="flex items-center justify-center gap-2 text-[11px] font-black tracking-widest text-white/80">
  <span className={`inline-block h-2 w-2 rounded-full ${simPhase === 'live' ? 'animate-pulse bg-red-500' : 'bg-white/50'}`} />
@@ -631,7 +684,7 @@ function GamePageInner() {
  {simMinute >= 120 && (() => { const pens = [...shownEvents].reverse().find((e: any) => e.type === 'penalty')?.pens;
  return pens ? <div dir="rtl" className="mt-1 text-sm font-black text-yellow-300">البلنتيات <Num>{`${pens[me]} - ${pens[oppId]}`}</Num></div> : null; })()}
  </div>
- <TeamCrest name={oppCrestName} mine={false} celebrate={goalFresh?.team === oppId} parity={(goalFresh?.minute || 0) % 2} />
+ <TeamCrest name={oppCrestName} mine={false} celebrate={goalFresh?.team === oppId} parity={(goalFresh?.minute || 0) % 2} logo={CLUB_BADGES[oppCoach?.club_en || '']} clubLabel={oppCoach?.club} />
  </div>
  {match && commentaryDone && (
  <p dir="rtl" className="border-t border-white/15 px-4 py-2 text-center text-lg font-black">
@@ -961,7 +1014,7 @@ function pitchSlots(squad: any[], formation: string) {
  while (row.length < want[r]) row.push({ name: '', position: posOfRow[r], placeholder: true });
  });
  return rows.flatMap((row, r) => row.map((c, i) => ({
- name: c.name || '', position: posOfRow[r], placeholder: !!c.placeholder,
+ name: c.name || '', image: c.image || '', position: posOfRow[r], placeholder: !!c.placeholder,
  row: r, indexInRow: i, rowCount: row.length,
  })));
 }
@@ -1090,19 +1143,25 @@ function MatchPitch({ mySquad, oppSquad, formation, event, minute, live, me, opp
  aria-label={p.placeholder ? POS_AR[p.position] : `${p.name}، ${POS_AR[p.position] || p.position}`}
  className="sim-dot absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
  style={{ left: `${p.x}%`, top: `${p.y}%`, opacity: p.isOut ? 0.45 : 1, zIndex: p.isActor || isSelected ? 30 : 10 }}>
- <span className="flex h-[27px] w-[27px] items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg"
+ <span className="relative flex h-[31px] w-[31px] items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg"
  style={{
- background: p.placeholder ? 'rgba(255,255,255,.35)'
- : p.position === 'GK' ? 'linear-gradient(180deg,#123B7A,#06122E)'
- : p.mine ? 'linear-gradient(180deg,#F7C65C 62%,#FFFFFF 62%,#FFFFFF 74%,#D99A2B 74%)'
- : 'linear-gradient(180deg,#3B82F6 62%,#FFFFFF 62%,#FFFFFF 74%,#1D4ED8 74%)',
- borderColor: p.isActor || isSelected ? '#FFFFFF' : '#06122E',
- color: p.placeholder ? '#fff' : p.position === 'GK' ? '#F7C65C' : p.mine ? '#2B1A0E' : '#fff',
+ background: p.placeholder ? 'rgba(255,255,255,.35)' : p.mine ? '#F7C65C' : '#3B82F6',
+ borderColor: p.isActor || isSelected ? '#FFFFFF' : p.position === 'GK' ? '#F7C65C' : '#06122E',
  transform: p.isActor ? 'scale(1.32)' : isSelected ? 'scale(1.18)' : undefined,
  boxShadow: p.isActor && !gkSaving ? '0 0 0 4px rgba(255,255,255,.55),0 6px 14px rgba(0,0,0,.45)' : undefined,
  animation: gkSaving ? 'gkGlow .7s ease-in-out infinite' : undefined,
  }}>
- {p.placeholder ? '' : p.number}
+ {!p.placeholder && (
+ <img key={`${p.name}-${p.image || ''}`} src={p.image || avatarFallback(p.name)} alt={p.name} width={31} height={31}
+ loading="eager" decoding="async" onError={imgFallback(p.name)}
+ className="absolute inset-0 h-full w-full rounded-full bg-[#F2E3BE] object-cover object-[50%_18%]" />
+ )}
+ {!p.placeholder && (
+ <span className="absolute -bottom-1 -right-1 z-10 flex h-[13px] min-w-[13px] items-center justify-center rounded-full border border-white px-0.5 text-[8px] font-black leading-none shadow"
+ style={{ background: p.mine ? '#D99A2B' : '#1D4ED8', color: p.mine ? '#2B1A0E' : '#FFFFFF' }}>
+ <Num>{p.number}</Num>
+ </span>
+ )}
  </span>
  <span className="mt-0.5 max-w-[50px] truncate rounded bg-black/45 px-1 text-[8px] font-black leading-tight text-white">
  {p.placeholder ? POS_AR[p.position] : shortName(p.name)}
