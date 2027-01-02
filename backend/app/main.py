@@ -2300,21 +2300,16 @@ async def friend_chat_send(req: FriendChatRequest):
         msg = {"id": _secrets.token_hex(8), "client_id": cid, "from": me["username"], "to": target["username"],
                "text": text, "ts": now, "delivered_at": now, "read_at": None}
         thread["messages"] = (thread["messages"] + [msg])[-300:]
-        # حفظ الخيط وتجهيز حساب المستقبل للإشعار بالتوازي إن كان التحقق مخزّنًا
-        if "notifications" in target:
-            await storage.save(_chat_key(me["username"], target["username"]), thread)
-            fresh_target = target
-        else:
-            _, fresh_target = await asyncio.gather(
-                storage.save(_chat_key(me["username"], target["username"]), thread),
-                storage.load(_acct_key(target["username"])))
+        await storage.save(_chat_key(me["username"], target["username"]), thread)
     CHAT_TYPING.pop((me["username"], target["username"]), None)
     CHAT_TYPING_PUBLISHED.pop((me["username"], target["username"]), None)
-    # حدث صغير للمستقبل فور حفظ الرسالة، قبل حفظ الإشعار — الوصول ما ينتظر رحلة ثانية
+    # حدث صغير للمستقبل فور حفظ الرسالة، قبل تحميل حسابه للإشعار وحفظه —
+    # الوصول ما ينتظر أي رحلة قاعدة بعد حفظ الخيط
     _chat_publish(me["username"], target["username"],
                   {"type": "message", "message": msg, "typing": False,
                    "from": me["username"]})
     _social_bump(target["username"]); _social_bump(me["username"])
+    fresh_target = target if "notifications" in target else await storage.load(_acct_key(target["username"]))
     if fresh_target:
         _notify(fresh_target, "chat", f"رسالة من {me.get('display_name') or me['username']} 💬",
                 text[:160], f"/?chat={me['username']}", {"from": me["username"]})

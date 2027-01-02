@@ -223,7 +223,11 @@ class FriendChatFlow(unittest.TestCase):
         loads = []
         orig_load = main.storage.load
         async def counting_load(key):
-            loads.append(key); return await orig_load(key)
+            loads.append(key)
+            if key == main._acct_key("speedb"):
+                # البث يسبق تحميل حساب المستقبل للإشعار: الحدث بالطابور أصلًا
+                self.assertGreater(q.qsize(), 0)
+            return await orig_load(key)
         main.storage.load = counting_load
         try:
             run(main.friend_chat_typing(main.FriendChatRequest(username="speeda", token=a["token"], friend="speedb", typing=True)))
