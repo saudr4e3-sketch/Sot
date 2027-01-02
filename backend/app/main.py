@@ -128,7 +128,7 @@ except Exception as _patch_error:
     logging.getLogger("main").warning("auction monkeypatch not applied: %s", _patch_error)
 
 
-def public_state(state):
+def public_state(state, viewer=None):
     """نسخة آمنة للواجهة: الاسم والصورة والمركز يظهرون، والقوة مخفية حتى المحاكاة."""
     import copy as _copy
     if not isinstance(state, dict):
@@ -149,6 +149,10 @@ def public_state(state):
             for v in obj:
                 _strip(v)
     _strip(s)
+    # الميزانية مخفية للإثارة: تظهر لراعيها فقط، والبث المشترك بلا ميزانيات
+    for pid, pl in (s.get("players") or {}).items():
+        if isinstance(pl, dict) and pid != viewer:
+            pl.pop("budget", None)
     if match_result is not None:
         def _strip_skills(obj):
             if isinstance(obj, dict):
@@ -2423,12 +2427,12 @@ async def leaderboard():
 
 @app.get("/session/{session_id}/state", tags=["Auction"])
 @app.get("/api/session/{session_id}/state", tags=["Auction"])
-async def get_state(session_id: str):
+async def get_state(session_id: str, viewer: str = ""):
     clean_id = normalize_room_code(session_id)
     state = await ensure_session_loaded(clean_id)
     if not state:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
-    return {"success": True, "data": public_state(state)}
+    return {"success": True, "data": public_state(state, viewer=viewer or None)}
 
 
 @app.get("/session/{session_id}/team/{player_id}", tags=["Teams"])

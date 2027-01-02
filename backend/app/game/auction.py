@@ -189,6 +189,32 @@ def _player_image(name: str, position: str) -> str:
     return "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg)
 
 
+# مركز المدافع الدقيق لرسم خط الدفاع: ظهير أيمن/قلب/ظهير أيسر،
+# حتى لا يظهر الظهير قلبًا ولا القلب ظهيرًا في الملعب. الباقي قلوب.
+DEF_ROLE_RB = {
+    "Trent Alexander-Arnold", "Achraf Hakimi", "Kyle Walker", "Benjamin Pavard",
+    "Jules Koundé", "Dani Carvajal", "Jeremie Frimpong", "Saud Abdulhamid",
+    "Sultan Al-Ghannam", "Denzel Dumfries", "Jurriën Timber", "Reece James",
+    "Giovanni Di Lorenzo", "Ben White", "Pedro Porro", "Noussair Mazraoui",
+    "Marcos Llorente", "Tino Livramento",
+}
+DEF_ROLE_LB = {
+    "Theo Hernández", "Alphonso Davies", "Josko Gvardiol", "Ferland Mendy",
+    "Andrew Robertson", "Riccardo Calafiori", "Pervis Estupiñán", "Nuno Mendes",
+    "Federico Dimarco", "Marc Cucurella", "Alejandro Grimaldo", "Alejandro Balde",
+    "Lucas Hernández", "Destiny Udogie", "Luke Shaw", "João Cancelo",
+    "Dan Burn", "Álvaro Carreras",
+}
+
+
+def def_role(name_en: str) -> str:
+    if name_en in DEF_ROLE_RB:
+        return "RB"
+    if name_en in DEF_ROLE_LB:
+        return "LB"
+    return "CB"
+
+
 def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
     """يقرأ بيانات سعود الأصلية players.json (120 لاعبًا ومدربًا بقوى واقعية).
 
@@ -235,6 +261,7 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
                 "name": item.get("name_ar") or item["name"],
                 "name_en": item["name"],
                 "position": pos,
+                "role": def_role(item["name"]) if pos == "DEF" else pos,
                 "ovr": strength,
                 "rating": strength,
                 "category": category_for(strength),
@@ -858,6 +885,9 @@ class OSMDualBattle:
                 out_c = outfield[0]  # الأقل لياقة يخرج غالبًا
                 pool = [c for c in GLOBAL_PLAYERS_DB.get(out_c.get("position"), [])
                         if c.get("name") not in taken_names]
+                same_role = [c for c in pool if c.get("role") == out_c.get("role")]
+                if same_role:
+                    pool = same_role
                 if not pool:
                     continue
                 pool.sort(key=lambda c: abs((c.get("ovr") or 75) - ((out_c.get("ovr") or 75) - 3)))
@@ -867,6 +897,7 @@ class OSMDualBattle:
                 sub = {"minute": random.randint(55, 82), "type": "sub", "team": pid,
                        "player": out_c.get("name"), "player_in": in_c.get("name"),
                        "player_in_position": in_c.get("position"),
+                       "player_in_role": in_c.get("role"),
                        "player_in_image": in_c.get("image"),
                        "player_in_ovr": in_c.get("ovr")}
                 subs[pid] = sub
