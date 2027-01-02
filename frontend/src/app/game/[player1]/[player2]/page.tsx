@@ -70,7 +70,7 @@ function EventIcon({ type, scored }: { type?: string; scored?: boolean }) {
  return <svg viewBox="0 0 24 24" className={common} aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#334155" /></svg>;
 }
 
-// شعار أصلي مرسوم من اسم الفريق/نادي المدرب: درع بنقشة ولونين يشتقان من الاسم، وحروف الفريق وكرة
+// شعار أصلي مرسوم: درع بنقشة ولونين واسم الفريق كاملًا داخل الدرع، بلا أحرف مختصرة
 function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: boolean; celebrate?: boolean; parity?: number }) {
  const clean = stripEmoji(name) || (mine ? 'فريقي' : 'الخصم');
  const hash = [...clean].reduce((a, ch) => (a * 31 + ch.codePointAt(0)!) >>> 0, 7);
@@ -79,10 +79,11 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  : [['#3B82F6', '#FFFFFF', '#0B2A5B'], ['#60A5FA', '#0B2A5B', '#FFFFFF'], ['#38BDF8', '#123B7A', '#FFFFFF']];
  const [main, second, ink] = palettes[hash % palettes.length];
  const pattern = hash % 3;
- const latin = clean.match(/[A-Za-z]+/g);
- const words = clean.replace(/^ال/, '').split(/[\s-]+/).filter(Boolean);
- const initials = latin ? latin.slice(0, 2).map((w) => w[0]).join('').toUpperCase()
- : words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.[0] || '؟');
+ const words = clean.split(/[\s-]+/).filter(Boolean);
+ const nameLines = words.length > 1 && clean.length > 9
+ ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')]
+ : [clean];
+ const nameFont = Math.max(...nameLines.map((l) => l.length)) <= 6 ? 14 : Math.max(...nameLines.map((l) => l.length)) <= 10 ? 11.5 : 9.5;
  const uid = `${mine ? 'm' : 'o'}${hash % 997}`;
  return (
  <div className="flex w-[86px] flex-col items-center gap-1 sm:w-28"
@@ -103,8 +104,9 @@ function TeamCrest({ name, mine, celebrate, parity }: { name: string; mine: bool
  </g>
  <circle cx="40" cy="27" r="11" fill="#FFFFFF" stroke="#06122E" strokeWidth="1.6" />
  <polygon points="40,21.5 45.2,25.3 43.2,31.4 36.8,31.4 34.8,25.3" fill="#06122E" />
- <text x="40" y="64" textAnchor="middle" fontSize={initials.length > 1 ? 19 : 23} fontWeight="900" fill={ink} stroke="rgba(255,255,255,.55)" strokeWidth="0.6">{initials}</text>
- <path d="M24 72h32" stroke={ink} strokeWidth="2.4" strokeLinecap="round" opacity="0.75" />
+ {nameLines.map((line, i) => (
+ <text key={i} x="40" y={nameLines.length > 1 ? 58 + i * 15 : 66} textAnchor="middle" fontSize={nameFont} fontWeight="900" fill={ink} stroke="rgba(255,255,255,.55)" strokeWidth="0.5" {...(line.length > 9 ? { textLength: 62, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>{line}</text>
+ ))}
  </svg>
  <span className="max-w-full break-words text-center text-[13px] font-black leading-tight text-white drop-shadow [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden sm:text-sm">{clean}</span>
  </div>
@@ -834,9 +836,17 @@ function GamePageInner() {
  <p className="font-black" style={{ color: '#065F46' }}>
  {POS_AR[card?.position] || card?.position || ''}{card?.club ? ` · ${card.club}` : ''}
  </p>
- {card?.category && <span className="rounded-full px-4 py-1 font-black bg-[#0B2A5B] text-white">{card.category} · القوة مخفية</span>}
- <div className="rounded-full px-5 py-2 font-black text-lg whitespace-nowrap text-white shadow" style={{ background: '#2B1A0E' }}>
- السعر وصل: <Num>{money(price)}</Num>{card?.base_price ? <> · الأساس <Num>{money(card.base_price)}</Num></> : ''}
+ <div className="w-full overflow-hidden rounded-2xl shadow-lg" style={{ background: 'linear-gradient(135deg,#0B1E4B 0%,#122C66 58%,#0A1838 100%)', border: '1px solid rgba(217,154,43,0.55)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 10px 24px rgba(6,18,46,0.28)' }}>
+ <div className="grid grid-cols-2">
+ <div className="px-4 py-3.5">
+ <p className="text-[11px] font-black tracking-wide" style={{ color: 'rgba(255,255,255,0.62)' }}>السعر الحالي</p>
+ <p className="mt-0.5 text-[26px] leading-8 font-black tabular-nums" style={{ color: '#F7C65C' }}><Num>{money(price)}</Num></p>
+ </div>
+ <div className="px-4 py-3.5" style={{ borderInlineStart: '1px solid rgba(255,255,255,0.14)' }}>
+ <p className="text-[11px] font-black tracking-wide" style={{ color: 'rgba(255,255,255,0.62)' }}>سعر الأساس</p>
+ <p className="mt-0.5 text-[26px] leading-8 font-black tabular-nums text-white"><Num>{money(card?.base_price ?? price)}</Num></p>
+ </div>
+ </div>
  </div>
  </div>
  </div>
@@ -849,19 +859,23 @@ function GamePageInner() {
  </div>
 
  {/* أزرار بسيطة لاصقة أسفل الشاشة، أسماؤها ثابتة في كل الحالات */}
- <div className="sticky bottom-2 z-40 space-y-2 rounded-[28px] bg-[#0B1E4B]/95 p-2 shadow-2xl backdrop-blur" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
- <div className="grid grid-cols-3 gap-2">
+ <div className="sticky bottom-2 z-40 space-y-2.5 rounded-[24px] p-3 backdrop-blur-md" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', background: 'linear-gradient(180deg,rgba(13,32,74,0.97),rgba(7,19,46,0.97))', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 18px 40px rgba(2,8,28,0.55), inset 0 1px 0 rgba(255,255,255,0.10)' }}>
+ <div className="grid grid-cols-3 gap-2.5">
  {[1, 5, 10].map((inc, idx) => (
  <button key={inc} onClick={() => bid(inc)} disabled={!canBid || price + inc > maxSafeBid}
- className="py-4 rounded-full font-black text-xl shadow-lg active:translate-y-1 disabled:opacity-70 disabled:saturate-50 border-[3px] border-[#06122E]"
- style={{ background: ['#22C55E', '#FFC800', '#FF4D8D'][idx], color: idx === 1 ? '#0B1E4B' : '#fff', boxShadow: '0 6px 0 #06122E' }}>
+ className="h-14 rounded-2xl font-black text-xl tabular-nums tracking-wide transition active:scale-[0.97] disabled:opacity-45 disabled:saturate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C65C]"
+ style={[
+ { background: 'rgba(255,255,255,0.07)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' },
+ { background: 'linear-gradient(180deg,#1B3A7D,#122C66)', color: '#F7C65C', border: '1px solid rgba(247,198,92,0.45)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 18px rgba(2,8,28,0.35)' },
+ { background: 'linear-gradient(180deg,#F7C65C,#D99A2B)', color: '#2B1A0E', border: '1px solid rgba(255,226,160,0.85)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 22px rgba(217,154,43,0.35)' },
+ ][idx]}>
  <Num>{`+${inc}M`}</Num>
  </button>
  ))}
  </div>
  <button onClick={doWithdraw} disabled={!canBid}
- className="w-full py-3.5 rounded-2xl font-black text-lg bg-white shadow active:translate-y-0.5 disabled:opacity-70 disabled:saturate-50"
- style={{ color: '#BE185D', border: '3px solid #06122E', boxShadow: '0 5px 0 #06122E' }}>
+ className="w-full h-12 rounded-2xl font-black text-base tracking-wide transition active:scale-[0.99] disabled:opacity-45 disabled:saturate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+ style={{ background: 'rgba(185,28,28,0.10)', color: '#FCA5A5', border: '1px solid rgba(248,113,113,0.42)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
  انسحب
  </button>
  {busy && <p className="text-center text-sm font-black text-[#FFC800]" role="status">{busyLabel || 'جاري التنفيذ…'}</p>}
@@ -872,7 +886,7 @@ function GamePageInner() {
  <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
  الجولة {state.last_result.round}: فاز {state.last_result.winner === me ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
  {state.last_result.replacement && (
- <span className="block mt-1 text-sm"> والبديل الأضعف لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}){state.last_result.replacement.category ? ` · فئة ${state.last_result.replacement.category}` : ''} مقابل رسوم {money(state.last_result.replacement.cost)}</span>
+ <span className="block mt-1 text-sm"> والبديل الأضعف لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}) مقابل رسوم {money(state.last_result.replacement.cost)}</span>
  )}
  </div>
  )}

@@ -24,39 +24,73 @@ function getInitials(id: string): string {
 }
 
 
-// أقوى 30 فريقًا جماهيريًا وإرثًا: اختر شعار فريقك أفاتارًا لك
+// دروع أصلية مرسومة بالكود بألوان ونقشة كل نادٍ واسمه الكامل — شعارات الأندية الحقيقية علامات تجارية غير مرخصة للاستخدام، فلا ننسخها ولا نربطها من مواقع خارجية تنكسر.
 const CLUBS = [
- { name: 'الهلال', logo: 'https://r2.thesportsdb.com/images/media/team/badge/w0b80d1661656916.png' },
- { name: 'النصر', logo: 'https://r2.thesportsdb.com/images/media/team/badge/84yvqi1748524565.png' },
- { name: 'برشلونة', logo: 'https://r2.thesportsdb.com/images/media/team/badge/wq9sir1639406443.png' },
- { name: 'ريال مدريد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/vwvwrw1473502969.png' },
- { name: 'مانشستر سيتي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/vwpvry1467462651.png' },
- { name: 'ليفربول', logo: 'https://r2.thesportsdb.com/images/media/team/badge/kfaher1737969724.png' },
- { name: 'أرسنال', logo: 'https://r2.thesportsdb.com/images/media/team/badge/uyhbfe1612467038.png' },
- { name: 'مانشستر يونايتد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/xzqdr11517660252.png' },
- { name: 'تشيلسي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/pbf4ul1782638263.png' },
- { name: 'بايرن ميونخ', logo: 'https://r2.thesportsdb.com/images/media/team/badge/01ogkh1716960412.png' },
- { name: 'باريس سان جيرمان', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/a/a7/Paris_Saint-Germain_F.C..svg/250px-Paris_Saint-Germain_F.C..svg.png' },
- { name: 'إنتر ميلان', logo: 'https://r2.thesportsdb.com/images/media/team/badge/ryhu6d1617113103.png' },
- { name: 'ميلان', logo: 'https://r2.thesportsdb.com/images/media/team/badge/wvspur1448806617.png' },
- { name: 'يوفنتوس', logo: 'https://r2.thesportsdb.com/images/media/team/badge/uxf0gr1742983727.png' },
- { name: 'أتلتيكو مدريد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/0ulh3q1719984315.png' },
- { name: 'دورتموند', logo: 'https://r2.thesportsdb.com/images/media/team/badge/tqo8ge1716960353.png' },
- { name: 'توتنهام', logo: 'https://r2.thesportsdb.com/images/media/team/badge/dfyfhl1604094109.png' },
- { name: 'نيوكاسل', logo: 'https://r2.thesportsdb.com/images/media/team/badge/kwaz8w1793219401.png' },
- { name: 'الاتحاد', logo: 'https://r2.thesportsdb.com/images/media/team/badge/e5q6lh1745436268.png' },
- { name: 'الأهلي السعودي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/1bbtgb1755192301.png' },
- { name: 'الأهلي المصري', logo: 'https://r2.thesportsdb.com/images/media/team/badge/x8753q1751421890.png' },
- { name: 'الزمالك', logo: 'https://r2.thesportsdb.com/images/media/team/badge/tgekj81580930027.png' },
- { name: 'بوكا جونيورز', logo: 'https://r2.thesportsdb.com/images/media/team/badge/bm7krb1775741582.png' },
- { name: 'ريفر بليت', logo: 'https://r2.thesportsdb.com/images/media/team/badge/03dmi31645539717.png' },
- { name: 'فلامنغو', logo: 'https://r2.thesportsdb.com/images/media/team/badge/syptwx1473538074.png' },
- { name: 'أياكس', logo: 'https://r2.thesportsdb.com/images/media/team/badge/zg9tii1755495289.png' },
- { name: 'بنفيكا', logo: 'https://r2.thesportsdb.com/images/media/team/badge/s5kxf01794325225.png' },
- { name: 'بورتو', logo: 'https://r2.thesportsdb.com/images/media/team/badge/xu47rb1628855600.png' },
- { name: 'سلتيك', logo: 'https://r2.thesportsdb.com/images/media/team/badge/3uv1641758780002.png' },
- { name: 'غلطة سراي', logo: 'https://r2.thesportsdb.com/images/media/team/badge/io7jk21767941298.png' },
+ { name: 'الهلال', colors: ['#0B3D91', '#FFFFFF', '#FFFFFF'], pattern: 'solid' },
+ { name: 'النصر', colors: ['#FFD200', '#0B2A5B', '#0B2A5B'], pattern: 'band' },
+ { name: 'برشلونة', colors: ['#A50044', '#004D98', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'ريال مدريد', colors: ['#FFFFFF', '#FEBE10', '#0B2A5B'], pattern: 'sash' },
+ { name: 'مانشستر سيتي', colors: ['#6CABDD', '#FFFFFF', '#0B2A5B'], pattern: 'solid' },
+ { name: 'ليفربول', colors: ['#C8102E', '#FFFFFF', '#FFFFFF'], pattern: 'solid' },
+ { name: 'أرسنال', colors: ['#EF0107', '#FFFFFF', '#FFFFFF'], pattern: 'band' },
+ { name: 'مانشستر يونايتد', colors: ['#DA291C', '#000000', '#FFFFFF'], pattern: 'band' },
+ { name: 'تشيلسي', colors: ['#034694', '#FFFFFF', '#FFFFFF'], pattern: 'solid' },
+ { name: 'بايرن ميونخ', colors: ['#DC052D', '#FFFFFF', '#FFFFFF'], pattern: 'hoops' },
+ { name: 'باريس سان جيرمان', colors: ['#004170', '#DA291C', '#FFFFFF'], pattern: 'center' },
+ { name: 'إنتر ميلان', colors: ['#0068A8', '#000000', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'ميلان', colors: ['#FB090B', '#000000', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'يوفنتوس', colors: ['#000000', '#FFFFFF', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'أتلتيكو مدريد', colors: ['#CB3524', '#FFFFFF', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'دورتموند', colors: ['#FDE100', '#000000', '#000000'], pattern: 'band' },
+ { name: 'توتنهام', colors: ['#FFFFFF', '#132257', '#132257'], pattern: 'solid' },
+ { name: 'نيوكاسل', colors: ['#000000', '#FFFFFF', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'الاتحاد', colors: ['#FFD200', '#000000', '#000000'], pattern: 'stripes' },
+ { name: 'الأهلي السعودي', colors: ['#006C35', '#FFFFFF', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'الأهلي المصري', colors: ['#E60012', '#FFFFFF', '#FFFFFF'], pattern: 'solid' },
+ { name: 'الزمالك', colors: ['#FFFFFF', '#E60012', '#0B2A5B'], pattern: 'hoops' },
+ { name: 'بوكا جونيورز', colors: ['#0B2A5B', '#F7C65C', '#FFFFFF'], pattern: 'band' },
+ { name: 'ريفر بليت', colors: ['#FFFFFF', '#E60012', '#0B2A5B'], pattern: 'sash' },
+ { name: 'فلامنغو', colors: ['#E60012', '#000000', '#FFFFFF'], pattern: 'hoops' },
+ { name: 'أياكس', colors: ['#FFFFFF', '#D2122E', '#0B2A5B'], pattern: 'center' },
+ { name: 'بنفيكا', colors: ['#E60012', '#FFFFFF', '#FFFFFF'], pattern: 'solid' },
+ { name: 'بورتو', colors: ['#00428C', '#FFFFFF', '#FFFFFF'], pattern: 'stripes' },
+ { name: 'سلتيك', colors: ['#018749', '#FFFFFF', '#FFFFFF'], pattern: 'hoops' },
+ { name: 'غلطة سراي', colors: ['#E60012', '#F26522', '#FFFFFF'], pattern: 'halves' },
 ]
+
+function ClubCrest({ club, className = 'h-14 w-12' }: { club: any; className?: string }) {
+ const [main, second, ink] = club?.colors || ['#0B2A5B', '#F7C65C', '#FFFFFF'];
+ const pattern = club?.pattern || 'solid';
+ const name = String(club?.name || '');
+ const uid = 'club-' + [...name].reduce((a, ch) => (a * 31 + ch.codePointAt(0)!) >>> 0, 7) % 100000;
+ const fontSize = name.length <= 6 ? 13 : name.length <= 10 ? 11 : 9;
+ return (
+ <svg viewBox="0 0 80 92" className={`${className} drop-shadow-[0_4px_8px_rgba(0,0,0,.35)]`} role="img" aria-label={`شعار ${name}`}>
+ <defs>
+ <clipPath id={uid}><path d="M40 3 74 12v34c0 22-14 34-34 43C20 80 6 68 6 46V12Z" /></clipPath>
+ <linearGradient id={`${uid}g`} x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stopColor={main} /><stop offset="1" stopColor={main} stopOpacity="0.82" />
+ </linearGradient>
+ </defs>
+ <path d="M40 3 74 12v34c0 22-14 34-34 43C20 80 6 68 6 46V12Z" fill={`url(#${uid}g)`} stroke="#FFFFFF" strokeWidth="3" />
+ <g clipPath={`url(#${uid})`}>
+ {pattern === 'stripes' && <path d="M14 0h11v92H14Zm22 0h11v92H36Zm22 0h11v92H58Z" fill={second} opacity="0.92" />}
+ {pattern === 'hoops' && <path d="M0 14h80v11H0Zm0 22h80v11H0Zm0 22h80v11H0Z" fill={second} opacity="0.92" />}
+ {pattern === 'sash' && <path d="M-8 66 88 8v20L-8 86Z" fill={second} opacity="0.95" />}
+ {pattern === 'halves' && <path d="M40 0h40v92H40Z" fill={second} opacity="0.95" />}
+ {pattern === 'band' && <path d="M0 30h80v18H0Z" fill={second} opacity="0.95" />}
+ {pattern === 'center' && <path d="M31 0h18v92H31Z" fill={second} opacity="0.95" />}
+ {pattern === 'solid' && <path d="M0 0h80v14H0Z" fill={second} opacity="0.28" />}
+ <path d="M0 62h80v30H0Z" fill="#06122E" opacity="0.88" />
+ </g>
+ <circle cx="40" cy="34" r="13" fill="#FFFFFF" stroke="#06122E" strokeWidth="1.8" />
+ <polygon points="40,27.5 46.2,32 43.8,39.3 36.2,39.3 33.8,32" fill="#06122E" />
+ <text x="40" y="79" textAnchor="middle" fontSize={fontSize} fontWeight="900" fill="#FFFFFF" {...(name.length > 9 ? { textLength: 62, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>{name}</text>
+ </svg>
+ );
+}
+
+const clubByName = (name?: string) => CLUBS.find((c) => c.name === name) || null;
 
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'https://sot-4.onrender.com').replace(/\/+$/, '')
@@ -732,9 +766,8 @@ export default function Home() {
  : 'bg-dark-card text-text-secondary border-dark-card group-hover:border-accent-terracotta/50'
  }`}
  >
- {club?.logo
- ? <img src={club.logo} alt={club.name} className="w-9 h-9 object-contain rounded-full bg-white p-0.5"
- onError={(e: any) => { e.currentTarget.style.display = 'none' }} />
+ {clubByName(club?.name)
+ ? <ClubCrest club={clubByName(club?.name)} className="h-9 w-8" />
  : getInitials(player1Id)}
  </div>
  <ChevronDown
@@ -748,9 +781,8 @@ export default function Home() {
  <div className="bg-gradient-to-br from-accent-terracotta/20 to-transparent p-5 border-b border-dark-card">
  <div className="flex items-center gap-3">
  <div className="w-14 h-14 rounded-full flex items-center justify-center font-bold text-lg bg-gradient-to-br from-accent-terracotta to-[#7a3b2e] text-white border-2 border-accent-terracotta shadow-lg shadow-accent-terracotta/30 overflow-hidden">
- {club?.logo
- ? <img src={club.logo} alt={club.name} className="w-12 h-12 object-contain rounded-full bg-white p-0.5"
- onError={(e: any) => { e.currentTarget.style.display = 'none' }} />
+ {clubByName(club?.name)
+ ? <ClubCrest club={clubByName(club?.name)} className="h-12 w-11" />
  : getInitials(player1Id)}
  </div>
  <div>
@@ -795,9 +827,8 @@ export default function Home() {
  {CLUBS.map((c) => (
  <button key={c.name} type="button" title={c.name} onClick={() => pickClub(c)}
  className={`rounded-2xl p-1.5 bg-white border-[3px] active:scale-95 transition ${club?.name === c.name ? 'border-[#FFC800] ring-4 ring-[#FFC800]/50' : 'border-[#06122E]'}`}>
- <img src={c.logo} alt={c.name} loading="lazy" className="w-full h-11 object-contain"
- onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=0B2A5B&color=FFF8E8&bold=true` }} />
- <span className="block text-[9px] font-black text-[#0B1E4B] leading-tight truncate">{c.name}</span>
+ <span className="flex justify-center"><ClubCrest club={c} className="h-14 w-12" /></span>
+ <span className="block px-0.5 text-[10px] font-black text-[#0B1E4B] leading-tight [overflow-wrap:anywhere]">{c.name}</span>
  </button>
  ))}
  </div>
