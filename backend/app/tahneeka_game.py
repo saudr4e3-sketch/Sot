@@ -183,7 +183,11 @@ def _apply_guess(room, team, name, text):
         g["round_scores"][team] += pts
         room["scores"][team] += pts
         g["guesses"].append({"name": name, "team": team, "text": text, "ok": True, "points": pts})
-        g["last"] = f"✅ {g['answers'][idx]} +{pts}" + (" ⭐ إجابة مميزة مضاعفة!" if idx == g["featured"] else "")
+        base = POINTS[idx]
+        if idx == g["featured"]:
+            g["last"] = f"✅ {g['answers'][idx]} +{pts} (الأساس {base} ×٢ ⭐ إجابة مميزة مضاعفة = {pts})"
+        else:
+            g["last"] = f"✅ {g['answers'][idx]} +{pts} (الأساس {base}: الأشهر أرخص والأندر أغلى)"
     else:
         g["guesses"].append({"name": name, "team": team, "text": text, "ok": False, "points": 0})
         g["last"] = "❌ مو من أكبر 6"

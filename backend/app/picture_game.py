@@ -75,7 +75,7 @@ _RAW = [
     ("وردة", ["ورده", "زهرة", "زهره"], "🌹", "Flower.jpg", "nature home", "جميلة وريحتها حلوة"),
     ("شمس", [], "☀️", "Sun.jpg", "nature big", "تنور النهار"),
     ("قمر", [], "🌙", "Moon.jpg", "nature big", "ينور الليل"),
-    ("نجمة", ["نجمه", "نجم"], "⭐", "Star.jpg", "nature", "تلمع بالسماء"),
+    ("نجمة", ["نجمه", "نجم"], "⭐", "emoji:⭐", "nature", "تلمع بالسماء"),
     ("جبل", [], "⛰️", "Mountain.jpg", "nature big", "عالي وحجري"),
     ("بحر", [], "🌊", "Sea.jpg", "nature big", "ماء واسع ومالح"),
     ("صحراء", ["بر", "رمل"], "🏜️", "Desert.jpg", "nature big", "رمال واسعة"),
@@ -184,7 +184,7 @@ _RAW2 = [
     ("فروزن", ["إلسا", "ملكة الثلج"], "❄️", "emoji:❄️", "person nature", "ملكة الثلج تغني"),
     ("لعبة الحبار", ["سكويد قيم"], "🦑", "emoji:🦑", "person", "مسلسل كوري ألعاب قاتلة"),
     ("تايتانيك", [], "🚢", "RMS_Titanic_3_(cropped_to_ship).jpg", "vehicle big nature", "سفينة غرقت بجبل جليد"),
-    ("شرلوك هولمز", ["هولمز"], "🕵️", "Sherlock_Holmes_Portrait_Paget.jpg", "person", "أشهر محقق بريطاني"),
+    ("شرلوك هولمز", ["هولمز"], "🕵️", "emoji:🕵️", "person", "أشهر محقق بريطاني"),
     ("دراكولا", [], "🧛", "emoji:🧛", "person", "مصاص دماء يخاف الشمس"),
     ("ميكي ماوس", ["ميكي"], "🐭", "emoji:🐭", "alive person", "فأر ديزني الأشهر"),
 ]
@@ -440,6 +440,141 @@ def _image_url(file, emoji):
     return IMG.format(_up.quote(file))
 
 
+# تراخيص موثقة من Wikimedia Commons API (LicenseShortName) لكل ملف بالبنك؛
+# ما لا ملف حقيقي موثق له يُعزل ولا يدخل اللعب أبدًا.
+_LICENSES = {
+    '201205025-0812a_Will_Smith.jpg': 'CC BY-SA 2.0',
+    '20180610_FIFA_Friendly_Match_Austria_vs._Brazil_Neymar_850_1705.jpg': 'CC BY-SA 4.0',
+    'A_dallah_a_traditional_Arabic_coffee_pot_with_cups_and_coffee_beans.jpg': 'CC BY-SA 4.0',
+    'Abraj_Al_Bait_Tower.jpg': 'CC BY-SA 4.0',
+    'Adele_2016.jpg': 'CC BY 2.0',
+    'African_Bush_Elephant.jpg': 'GFDL 1.2',
+    'Airplane.jpg': 'Public domain',
+    'Albert_Einstein_Head_cleaned.jpg': 'Public domain',
+    'Amr_Abdul_Baset_Diab.jpg': 'CC BY-SA 3.0',
+    'Armenian_Harisa.JPG': 'CC BY-SA 4.0',
+    'Bag.jpg': 'Public domain',
+    'Baklava(1).png': 'CC BY-SA 4.0',
+    'Balaleet_2019.jpg': 'CC BY-SA 4.0',
+    'Ball.jpg': 'CC BY-SA 3.0',
+    'Bananas.jpg': 'CC BY-SA 2.5',
+    'Bed.jpg': 'CC BY-SA 4.0',
+    'Bedouin_Tent,_Syrian_Desert_(5079932783).jpg': 'CC BY 2.0',
+    'Bicycle.jpg': 'CC BY-SA 4.0',
+    'Boat.jpg': 'CC BY-SA 3.0',
+    'Book.jpg': 'Public domain',
+    'Bread.jpg': 'CC BY-SA 3.0',
+    'Bridge.jpg': 'CC BY 3.0',
+    'Burj_Khalifa_(worlds_tallest_building)_and_the_Dubai_skyline_(25781049892).jpg': 'CC BY 2.0',
+    'Camel.jpg': 'CC BY 2.0',
+    'Carrot.jpg': 'Public domain',
+    'Cat03.jpg': 'GFDL 1.2',
+    'Chai_In_Sakora.jpg': 'CC BY-SA 4.0',
+    'Chair.jpg': 'CC BY-SA 3.0',
+    'Chicken_7.jpg': 'CC BY-SA 4.0',
+    'Clock.jpg': 'CC BY 2.5',
+    'Computer.jpg': 'CC0',
+    'Cow_female_black_white.jpg': 'Public domain',
+    'Cristiano_Ronaldo_Croatia_v_Portugal_2_July_2026-075_(cropped).jpg': 'CC BY-SA 4.0',
+    'Cup_of_coffee.jpg': 'CC BY-SA 3.0',
+    'DSC_5340_Camel_race_2.jpg': 'CC BY-SA 4.0',
+    'Dates_fruit.jpg': 'CC BY-SA 4.0',
+    'Desert.jpg': 'CC BY-SA 3.0',
+    'Dhow_boat_Zanzibar.jpg': 'CC BY-SA 3.0',
+    'Dishdasha.jpg': 'CC BY 2.0',
+    'Door.jpg': 'CC BY-SA 3.0',
+    'Dwayne_Johnson-1764_(4x5_cropped_with_moderate_headroom).jpg': 'CC BY-SA 4.0',
+    'Eminem_2021_Color_Corrected.jpg': 'CC0',
+    'Erling_Braut_Haaland_Norway.jpg': 'CC BY 4.0',
+    'Falafel_1.JPG': 'CC0',
+    'Falcon.jpg': 'CC BY 2.0',
+    'Fattoush_mixed-salad.jpg': 'CC BY-SA 3.0',
+    'Fish_tank.jpg': 'CC BY-SA 3.0',
+    'Flower.jpg': 'CC BY 2.0',
+    'Ful_medames_(arabic_meal).jpg': 'CC BY-SA 3.0',
+    'Golden_retriever_eating_pigs_foot.jpg': 'CC BY-SA 3.0',
+    'Grapes.jpg': 'GFDL 1.2',
+    'Guitar.jpg': 'CC BY-SA 3.0',
+    'Haifa_Wahbe.jpg': 'CC BY-SA 4.0',
+    'Halterstandingshotarabianone.jpg': 'CC BY-SA 3.0',
+    'Hamburger_(black_bg).jpg': 'Public domain',
+    'Hat.jpg': 'CC BY-SA 3.0',
+    'Henna_on_foot_in_Morocco.jpg': 'CC BY-SA 3.0',
+    'House.jpg': 'CC BY 3.0',
+    'In_Conversation,_Yemen_(12694670333).jpg': 'CC BY-SA 2.0',
+    'Islamic_Clothing_Abaya.jpg': 'CC BY-SA 3.0',
+    'Jackie_Chan_2002.jpg': 'Public domain',
+    'Jambiya.jpg': 'CC BY-SA 3.0',
+    'Kabsa.jpg': 'Public domain',
+    'Key.jpg': 'Public domain',
+    'King_Fahd’s_Fountain.jpg': 'CC BY-SA 2.0',
+    'Kingdom_Centre_Riyadh_2024.jpeg': 'CC BY-SA 4.0',
+    'Kylian_Mbappe_France_v_Senegal_16_June_2026-391_(cropped).jpg': 'CC BY-SA 4.0',
+    'Künefe.jpg': 'CC BY 2.0',
+    'Lamp.jpg': 'CC BY-SA 3.0',
+    'Lanterns_from_below.JPG': 'CC BY 3.0',
+    'Lebanese_style_hummus.jpg': 'CC BY 3.0',
+    'Lemon.jpg': 'CC BY-SA 2.5',
+    'Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg': 'CC BY-SA 4.0',
+    'Lion_waiting_in_Namibia.jpg': 'CC BY 2.0',
+    'Lokma123.jpg': 'CC BY-SA 4.0',
+    'Machboos.JPG': 'CC0',
+    'Mamoul_biscotti_libanesi.jpg': 'CC BY 2.0',
+    'Mandi_pit_from_inside.jpg': 'CC BY-SA 4.0',
+    'Mansaf,_the_traditional_dish_of_Jordan.jpg': 'CC BY-SA 4.0',
+    'Masbaha.jpg': 'Public domain',
+    "Masjid_Nabawi_The_Prophet's_Mosque,_Madina.jpg": 'GFDL 1.2',
+    'Masmak_Fort_(12753717253).jpg': 'CC BY 2.0',
+    'Michael_Jackson_1983_(3x4_cropped)_(contrast).jpg': 'Public domain',
+    'Milk_glass.jpg': 'CC BY-SA 3.0',
+    'Mishwak.jpg': 'CC BY-SA 3.0',
+    'Mohamed_Salah_2018.jpg': 'CC BY-SA 3.0',
+    'Mohammed_Abdu.jpg': 'CC BY 2.0',
+    'Moon.jpg': 'Public domain',
+    'Mosque.jpg': 'CC BY 3.0 br',
+    'Mountain.jpg': 'Public domain',
+    'Mutabbaq.jpg': 'CC BY-SA 4.0',
+    'Nancy_Ajram_signing_ceremony.jpg': 'CC BY 2.0',
+    'Palm_tree.jpg': 'CC BY 2.5',
+    'Pencil.jpg': 'CC BY 2.0',
+    'Piano.jpg': 'CC BY-SA 2.0',
+    'Pizza-3007395.jpg': 'CC0',
+    'Potato_and_cross_section.jpg': 'GFDL 1.2',
+    'RMS_Titanic_3_(cropped_to_ship).jpg': 'Public domain',
+    'Rashed_Al-Majed_(cropped).jpg': 'CC BY 2.0',
+    'Red_Apple.jpg': 'CC BY 2.0',
+    'Samosa_4.jpg': 'CC BY-SA 4.0',
+    'Sea.jpg': 'CC BY-SA 3.0',
+    'Shah_Rukh_Khan_graces_the_launch_of_the_new_Santro.jpg': 'CC BY 3.0',
+    'Shakshuka_by_Calliopejen1.jpg': 'CC BY-SA 3.0',
+    'Shawarma_2.jpg': 'CC BY-SA 4.0',
+    'Shoe.jpg': 'CC BY-SA 3.0',
+    'Strawberry.jpg': 'CC BY-SA 3.0',
+    'Sun.jpg': 'CC BY 3.0',
+    'Sunglasses.jpg': 'CC BY 2.5',
+    'Tabouleh_1.JPG': 'CC0',
+    'Taylor_Swift_at_the_2023_MTV_Video_Music_Awards_(3).png': 'CC BY 3.0',
+    'Tea_cup.jpg': 'CC BY-SA 1.0',
+    'Teapot.jpg': 'CC BY-SA 3.0',
+    'Telephone.jpg': 'CC BY 2.5',
+    'Television.jpg': 'CC BY-SA 3.0',
+    'The_Hijazi_Saleeg.jpg': 'CC BY-SA 4.0',
+    "The_Ka'ba,_Great_Mosque_of_Mecca,_Saudi_Arabia_(4).jpg": 'CC BY 2.0',
+    'Tiger.50.jpg': 'CC0',
+    'Tom_Cruise_at_53rd_Saturn_Awards_2026-01.jpg': 'CC BY 4.0',
+    'Tomato_je.jpg': 'CC BY-SA 3.0',
+    'Train.jpg': 'Public domain',
+    'Tree.jpg': 'Public domain',
+    'Umbrella.jpg': 'Public domain',
+    'Vimto_Can.jpg': 'CC BY-SA 4.0',
+    'Violin.jpg': 'Public domain',
+    'Watch.jpg': 'CC BY 2.0',
+    'Watermelon.jpg': 'Public domain',
+    'Window.jpg': 'Public domain',
+    'ناصيف_زيتون_07.jpg': 'CC BY-SA 4.0',
+}
+
+
 def _build_bank():
     """فحص وعزل قبل اللعب: مكرر أو ناقص أو صفة مجهولة ما يدخل البنك أبدًا."""
     bank, quarantine, seen = [], [], set()
@@ -454,13 +589,19 @@ def _build_bank():
             reason = "صفات ناقصة أو مجهولة"
         elif _key(name) in seen:
             reason = "اسم مكرر"
+        elif file.startswith("emoji:") or file not in _LICENSES:
+            reason = "بلا صورة حقيقية موثقة"
         if reason:
             quarantine.append({"name": name, "reason": reason})
             continue
         seen.add(_key(name))
+        import urllib.parse as _up
         bank.append({
             "id": len(bank), "name": name, "aliases": list(aliases or []), "emoji": emoji,
             "image": _image_url(file, emoji), "attrs": attr_set, "hint": hint,
+            "license": _LICENSES[file],
+            "source": "https://commons.wikimedia.org/wiki/File:" + _up.quote(file),
+            "credit": "Wikimedia Commons",
             "cat": cat or next((label for k, label in _CATS if k in attr_set), "أشياء"),
             "diff": diff or (1 if aliases else 2), "color": color,
         })
@@ -505,7 +646,9 @@ def guess_matches(guess: str, item) -> bool:
     names = [_norm(item["name"])] + [_norm(a) for a in item["aliases"]]
     if g in names:
         return True
-    if any(len(n) >= 2 and (n in g or g in n) for n in names):
+    # لا مطابقة جزئية: «برج» لا تصيب «برج المملكة»؛ الاسم كاملًا داخل
+    # عبارة أطول مقبول فقط إذا حضرت كل كلماته
+    if any(n and set(n.split()) <= set(g.split()) for n in names):
         return True
     # تقارب إملائي/صوتي: خطأ حرف لحرف أو حرفين للكلمات الطويلة، وتقارب نطق
     gp = _phonetic(guess)

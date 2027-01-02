@@ -406,16 +406,21 @@ def _tick(room):
     if room.get("finished") or room.get("phase") != "draw":
         return
     now = time.time()
-    # بوت مخمّن: يخمّن خطأ مرة ثم يجيبها إذا الرسم كافٍ أو قرب الوقت
+    # بوت مخمّن لا يصيب مبكرًا: خطأ واحد على الأقل أولًا، ولا إصابة
+    # قبل ٤٥ ثانية من الجولة ورسم كافٍ (٣ ضربات+) مهما كثر الرسم بدري
     if room["vs_bot"] and room["drawer"] != BOT and room.get("bot_guess_at") and now >= room["bot_guess_at"]:
         strokes = len(room["strokes"])
-        if room["bot_wrong"] == 0 and strokes < 6:
-            wrong = random.choice([w for w in WORDS if w["cat"] == room["word"]["cat"] and w["id"] != room["word"]["id"]] or WORDS)
-            _msg(room, "guess", BOT, wrong["word"])
-            _msg(room, "referee", "الحكم ⚖️", f"لا يا {BOT}، مو {wrong['word']}. كمّل رسم!")
-            room["bot_wrong"] += 1
-            room["bot_guess_at"] = now + 20
-        elif strokes >= 3:
+        elapsed = ROUND_SECONDS - max(0, (room.get("deadline") or now) - now)
+        if room["bot_wrong"] == 0:
+            if strokes == 0:
+                room["bot_guess_at"] = now + 10
+            else:
+                wrong = random.choice([w for w in WORDS if w["cat"] == room["word"]["cat"] and w["id"] != room["word"]["id"]] or WORDS)
+                _msg(room, "guess", BOT, wrong["word"])
+                _msg(room, "referee", "الحكم ⚖️", f"لا يا {BOT}، مو {wrong['word']}. كمّل رسم!")
+                room["bot_wrong"] += 1
+                room["bot_guess_at"] = now + 20
+        elif elapsed >= 45 and strokes >= 3:
             _msg(room, "guess", BOT, room["word"]["word"])
             _end_round(room, BOT)
             return

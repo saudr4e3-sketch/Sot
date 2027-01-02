@@ -115,7 +115,11 @@ class BastaGames(unittest.TestCase):
             if room["g"]["phase"] in ("round_end",):
                 break
             if room["g"]["phase"] == "choose":
-                data = self._act(code, "choose", {"play": True})
+                if room["g"].get("faceoff_winner") == 1:
+                    room["g"]["bot_at"] = 1
+                    data = run(basta_state(code, "سعود"))["data"]
+                else:
+                    data = self._act(code, "choose", {"play": True})
             elif room["g"]["phase"] in ("play", "steal"):
                 team = room["g"]["control"] if room["g"]["phase"] == "play" else 1 - room["g"]["control"]
                 data = self._act(code, "judge", {"strike": True, "team": team})

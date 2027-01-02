@@ -694,7 +694,7 @@ async def basta_create(req: CreateReq):
     players = [{"name": name, "team": 0, "bot": False}]
     if mode == "bots":
         if req.game == "shankara":
-            players += [{"name": b, "team": i % 2, "bot": True} for i, b in enumerate(BOT_NAMES[:5])]
+            players += [{"name": b.replace(" 🤖", ""), "team": (i + 1) % 2, "bot": True} for i, b in enumerate(BOT_NAMES[:5])]  # 3 ضد 3 مع المضيف
         else:
             players += [{"name": BOT_NAMES[0], "team": 1, "bot": True}]
     elif mode == "device":
@@ -937,6 +937,11 @@ async def basta_action(code: str, req: ActionReq):
             if g["phase"] != "choose":
                 _err("مو وقت الاختيار")
             winner = g["faceoff_winner"]
+            # الاختيار للفائز بالمواجهة فقط: البوت يختار بنفسه، والخاسر ما يقرر عنه
+            if room["mode"] == "bots" and winner == 1:
+                _err("البوت فاز بالمواجهة وهو اللي يختار")
+            if room["mode"] != "device" and me and me.get("team") != winner:
+                _err("الاختيار للفائز بالمواجهة بس")
             g.update(control=winner if p.get("play", True) else 1 - winner,
                      phase="play", strikes=0)
             g["last"] = f"{_team_name(room, g['control'])} يلعب الجولة 🎯"

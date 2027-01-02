@@ -14,7 +14,7 @@ class DataBanksTest(unittest.TestCase):
         self.assertGreaterEqual(len(HUROOF), 400)
         self.assertGreaterEqual(len(SHANKARA), 100)
         self.assertGreaterEqual(len(FEUD), 60)
-        self.assertGreaterEqual(len(BANK), 340)
+        self.assertGreaterEqual(len(BANK), 120)
         self.assertGreaterEqual(len(WORDS), 225)
 
     def test_every_letter_has_questions(self):

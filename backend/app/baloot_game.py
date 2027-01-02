@@ -869,7 +869,8 @@ def state(room, name=""):
             "my_baloot": bool(g["baloot"].get(str(my_seat))) if my_seat is not None else False,
             "declared": g.get("declared", []) if (g["proj_revealed"] or g["phase"] == "round_end") else ([my_seat] if my_seat in g.get("declared", []) else []),
             "baloot_declared": g.get("baloot_declared", []) if (g["proj_revealed"] or g["phase"] == "round_end") else ([my_seat] if my_seat in g.get("baloot_declared", []) else []),
-            "project_announcements": [{"seat": int(s), "name": room["seats"][int(s)], "types": [p["name"] for p in v]} for s, v in g["projects"].items() if int(s) in g.get("declared", [])] + ([{"seat": s, "name": room["seats"][s], "types": ["بلوت"]} for s in g.get("baloot_declared", [])]),
+            # إعلان «مشروع» فقط بلا كشف النوع حتى وقت الكشف/نهاية الجولة
+            "project_announcements": [{"seat": int(s), "name": room["seats"][int(s)], "types": [p["name"] for p in v] if (g["proj_revealed"] or g["phase"] == "round_end") else []} for s, v in g["projects"].items() if int(s) in g.get("declared", [])] + ([{"seat": s, "name": room["seats"][s], "types": ["بلوت"] if (g["proj_revealed"] or g["phase"] == "round_end") else []} for s in g.get("baloot_declared", [])]),
             "can_declare": bool(my_seat is not None and g["phase"] == "play" and len(g["tricks"]) == 0
                                 and my_seat not in g.get("declared", []) and (g["projects"].get(str(my_seat)) or g["baloot"].get(str(my_seat)))),
             "deck_hash": g.get("deck_hash", ""),

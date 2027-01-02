@@ -16,10 +16,10 @@ from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 
 # ==================== ثوابت وتصنيفات اللعبة ====================
-# 11 لاعبًا بتشكيلة 4-3-3 ثم مدرب واحد آخر جولة (12 جولة)
+# تسلسل الجولات الاثنتي عشرة: حارس، ٤ مدافعين، وسط×3، ٣ مهاجمين (4-3-3)، ومدرب واحد فقط في الجولة الأخيرة
+# (قرار سعود 2026-12-30: لا يظهر إلا مدرب واحد للمزايدة من الأساس)
 AUCTION_POSITIONS = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "ATT", "ATT", "ATT", "MGR"]
 FORMATION = "4-3-3"
-SQUAD_REQUIRED = {"GK": 1, "DEF": 4, "MID": 3, "ATT": 3, "MGR": 1}
 # مراكز قاعدة البيانات الفريدة (COACH في البيانات يقابل MGR في التسلسل)
 DATABASE_POSITIONS = ["GK", "DEF", "MID", "ATT", "COACH"]
 POSITION_DISPLAY = {
@@ -33,7 +33,7 @@ POSITION_DISPLAY = {
 
 # أوزان المباراة المعتمدة من سعود: 45٪ قوة الفريق + 25٪ تكتيك المدرب + 30٪ حظ
 MATCH_WEIGHTS = {"luck": 0.30, "squad_strength": 0.45, "manager_tactic": 0.25}
-START_BUDGET = 160  # 11 لاعبًا + مدرب، وكل مزايدة تفرق
+START_BUDGET = 160  # ١٢ جولة: ميزانية تكفي التشكيلة الكاملة وتفرق كل مزايدة فعلًا
 TURN_SECONDS = 30
 RESERVE_PER_ROUND = 5  # حد احتياط لكل جولة باقية: الميزانية مؤثرة ولا تُستنزف مبكرًا
 
@@ -232,8 +232,6 @@ class OSMDualBattle:
             "timer_paused": True,
             "turn_started_at": None,
             "reserve_per_round": RESERVE_PER_ROUND,
-            "total_rounds": len(AUCTION_POSITIONS),
-            "formation": FORMATION,
             "start_budget": START_BUDGET,
         }
         return self.sessions[session_id]
@@ -409,8 +407,8 @@ class OSMDualBattle:
         return card
 
     def _ensure_complete_squads(self, session):
-        """كل تشكيلة كاملة قبل المحاكاة: 11 لاعبًا 4-3-3 + مدرب."""
-        required = dict(SQUAD_REQUIRED)
+        """كل تشكيلة كاملة قبل المحاكاة: GK + DEF×4 + MID×3 + ATT×3 + مدرب (4-3-3)."""
+        required = {"GK": 1, "DEF": 4, "MID": 3, "ATT": 3, "MGR": 1}
         for pid, pl in session["players"].items():
             for pos, need in required.items():
                 have = sum(1 for c in pl.get("squad", [])
@@ -419,7 +417,7 @@ class OSMDualBattle:
                     repl = self._replacement_card(session, pos, reference_ovr=82, price=10)
                     if not repl:
                         break
-                    fee = min(repl.get("replacement_cost", 0), max(0, pl["budget"]))
+                    fee = repl.get("replacement_cost", 0)
                     pl["budget"] -= fee
                     repl["replacement_paid"] = fee
                     pl["squad"].append(repl)
@@ -433,7 +431,7 @@ class OSMDualBattle:
         if card.get("id") in session.setdefault("awarded_cards", []):
             return
         session["awarded_cards"].append(card.get("id"))
-        paid = min(price, max(0, session["players"][winner]["budget"]))  # الميزانية لا تنزل تحت الصفر أبدًا
+        paid = price  # السعر كامل حتى لو صارت الميزانية سالبة بحسم قسري: لا خصم للمفلس
         session["players"][winner]["squad"].append(card)
         session["players"][winner]["budget"] -= paid
         session["players"][winner]["ovr"] = squad_breakdown(session["players"][winner]["squad"])["effective_ovr"]
@@ -445,7 +443,7 @@ class OSMDualBattle:
             repl = self._replacement_card(session, card.get("position"),
                                            reference_ovr=card.get("ovr"), price=paid)
             if repl:
-                fee = min(repl.get("replacement_cost", 0), max(0, session["players"][loser]["budget"]))
+                fee = repl.get("replacement_cost", 0)
                 session["players"][loser]["budget"] -= fee
                 repl["replacement_paid"] = fee
                 session["players"][loser]["squad"].append(repl)
@@ -473,7 +471,7 @@ class OSMDualBattle:
         """سقف البوت: قيمة + حاجة مركز + تخطيط ميزانية، بصعوبات محسوسة.
 
         سهل: تقييم مشوّش وسقف منخفض واحتياط ضعيف فيخطئ ويترك النجوم.
-        محنك: تقييم قريب واحتياط 6/جولة. وحش: تقييم دقيق، يدفع للنجم
+        محنك: تقييم قريب واحتياط 5/جولة. وحش: تقييم دقيق، يدفع للنجم
         والمركز النادر، ويوفّر على العادي، ولا يتجاوز سقفه أبدًا.
         """
         card = session.get("current_card") or {}
@@ -487,7 +485,7 @@ class OSMDualBattle:
         pos = "MGR" if card.get("position") in ("COACH", "MGR") else card.get("position")
         bot_squad = session["players"].get("Bot_AI", {}).get("squad", [])
         owned = sum(1 for c in bot_squad if ("MGR" if c.get("position") in ("COACH", "MGR") else c.get("position")) == pos)
-        needed = SQUAD_REQUIRED.get(pos, 1)
+        needed = {"GK": 1, "DEF": 4, "MID": 3, "ATT": 3, "MGR": 1}.get(pos, 1)
         if owned == 0:
             value *= 1.22 if pos in ("GK", "MGR") else 1.12
         elif owned >= needed:
@@ -499,7 +497,7 @@ class OSMDualBattle:
         if difficulty == "easy":
             reserve = remaining * 2
         elif difficulty == "hard":
-            reserve = remaining * (4 if ovr >= 85 else 8)
+            reserve = remaining * (3 if ovr >= 85 else 7)
         else:
             reserve = remaining * RESERVE_PER_ROUND
         cap = max(0, min(budget - reserve, round(value)))
@@ -745,25 +743,20 @@ class OSMDualBattle:
         events = []
         for pid in (p1, p2):
             outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
-            if len(outfield) >= 4:
-                pairs = random.sample(outfield, 4)
-                team_subs = []
-                for i in range(0, 4, 2):
-                    sub = {"minute": random.randint(52 + i * 8, 68 + i * 8), "type": "sub", "team": pid,
-                           "player": pairs[i].get("name"), "player_in": pairs[i + 1].get("name")}
-                    team_subs.append(sub)
-                    events.append(sub)
-                subs[pid] = team_subs
+            if len(outfield) >= 2 and random.random() < 0.75:
+                out_c, in_c = random.sample(outfield, 2)
+                sub = {"minute": random.randint(55, 82), "type": "sub", "team": pid,
+                       "player": out_c.get("name"), "player_in": in_c.get("name")}
+                subs[pid] = sub
+                events.append(sub)
 
         def available(pid, minute):
-            team_subs = subs.get(pid) or []
-            if isinstance(team_subs, dict):
-                team_subs = [team_subs]
+            sub = subs.get(pid)
             pool = []
             for c in squads[pid]:
-                if any(c.get("name") == sub["player"] and minute > sub["minute"] for sub in team_subs):
+                if sub and c.get("name") == sub["player"] and minute > sub["minute"]:
                     continue
-                if any(c.get("name") == sub["player_in"] and minute < sub["minute"] for sub in team_subs):
+                if sub and c.get("name") == sub["player_in"] and minute < sub["minute"]:
                     continue
                 pool.append(c)
             return pool
@@ -805,20 +798,26 @@ class OSMDualBattle:
                 events.append({"minute": g["minute"] + 1, "type": "var", "team": g["team"],
                                "player": g["player"]})
         for pid, opp in ((p1, p2), (p2, p1)):
-            for _ in range(random.randint(3, 5)):
+            for _ in range(random.randint(3, 4)):
                 minute = random.randint(5, 89)
                 shooter = pick_scorer(pid, minute)
                 gk = next((c for c in squads[opp] if c.get("position") == "GK"), None)
-                kind = random.choice(["chance", "chance", "save", "save", "yellow", "woodwork", "corner", "foul", "offside"])
+                kind = random.choice(["chance", "save", "yellow"])
                 if kind == "save" and gk:
                     events.append({"minute": minute, "type": "save", "team": opp, "player": gk.get("name")})
                 elif kind == "yellow" and shooter and shooter.get("position") != "GK":
                     events.append({"minute": minute, "type": "yellow", "team": pid, "player": shooter.get("name")})
-                elif kind in ("woodwork", "corner", "foul", "offside") and shooter:
-                    events.append({"minute": minute, "type": kind, "team": pid, "player": shooter.get("name")})
                 elif shooter:
                     events.append({"minute": minute, "type": "chance", "team": pid, "player": shooter.get("name")})
 
+        # ركنيات وأخطاء من لاعبين متاحين في دقيقتها: أحداث غنية صادقة
+        for pid in (p1, p2):
+            for kind in ("corner", "foul"):
+                minute = random.randint(6, 88)
+                actor = pick_scorer(pid, minute)
+                if actor:
+                    events.append({"minute": minute, "type": kind, "team": pid,
+                                   "player": actor.get("name")})
         extra_time = goals[p1] == goals[p2]
         penalties = None
         if extra_time:
@@ -838,7 +837,7 @@ class OSMDualBattle:
                 for minute, pid in zip(minutes, teams):
                     events.append(make_goal(pid, minute, extra=True))
         # ترتيب ونتيجة جارية واحدة صادقة بعد كل الأحداث
-        order = {"goal": 0, "var": 1, "chance": 2, "save": 2, "yellow": 2, "sub": 3, "extra_time": 4}
+        order = {"goal": 0, "var": 1, "chance": 2, "save": 2, "yellow": 2, "corner": 2, "foul": 2, "sub": 3, "extra_time": 4}
         events.sort(key=lambda e: (e["minute"], order.get(e["type"], 5)))
         running = {p1: 0, p2: 0}
         for e in events:
@@ -851,12 +850,9 @@ class OSMDualBattle:
             pens = {p1: 0, p2: 0}
             events.append({"minute": 120, "type": "penalties_start", "team": None, "player": None})
             def pen_takers(pid):
-                team_subs = subs.get(pid) or []
-                if isinstance(team_subs, dict):
-                    team_subs = [team_subs]
-                out_names = {sub["player"] for sub in team_subs}
+                sub = subs.get(pid)
                 pool = [c for c in squads[pid] if c.get("position") in ("ATT", "MID", "DEF")
-                        and c.get("name") not in out_names]  # المستبدَل خارج الركلات
+                        and not (sub and c.get("name") == sub["player"])]  # المستبدَل خارج الركلات
                 pool.sort(key=lambda c: -(c.get("ovr") or 80))
                 return pool or [{"name": pid, "ovr": 80}]
             takers = {pid: pen_takers(pid) for pid in (p1, p2)}
@@ -908,16 +904,12 @@ class OSMDualBattle:
                 commentary.append("⏱️ تعادل! نروح لأشواط إضافية")
             elif e["type"]=="penalties_start":
                 commentary.append("🎯 لسه تعادل! الحسم بضربات الترجيح")
+            elif e["type"]=="corner":
+                commentary.append(f"🚩 الدقيقة {m}: ركنية لـ{label[e['team']]} ينفذها {e['player']}")
+            elif e["type"]=="foul":
+                commentary.append(f"🦵 الدقيقة {m}: خطأ على {e['player']} من {label[e['team']]}")
             elif e["type"]=="penalty":
                 commentary.append(f"{'✅' if e.get('scored') else '❌'} بلنتي {label[e['team']]}: {e['player']} {'سجّلها!' if e.get('scored') else 'ضيّعها!'} ({e['pens'][p1]}-{e['pens'][p2]})")
-            elif e["type"] == "woodwork":
-                commentary.append(f"🥅 الدقيقة {m}: القائم يحرم {e['player']} من هدف محقق!")
-            elif e["type"] == "corner":
-                commentary.append(f"🚩 الدقيقة {m}: ركنية خطيرة لـ{label[e['team']]} ينفذها {e['player']}")
-            elif e["type"] == "foul":
-                commentary.append(f"🛑 الدقيقة {m}: خطأ تكتيكي من {e['player']} يوقف هجمة مرتدة")
-            elif e["type"] == "offside":
-                commentary.append(f"🚩 الدقيقة {m}: تسلل على {e['player']} والهجمة تتوقف")
             else:
                 commentary.append(f"❌ الدقيقة {m}: فرصة ضائعة من {e['player']} تمر بجوار المرمى!")
         if penalties:
@@ -948,39 +940,42 @@ class OSMDualBattle:
             f"الحظ 30٪: {label_tmp[p1]} {luck[p1]} × 0.30 = {contributions[p1]['luck_points']}، و{label_tmp[p2]} {luck[p2]} × 0.30 = {contributions[p2]['luck_points']}. الحظ يقدر يقلب مباراة متقاربة، لكنه ما يلغي فرق قوة كبير دائمًا.",
             f"المجموع قبل الأهداف: {label_tmp[p1]} {contributions[p1]['total']} مقابل {label_tmp[p2]} {contributions[p2]['total']}، والأهداف تُسحب باحتمالات من هذا الفرق ومن هجوم كل فريق ضد دفاع وحارس خصمه، فالأعلى أرجح لا مضمون.",
         ]
+        # إحصاءات مشتقة من الأحداث نفسها، لا أرقام منفصلة عنها
+        def _count(pid, kind):
+            return sum(1 for e in events if e["type"] == kind and e.get("team") == pid)
+        mid_diff = line_avg(squads[p1], ("MID",)) - line_avg(squads[p2], ("MID",))
+        poss1 = max(32, min(68, round(50 + mid_diff * 0.8 + (score[p1] - score[p2]) * 0.3)))
         stats = {}
         for pid, opp in ((p1, p2), (p2, p1)):
-            ev = [e for e in events if e.get("team") == pid]
-            shots = goals[pid] + sum(1 for e in ev if e["type"] in ("chance", "woodwork")) + sum(1 for e in events if e["type"] == "save" and e.get("team") == opp)
             stats[pid] = {
-                "possession": 0, "shots": shots,
-                "on_target": goals[pid] + sum(1 for e in events if e["type"] == "save" and e.get("team") == opp),
-                "xg": round(max(0.2, goals[pid] * 0.72 + shots * 0.11 + random.uniform(0, 0.5)), 2),
-                "corners": sum(1 for e in ev if e["type"] == "corner") + random.randint(1, 4),
-                "fouls": sum(1 for e in ev if e["type"] in ("foul", "yellow")) + random.randint(4, 9),
-                "yellows": sum(1 for e in ev if e["type"] == "yellow"),
-                "saves": sum(1 for e in ev if e["type"] == "save"),
+                "possession": poss1 if pid == p1 else 100 - poss1,
+                "shots": goals[pid] + _count(pid, "chance") + _count(opp, "save"),
+                "on_target": goals[pid] + _count(opp, "save"),
+                "xg": round(goals[pid] * 0.85 + _count(pid, "chance") * 0.18 + _count(opp, "save") * 0.25, 2),
+                "corners": _count(pid, "corner"),
+                "fouls": _count(pid, "foul"),
+                "yellows": _count(pid, "yellow"),
+                "saves": _count(pid, "save"),
             }
-        mid_edge = (line_avg(squads[p1], ("MID",)) - line_avg(squads[p2], ("MID",))) + (score[p1] - score[p2]) / 4
-        stats[p1]["possession"] = int(max(32, min(68, round(50 + mid_edge))))
-        stats[p2]["possession"] = 100 - stats[p1]["possession"]
         ratings = {}
         for pid in (p1, p2):
             for c in squads[pid]:
                 if c.get("position") in ("MGR", "COACH"):
                     continue
-                r = 6.4 + ((c.get("ovr") or 75) - 75) / 25 + random.uniform(-0.4, 0.4)
-                r += 0.9 * sum(1 for e in events if e["type"] == "goal" and e.get("player") == c.get("name"))
-                r += 0.6 * sum(1 for e in events if e["type"] == "goal" and e.get("assist") == c.get("name"))
-                r += 0.25 * sum(1 for e in events if e["type"] == "save" and e.get("player") == c.get("name"))
-                r -= 0.4 * sum(1 for e in events if e["type"] == "yellow" and e.get("player") == c.get("name"))
-                ratings[c.get("name")] = round(max(5.5, min(10.0, r)), 1)
+                name = c.get("name")
+                r = 6.0 + ((c.get("ovr") or 75) - 75) / 25
+                r += 0.9 * sum(1 for e in events if e["type"] == "goal" and e.get("player") == name)
+                r += 0.5 * sum(1 for e in events if e["type"] == "goal" and e.get("assist") == name)
+                r += 0.4 * sum(1 for e in events if e["type"] == "save" and e.get("player") == name)
+                r -= 0.3 * sum(1 for e in events if e["type"] == "yellow" and e.get("player") == name)
+                ratings[name] = round(max(4.5, min(9.8, r)), 1)
         man_of_match = max(ratings, key=ratings.get) if ratings else None
-        duration_seconds = int(max(40, min(85, 34 + len(events) * 1.6)))
+        # مدة العرض حسب عدد الأحداث: مباراة هادئة أقصر ومليانة أطول
+        duration_seconds = int(round(min(85, max(40, 30 + len(events) * 2.4))))
         result = {
             p1: goals[p1], p2: goals[p2], "winner": winner,
-            "formation": FORMATION, "stats": stats, "ratings": ratings,
-            "man_of_match": man_of_match, "duration_seconds": duration_seconds,
+            "formation": FORMATION, "duration_seconds": duration_seconds,
+            "stats": stats, "ratings": ratings, "man_of_match": man_of_match,
             "contributions": contributions, "explanation": explanation,
             "weights": MATCH_WEIGHTS, "ovr": ovr, "tactic": tactic,
             "luck": luck, "score": {k: round(v,1) for k,v in score.items()},
@@ -988,5 +983,6 @@ class OSMDualBattle:
             "extra_time": extra_time, "penalties": penalties,
             "squads": squads,
         }
+        session["formation"] = FORMATION
         session["match_result"] = result
         return {"match_result": result}

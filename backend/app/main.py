@@ -1103,7 +1103,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
                     if not s:
                         join_res = {"success": False, "error": "الغرفة غير موجودة"}
                     else:
-                        s["players"].setdefault(msg_player_id, {"budget": 120, "squad": [], "ovr": 0})
+                        s["players"].setdefault(msg_player_id, {"budget": 160, "squad": [], "ovr": 0})
                         join_res = {"success": True, "session": s}
 
                 if join_res.get("success"):
@@ -1272,7 +1272,7 @@ async def join_session(request: JoinSessionRequest):
         if not session:
             result = {"success": False, "error": f"الغرفة ({clean_code}) غير موجودة"}
         else:
-            session["players"].setdefault(request.player_id, {"budget": 120, "squad": [], "ovr": 0})
+            session["players"].setdefault(request.player_id, {"budget": 160, "squad": [], "ovr": 0})
             result = {"success": True, "session": session}
 
     if not result.get("success"):

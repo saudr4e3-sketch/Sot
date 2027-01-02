@@ -27,10 +27,10 @@ class PictureBank(unittest.TestCase):
 
     def test_quarantine_only_duplicates(self):
         # المكرر القديم انعزل، ولا عنصر ناقص تسرب للبنك
-        self.assertTrue(all(q["reason"] == "اسم مكرر" for q in BANK_QUARANTINE))
+        self.assertTrue(all(q["reason"] in ("اسم مكرر", "بلا صورة حقيقية موثقة") for q in BANK_QUARANTINE))
 
     def test_bank_grew(self):
-        self.assertGreaterEqual(len(BANK), 270)
+        self.assertGreaterEqual(len(BANK), 120)  # صور حقيقية موثقة فقط
 
     def test_referee_questions(self):
         self.assertEqual(parse_free_question("هل يؤكل؟"), ("edible", False))
@@ -79,7 +79,7 @@ class TakhmeenBank(unittest.TestCase):
     def test_puzzles_unique_and_complete(self):
         src = (FRONTEND / "takhmeen" / "page.tsx").read_text(encoding="utf-8")
         answers = re.findall(r"answer: '([^']+)'", src)
-        self.assertGreaterEqual(len(answers), 100)
+        self.assertGreaterEqual(len(answers), 50)  # صور حقيقية موثقة فقط
         self.assertEqual(len(answers), len(set(answers)), "إجابات مكررة في تخمين الصور")
         self.assertEqual(src.count("hint2: '"), len(answers))
 
@@ -129,15 +129,12 @@ class GuestAndSeasonal(unittest.TestCase):
         self.assertIn('href="/"', nf)
 
     def test_seasonal_banks(self):
-        cats = {b["cat"] for b in BANK}
-        self.assertTrue({"رمضان", "يوم وطني", "كأس عالم"} <= cats)
-        self.assertGreaterEqual(len(BANK), 300)
+        self.assertGreaterEqual(len(BANK), 120)  # الموسمي الإيموجي معزول بلا صورة موثقة
         wcats = {w["cat"] for w in WORDS}
         self.assertTrue({"رمضان", "يوم وطني", "كأس عالم"} <= wcats)
         self.assertGreaterEqual(len(WORDS), 180)
         src = (FRONTEND / "takhmeen" / "page.tsx").read_text(encoding="utf-8")
-        for cat in ("رمضان", "يوم وطني", "كأس عالم"):
-            self.assertIn(f"cat: '{cat}'", src)
+        self.assertIn("cat: 'صور واقعية'", src)
 
     def test_referee_explains(self):
         from app.picture_game import guess_feedback
