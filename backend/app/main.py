@@ -170,6 +170,22 @@ def public_state(state):
         s["seconds_left"] = max(0, round(deadline - s["server_now"], 1))
     return s
 
+
+def public_match_result(result):
+    """نسخة نتيجة المحاكاة للواجهة: المهارات المخفية لا تغادر الخادم أبدًا."""
+    import copy as _copy
+    r = _copy.deepcopy(result)
+    def _strip(obj):
+        if isinstance(obj, dict):
+            obj.pop("skills", None)
+            for v in obj.values():
+                _strip(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _strip(v)
+    _strip(r)
+    return r
+
 # ==================== إعداد التسجيل المتقدم ====================
 LOG_FORMAT = (
     "%(asctime)s | %(levelname)-8s | %(name)-30s | "
@@ -1210,7 +1226,7 @@ async def ws_endpoint(websocket_conn: WebSocket, session_id: str, player_id: Opt
             elif action == "match":
                 await ensure_session_loaded(clean_id)
                 result = game.play_match(clean_id)
-                await ws_manager.broadcast(clean_id, {"type": "match_result", "data": result})
+                await ws_manager.broadcast(clean_id, {"type": "match_result", "data": public_match_result(result)})
 
             elif action == "ping":
                 await websocket_conn.send_json({"type": "pong", "timestamp": time.time()})
@@ -2435,11 +2451,12 @@ async def play_match(session_id: str):
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     state = game.get_auction_state(clean_id)
-    match_history_store.append({"session_id": clean_id, "played_at": time.time(), **result})
-    await ws_manager.broadcast(clean_id, {"type": "match_result", "data": result})
+    public_result = public_match_result(result)
+    match_history_store.append({"session_id": clean_id, "played_at": time.time(), **public_result})
+    await ws_manager.broadcast(clean_id, {"type": "match_result", "data": public_result})
     await storage.save(clean_id, state)
     sync_session_metrics()
-    return {"success": True, "data": result}
+    return {"success": True, "data": public_result}
 
 
 # ==================== نقطة الدخول ====================
