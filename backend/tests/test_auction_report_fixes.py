@@ -1,4 +1,4 @@
-"""إصلاحات تقرير مزاد المحنكين: بديل أضعف مدفوع، مؤقت، بوت، محاكاة منطقية."""
+"""إصلاحات تقرير مزاد المحنكين: اللاعب الخفي بنسب الحظ، مؤقت، بوت، محاكاة منطقية."""
 import random
 import time
 
@@ -18,19 +18,22 @@ def _finish_withdraw(g, s):
         assert g.skip_turn(s["session_id"], "A")["success"]
 
 
-def test_replacement_weaker_paid_same_position_full_gk():
-    for seed in range(12):
+def test_hidden_player_luck_tiers_same_position_full_gk():
+    tiers = {}
+    for seed in range(40):
         g, s = _bot_game(seed=seed)
         _finish_withdraw(g, s)
         for pid in ("A", "Bot_AI"):
             positions = [c["position"] for c in s["players"][pid]["squad"]]
             assert len(positions) == 12 and positions.count("GK") == 1
-        # كل بديل أضعف بـ10+ من بطاقة جولته ومدفوع
         for c in s["players"]["A"]["squad"]:
             if c.get("replacement"):
-                assert c["weaker_by"] >= 10
-                assert c["replacement_paid"] >= 3
-        assert s["players"]["A"]["budget"] < 160  # دفع رسوم، مو مجانًا
+                assert c["hidden_player"] and c["replacement_cost"] == 0
+                tiers[c["replacement_tier"]] = tiers.get(c["replacement_tier"], 0) + 1
+                if c["replacement_tier"] == "أسطوري": assert c["ovr"] >= 76  # أسطوري 85+، وإن نفد بالمركز فأقوى متاح
+                if c["replacement_tier"] == "قوي": assert 76 <= c["ovr"] <= 84
+                if c["replacement_tier"] == "عادي": assert c["ovr"] <= 75
+    assert set(tiers) == {"أسطوري", "قوي", "عادي", "حظ"}, tiers
 
 
 def test_timer_starts_full_on_player_turn_after_bot():

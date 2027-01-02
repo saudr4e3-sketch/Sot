@@ -381,11 +381,11 @@ class OSMDualBattle:
         return entry
 
     def _replacement_card(self, session, position, reference_ovr=None, price=0):
-        """بديل الخاسر: نفس المركز دائمًا (حارس كامل)، لكن أضعف بوضوح ومدفوع.
+        """اللاعب الخفي للخاسر: نفس المركز، حسب نسب الحظ الأصلية.
 
-        الهدف: الخسارة لا تكون أفضل من الفوز أبدًا — البديل أقل من البطاقة
-        بـ10 نقاط قوة على الأقل (هدف ~14)، وفوق ذلك رسم يخصم من ميزانية
-        الخاسر. لا نسب أسطوري/حظ بعد الآن لهذا البديل.
+        أسطوري 20% (قوة 85+)، قوي 30% (76-84)، عادي 40% (75 فأقل)،
+        حظ 10% (أي قوة). ليس أضعف دائمًا؛ قد يكون أقوى من المعروض.
+        مجاني كما فكرة سعود الأصلية.
         """
         db_pos = "COACH" if position in ("MGR", "COACH") else position
         used = {c.get("id") for c in session.get("auction_pool", [])}
@@ -399,28 +399,27 @@ class OSMDualBattle:
             candidates = list(GLOBAL_PLAYERS_DB.get(db_pos, []))
         if not candidates:
             return None
-        ref = reference_ovr if isinstance(reference_ovr, (int, float)) else 78
-        ceiling = ref - 10
-        target = ref - 14
-        weaker = [c for c in candidates if (c.get("ovr") or 0) <= ceiling]
-        if weaker:
-            weaker.sort(key=lambda c: abs((c.get("ovr") or 0) - target))
-            card = dict(random.choice(weaker[:5]))
+        roll = random.random()
+        if roll < 0.20:
+            tier, pool = "أسطوري", [c for c in candidates if (c.get("ovr") or 0) >= 85]
+        elif roll < 0.50:
+            tier, pool = "قوي", [c for c in candidates if 76 <= (c.get("ovr") or 0) <= 84]
+        elif roll < 0.90:
+            tier, pool = "عادي", [c for c in candidates if (c.get("ovr") or 0) <= 75]
         else:
-            # البطاقة أصلًا من الأضعف: أضعف متاح مع سقف قوة صريح حتى لا يتفوق
-            card = dict(min(candidates, key=lambda c: c.get("ovr") or 999))
-            card["ovr"] = card["rating"] = max(30, round(ceiling))
-            card["replacement_capped"] = True
-            if db_pos == "COACH":
-                card["boost"] = max(0, round((card["ovr"] - 75) / 3))
+            tier, pool = "حظ", list(candidates)
+        if not pool:  # فئة نفدت بالمركز: أقرب قوة متاحة لفئتها
+            target = {"أسطوري": 99, "قوي": 80, "عادي": 60}.get(tier, 80)
+            pool = sorted(candidates, key=lambda c: abs((c.get("ovr") or 0) - target))[:3]
+        card = dict(random.choice(pool))
         if card.get("id") in used:
-            card["id"] = f"{card.get('id')}-repl-{random.randint(100000, 999999)}"
+            card["id"] = f"{card.get('id')}-hidden-{random.randint(100000, 999999)}"
         card["position"] = position
         card["replacement"] = True
+        card["hidden_player"] = True
         card["category"] = category_for(card.get("ovr") or 0)
-        card["replacement_tier"] = card["category"]
-        card["replacement_cost"] = max(3, min(15, round((price or 10) * 0.35)))
-        card["weaker_by"] = round(ref - (card.get("ovr") or 0), 1)
+        card["replacement_tier"] = tier
+        card["replacement_cost"] = 0
         return card
 
     def _ensure_complete_squads(self, session):
@@ -471,7 +470,7 @@ class OSMDualBattle:
                                "replacement_tier": repl.get("replacement_tier"),
                                "cost": fee}
                 entry = self._log(session, "replacement", loser, fee,
-                                  detail="بديل أضعف من نفس المركز ومدفوع")
+                                  detail="اللاعب الخفي من نفس المركز حسب نسب الحظ")
                 entry["card_name"] = repl.get("name")
         session["last_result"] = {
             "round": session.get("current_round"),

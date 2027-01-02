@@ -907,7 +907,7 @@ function GamePageInner() {
  <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E] space-y-1">
  <p className="font-black"> ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×{reservePerRound}M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
  <p className="font-bold">خصمك {opponentLabel}: ميزانيته {money(oppBudget)} · صرف {money(startBudget - oppBudget)}</p>
- {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700"> وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك بديل أضعف من نفس المركز برسوم.</p>}
+ {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700"> وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك اللاعب الخفي من نفس المركز حسب نسب الحظ.</p>}
  {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700"> انتبه: زر +10M يتجاوز احتياطك فهو مقفل.</p>}
  </div>
 
@@ -939,7 +939,7 @@ function GamePageInner() {
  <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
  الجولة {state.last_result.round}: فاز {state.last_result.winner === me ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
  {state.last_result.replacement && (
- <span className="block mt-1 text-sm"> والبديل الأضعف لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}) مقابل رسوم {money(state.last_result.replacement.cost)}</span>
+ <span className="block mt-1 text-sm"> واللاعب الخفي لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}) ({state.last_result.replacement.replacement_tier})</span>
  )}
  </div>
  )}
@@ -952,7 +952,7 @@ function GamePageInner() {
  جولة {e.round}: {e.player === me ? 'أنت' : opponentLabel}
  {e.action === 'bid' ? ` زايد ${money(e.amount)} على ${e.card_name || ''}`
  : e.action === 'won' ? ` فاز بـ${e.card_name || ''} مقابل ${money(e.amount)}`
- : e.action === 'replacement' ? ` جاه بديل أضعف: ${e.card_name || ''} برسوم ${money(e.amount)} `
+ : e.action === 'replacement' ? ` جاه اللاعب الخفي: ${e.card_name || ''} `
  : e.action === 'timeout' ? ` انتهى وقته على ${e.card_name || ''} ⏰`
  : e.action === 'pass_opening' ? ` مرّر الافتتاح على ${e.card_name || ''}`
  : ` انسحب من ${e.card_name || ''}`}
