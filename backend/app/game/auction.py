@@ -37,6 +37,77 @@ START_BUDGET = 160  # ١٢ جولة: ميزانية تكفي التشكيلة ا
 TURN_SECONDS = 30
 RESERVE_PER_ROUND = 5  # حد احتياط لكل جولة باقية: الميزانية مؤثرة ولا تُستنزف مبكرًا
 
+
+# ==================== مهارات مخفية (بيانات فقط، لا تُعرض أبدًا) ====================
+# سبع مهارات 1-99 لكل لاعب، مضبوطة على نسخته وأدائه مع فريقه: قاعدة من
+# تقييمه ومركزه، ثم تعديلات أسلوب معروفة (سرعة/صناعة/إنهاء/صلابة/محرك/
+# مخضرم) بأسماء صريحة، ثم تفاوت فردي ثابت بالاسم. القوة العامة تُحسب منها
+# بأوزان المركز، والمباراة تستخدمها: التسديد للإنهاء، التمرير للصناعة
+# والاستحواذ، المراوغة والسرعة للفرص، الدفاع والبدني للقطع والتصدي،
+# واللياقة لتأخر الأحداث والتبديلات. لا تصل الواجهة في أي مرحلة.
+SKILL_KEYS = ("pace", "shooting", "passing", "dribbling", "defending", "physical", "stamina")
+_POSITION_SKILL_OFFSET = {
+    "GK":  {"pace": -35, "shooting": -65, "passing": -8, "dribbling": -45, "defending": 3, "physical": 0, "stamina": -6},
+    "DEF": {"pace": -6, "shooting": -38, "passing": -8, "dribbling": -16, "defending": 4, "physical": 3, "stamina": 0},
+    "MID": {"pace": -5, "shooting": -16, "passing": 4, "dribbling": 2, "defending": -16, "physical": -8, "stamina": 2},
+    "ATT": {"pace": 2, "shooting": 4, "passing": -6, "dribbling": 3, "defending": -48, "physical": -6, "stamina": -1},
+    "COACH": {"pace": -45, "shooting": -45, "passing": 2, "dribbling": -35, "defending": 2, "physical": -25, "stamina": -20},
+}
+_SKILL_WEIGHTS = {
+    "GK":  {"defending": .42, "physical": .20, "passing": .16, "stamina": .10, "pace": .07, "dribbling": .03, "shooting": .02},
+    "DEF": {"defending": .38, "physical": .20, "pace": .14, "passing": .12, "stamina": .09, "dribbling": .05, "shooting": .02},
+    "MID": {"passing": .30, "dribbling": .20, "stamina": .15, "defending": .12, "shooting": .10, "pace": .08, "physical": .05},
+    "ATT": {"shooting": .34, "pace": .20, "dribbling": .20, "physical": .10, "passing": .09, "stamina": .05, "defending": .02},
+    "COACH": {"passing": .35, "defending": .35, "stamina": .15, "physical": .05, "pace": .04, "dribbling": .03, "shooting": .03},
+}
+# أسلوب اللاعب المعروف في نسخته الحالية/الأخيرة مع فريقه
+_SKILL_STYLES = {
+    "pace": ({"pace": 9, "dribbling": 3, "stamina": 2},
+             "Kylian Mbappé Vinícius Júnior Alphonso Davies Achraf Hakimi Theo Hernández Kyle Walker Rafael Leão Nico Williams Ousmane Dembélé Marcus Rashford Kingsley Coman Jeremie Frimpong Micky van de Ven Pervis Estupiñán Darwin Núñez Erling Haaland Bukayo Saka Rodrygo Firas Al-Brikan Salem Al-Dawsari"),
+    "playmaker": ({"passing": 8, "dribbling": 5, "pace": -8, "defending": -6, "stamina": -5, "shooting": 6},
+             "Kevin De Bruyne Luka Modrić Toni Kroos Bernardo Silva Martin Ødegaard Pedri Bruno Fernandes Trent Alexander-Arnold Joshua Kimmich Hakan Çalhanoğlu Florian Wirtz Jamal Musiala Phil Foden Cole Palmer Lionel Messi Neymar"),
+    "finisher": ({"shooting": 8, "physical": 7, "passing": -3, "pace": -2, "dribbling": -10},
+             "Erling Haaland Harry Kane Robert Lewandowski Karim Benzema Cristiano Ronaldo Mohamed Salah Lautaro Martínez Victor Osimhen Alexander Isak Son Heung-min Ivan Toney Alexander Sørloth Luis Suárez Edinson Cavani Zlatan Ibrahimović Saleh Al-Shehri"),
+    "wall": ({"defending": 6, "physical": 6, "pace": -7, "passing": -4, "dribbling": -6},
+             "Virgil van Dijk Rúben Dias Antonio Rüdiger Kalidou Koulibaly Thiago Silva Sergio Ramos Pepe Mats Hummels Kim Min-jae Cristian Romero Ibrahima Konaté Ali Al-Bulayhi Hassan Tambakti"),
+    "engine": ({"stamina": 9, "defending": 4, "physical": 4},
+             "Federico Valverde Declan Rice N'Golo Kanté Rodri Aurélien Tchouaméni Eduardo Camavinga Moisés Caicedo Ryan Gravenberch Leon Goretzka Casemiro Abdullah Al-Khaibari"),
+    "veteran": ({"pace": -11, "stamina": -9, "passing": 3},
+             "Cristiano Ronaldo Lionel Messi Luka Modrić Toni Kroos Sergio Ramos Thiago Silva Pepe Mats Hummels Manuel Neuer Keylor Navas Hugo Lloris Samir Handanović Rui Patrício Kasper Schmeichel Sergio Busquets Ivan Rakitić Axel Witsel Gareth Bale Zlatan Ibrahimović Luis Suárez Edinson Cavani"),
+    "sweeper_gk": ({"passing": 9, "pace": 10, "dribbling": 8},
+             "Ederson Manuel Neuer Marc-André ter Stegen Alisson Becker Mike Maignan David Raya"),
+    "shot_stopper": ({"defending": 7, "physical": 4, "passing": -5},
+             "Thibaut Courtois Jan Oblak Gianluigi Donnarumma Emiliano Martínez Yassine Bounou Nick Pope Mohammed Al-Owais"),
+}
+def _style_names(blob):
+    # الأسماء مفصولة بمسافتين في القوائم أعلاه ضمنيًا عبر التجميع؛ نطابق بالاحتواء
+    return blob
+def compute_skills(name_en, position, rating):
+    """مهارات مخفية 1-99 دقيقة على نسخة اللاعب وأدائه مع فريقه."""
+    pos = "COACH" if position in ("COACH", "MGR") else position
+    base = float(rating or 80)
+    skills = {k: base + _POSITION_SKILL_OFFSET.get(pos, {}).get(k, 0) for k in SKILL_KEYS}
+    for delta, names in _SKILL_STYLES.values():
+        if name_en and name_en in names:
+            for k, v in delta.items():
+                skills[k] += v
+    # تفاوت فردي ثابت (نفس اللاعب نفس المهارات دائمًا) ±3
+    seed = sum((i + 1) * ord(ch) for i, ch in enumerate(str(name_en or "")))
+    for i, k in enumerate(SKILL_KEYS):
+        skills[k] += ((seed >> (i * 3)) % 5) - 2
+    cap = int(min(99, base + 8))  # لا مهارة تتجاوز نسخة اللاعب بأكثر من ٨
+    return {k: max(1, min(cap, round(v))) for k, v in skills.items()}
+
+def overall_from_skills(skills, position):
+    pos = "COACH" if position in ("COACH", "MGR") else position
+    w = _SKILL_WEIGHTS.get(pos, _SKILL_WEIGHTS["MID"])
+    return round(sum(skills.get(k, 70) * w.get(k, 0) for k in SKILL_KEYS), 1)
+
+def skill_of(card, key, default=72):
+    sk = (card or {}).get("skills") or {}
+    v = sk.get(key)
+    return v if isinstance(v, (int, float)) else default
+
 def category_for(strength):
     """مؤشر فئة فقط: يعطي إحساسًا بالمستوى دون كشف رقم القوة."""
     if strength >= 88: return "⭐ نجم كبير"
@@ -154,7 +225,11 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
             # متقاربة 81-95، فتُمدَّد القوة الفعلية بترتيبها نفسه إلى مدى
             # أوسع يقارب 59-97 حتى يفرق النجم عن العادي بالمزاد والمحاكاة.
             # الأسماء والصور والترتيب كما هي، والقوة تبقى مخفية حتى المحاكاة.
-            strength = max(45, min(97, round(50 + (rating - 78) * 3)))
+            skills = compute_skills(item["name"], pos, rating)
+            overall_raw = overall_from_skills(skills, pos)
+            # القوة العامة من المهارات بأوزان المركز، مدموجة بتقييم النسخة
+            blended = 0.55 * overall_raw + 0.45 * rating
+            strength = max(45, min(97, round(50 + (blended - 74) * 2.6)))
             card = {
                 "id": f"{pos.lower()}_{i}",
                 "name": item.get("name_ar") or item["name"],
@@ -163,6 +238,7 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
                 "ovr": strength,
                 "rating": strength,
                 "category": category_for(strength),
+                "skills": skills,  # مخفية: بيانات فقط، تُجرَّد قبل الواجهة
                 "club": item.get("club_ar") or item.get("club", ""),
                 "club_en": item.get("club", ""),
                 "nationality": item.get("nationality", ""),
@@ -742,11 +818,26 @@ class OSMDualBattle:
             vals=[c.get("ovr") for c in squad if c.get("position") in positions and isinstance(c.get("ovr"),(int,float))]
             return sum(vals)/len(vals) if vals else default
 
+        def skill_avg(squad, positions, keys, default=72):
+            vals=[skill_of(c, k, default) for c in squad if c.get("position") in positions for k in keys]
+            return sum(vals)/len(vals) if vals else default
+
+        def attack_rating(squad):
+            # إنهاء المهاجمين + صناعة ومراوغة الوسط + سرعة الهجوم
+            return (0.45 * skill_avg(squad, ("ATT",), ("shooting",), 55)
+                    + 0.30 * skill_avg(squad, ("MID", "ATT"), ("passing", "dribbling"), 55)
+                    + 0.25 * skill_avg(squad, ("ATT", "MID"), ("pace",), 55))
+
+        def defence_rating(squad):
+            # دفاع وبدني المدافعين + تصدي الحارس (defending عنده = ردة فعل وتمركز)
+            return (0.55 * skill_avg(squad, ("DEF",), ("defending", "physical"), 58)
+                    + 0.45 * skill_avg(squad, ("GK",), ("defending", "physical"), 58))
+
         goals = {}
         for pid, opp in ((p1, p2), (p2, p1)):
-            attack = line_avg(squads[pid], ("ATT", "MID"), default=55)
-            defence = line_avg(squads[opp], ("GK", "DEF"), default=62)  # بلا حارس/دفاع دفاعه أضعف
-            lam = 1.35 + (score[pid] - score[opp]) / 35 + (attack - defence) / 28
+            attack = attack_rating(squads[pid])
+            defence = defence_rating(squads[opp])
+            lam = 1.35 + (score[pid] - score[opp]) / 35 + (attack - defence) / 22
             outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
             if not outfield:
                 goals[pid] = 0  # بلا لاعبين ميدانيين لا أهداف، مهما كان الحظ
@@ -763,7 +854,8 @@ class OSMDualBattle:
         for pid in (p1, p2):
             outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
             if len(outfield) >= 2 and random.random() < 0.75:
-                out_c = random.choice(outfield)
+                outfield.sort(key=lambda c: skill_of(c, "stamina") + random.uniform(0, 18))
+                out_c = outfield[0]  # الأقل لياقة يخرج غالبًا
                 pool = [c for c in GLOBAL_PLAYERS_DB.get(out_c.get("position"), [])
                         if c.get("name") not in taken_names]
                 if not pool:
@@ -807,7 +899,7 @@ class OSMDualBattle:
             pool = [c for c in available(pid, minute) if weights.get(c.get("position"), 0) > 0]
             if not pool:
                 return None
-            return random.choices(pool, weights=[weights[c["position"]] * max(0.2, 0.7 + (c.get("ovr", 80) - 75) / 50) for c in pool])[0]
+            return random.choices(pool, weights=[weights[c["position"]] * max(0.15, (skill_of(c, "shooting") + skill_of(c, "pace") + skill_of(c, "dribbling")) / 210) for c in pool])[0]
 
         def pick_assist(pid, minute, scorer_name):
             # الصانع غير المسجل أبدًا، ومتاح في تلك الدقيقة
@@ -816,7 +908,7 @@ class OSMDualBattle:
             if not pool:
                 return None
             weights = {"MID": 5, "ATT": 3, "DEF": 1}
-            return random.choices(pool, weights=[weights[c["position"]] for c in pool])[0]
+            return random.choices(pool, weights=[weights[c["position"]] * max(0.15, (skill_of(c, "passing") + skill_of(c, "dribbling")) / 150) for c in pool])[0]
 
         def make_goal(pid, minute, extra=False):
             scorer = pick_scorer(pid, minute)
@@ -829,7 +921,10 @@ class OSMDualBattle:
             for minute in sorted(random.randint(5, 89) for _ in range(random.randint(3, 4))):
                 shooter = pick_scorer(pid, minute)
                 gk = next((c for c in squads[opp] if c.get("position") == "GK"), None)
-                kind = random.choice(["chance", "save", "yellow"])
+                gk_def = skill_of(gk, "defending", 72) if gk else 60
+                shot = skill_of(shooter, "shooting", 70) if shooter else 70
+                kind = random.choices(["chance", "save", "yellow"],
+                                       weights=[max(0.4, shot / 70), max(0.4, gk_def / 62), 0.85])[0]
                 if kind == "save" and gk and dismissed.get((opp, gk.get("name")), 999) >= minute:
                     events.append({"minute": minute, "type": "save", "team": opp, "player": gk.get("name")})
                 elif kind == "yellow" and shooter and shooter.get("position") != "GK":
@@ -879,9 +974,9 @@ class OSMDualBattle:
             events.append({"minute": 90, "type": "extra_time", "team": None, "player": None})
             et = {}
             for pid, opp in ((p1, p2), (p2, p1)):
-                attack = line_avg(squads[pid], ("ATT", "MID"), default=55)
-                defence = line_avg(squads[opp], ("GK", "DEF"), default=62)
-                lam = 0.45 + (score[pid] - score[opp]) / 90 + (attack - defence) / 70
+                attack = attack_rating(squads[pid])
+                defence = defence_rating(squads[opp])
+                lam = 0.45 + (score[pid] - score[opp]) / 90 + (attack - defence) / 55
                 outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
                 et[pid] = min(2, _poisson(max(0.05, min(1.4, lam)))) if outfield else 0
             et_total = et[p1] + et[p2]
@@ -913,20 +1008,20 @@ class OSMDualBattle:
                 pool = [c for c in roster if c.get("position") in ("ATT", "MID", "DEF")
                         and not (sub and c.get("name") == sub["player"])
                         and (pid, c.get("name")) not in dismissed]  # المستبدَل والمطرود خارج الركلات
-                pool.sort(key=lambda c: -(c.get("ovr") or 80))
+                pool.sort(key=lambda c: -skill_of(c, "shooting", 70))
                 return pool or [{"name": pid, "ovr": 80}]
             takers = {pid: pen_takers(pid) for pid in (p1, p2)}
             gk_ovr = {}
             for pid in (p1, p2):
                 gk = next((c for c in squads[pid] if c.get("position") == "GK"), None)
-                gk_ovr[pid] = (gk.get("ovr") if gk else 72) or 72
+                gk_ovr[pid] = skill_of(gk, "defending", 72) if gk else 72
             round_no = 0
             seq = 0
             while True:
                 round_no += 1
                 for pid, opp in ((p1, p2), (p2, p1)):
                     taker = takers[pid][(round_no - 1) % len(takers[pid])]
-                    chance = 0.74 + ((taker.get("ovr") or 80) - gk_ovr[opp]) / 220
+                    chance = 0.74 + (skill_of(taker, "shooting", 80) - gk_ovr[opp]) / 220
                     scored = random.random() < max(0.5, min(0.92, chance))
                     if scored:
                         pens[pid] += 1
@@ -1005,7 +1100,7 @@ class OSMDualBattle:
         # إحصاءات مشتقة من الأحداث نفسها، لا أرقام منفصلة عنها
         def _count(pid, kind):
             return sum(1 for e in events if e["type"] == kind and e.get("team") == pid)
-        mid_diff = line_avg(squads[p1], ("MID",)) - line_avg(squads[p2], ("MID",))
+        mid_diff = skill_avg(squads[p1], ("MID",), ("passing", "dribbling")) - skill_avg(squads[p2], ("MID",), ("passing", "dribbling"))
         poss1 = max(32, min(68, round(50 + mid_diff * 0.8 + (score[p1] - score[p2]) * 0.3)))
         stats = {}
         for pid, opp in ((p1, p2), (p2, p1)):
@@ -1026,7 +1121,8 @@ class OSMDualBattle:
                 if c.get("position") in ("MGR", "COACH"):
                     continue
                 name = c.get("name")
-                r = 6.0 + ((c.get("ovr") or 75) - 75) / 25
+                key = {"GK": "defending", "DEF": "defending", "MID": "passing", "ATT": "shooting"}.get(c.get("position"), "passing")
+                r = 6.0 + (skill_of(c, key, 75) - 75) / 25
                 r += 0.9 * sum(1 for e in events if e["type"] == "goal" and e.get("player") == name)
                 r += 0.5 * sum(1 for e in events if e["type"] == "goal" and e.get("assist") == name)
                 r += 0.4 * sum(1 for e in events if e["type"] == "save" and e.get("player") == name)
