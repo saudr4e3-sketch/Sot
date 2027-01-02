@@ -44,6 +44,7 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  const inputRef = useRef<HTMLTextAreaElement>(null)
  const typingTimer = useRef<any>(null)
  const typingSent = useRef(0)
+ const typingExpire = useRef<any>(null)
  const stateRef = useRef<any>(state)
  stateRef.current = state
  const f = state?.friend || friend
@@ -65,6 +66,40 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  const merged = { ...next, messages: [...(next.messages || []), ...pending] }
  setState(merged); writeCache(me, friend.username, merged)
  }
+ const applyEvent = (ev: any) => {
+ if (!ev || ev.type === 'state' || (!ev.type && ev.messages)) { applyState(ev); return }
+ if (ev.type === 'refresh') { load(); return }
+ if (ev.type === 'typing') {
+ if (ev.from === me) return
+ clearTimeout(typingExpire.current)
+ setState((cur: any) => cur ? { ...cur, typing: !!ev.typing } : cur)
+ if (ev.typing) typingExpire.current = setTimeout(() => setState((cur: any) => cur ? { ...cur, typing: false } : cur), 5000)
+ return
+ }
+ if (ev.type === 'presence') { setState((cur: any) => cur ? { ...cur, friend: ev.friend } : cur); return }
+ if (ev.type === 'read') {
+ if (ev.reader === me) return
+ const ids = new Set(ev.message_ids || [])
+ setState((cur: any) => {
+ if (!cur) return cur
+ const next = { ...cur, messages: (cur.messages || []).map((m: any) => ids.has(m.id) ? { ...m, read_at: ev.read_at } : m) }
+ writeCache(me, friend.username, next); return next
+ })
+ return
+ }
+ if (ev.type === 'message' && ev.message) {
+ const msg = ev.message
+ clearTimeout(typingExpire.current)
+ setState((cur: any) => {
+ const base = cur || { friend, messages: [] }
+ const msgs = [...(base.messages || [])]
+ const i = msgs.findIndex((m: any) => m.id === msg.id || (msg.client_id && m.client_id === msg.client_id))
+ if (i >= 0) msgs[i] = msg; else msgs.push(msg)
+ const next = { ...base, messages: msgs, typing: msg.from === me ? base.typing : false }
+ writeCache(me, friend.username, next); return next
+ })
+ }
+ }
  const load = async () => {
  try { applyState(await call('/friends/chat/state')); setError('') }
  catch (e: any) { if (!stateRef.current) setError(e?.message || 'تعذر فتح المحادثة') }
@@ -77,10 +112,10 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  if (!r.ok || !r.body) throw new Error('stream')
  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
  for (;;) {
- // مراقب: بث صامت أكثر من 15 ثانية (نبضة كل 10) = انقطع بصمت، أعد الاتصال
+ // مراقب: بث صامت أكثر من 25 ثانية (نبضة كل 10) = انقطع بصمت، أعد الاتصال
  const { done, value } = await Promise.race([
  reader.read(),
- new Promise<any>((_, rej) => setTimeout(() => rej(new Error('stream-stale')), 15000)),
+ new Promise<any>((_, rej) => setTimeout(() => rej(new Error('stream-stale')), 25000)),
  ])
  if (done) break
  buf += dec.decode(value, { stream: true })
@@ -88,7 +123,7 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  while ((i = buf.indexOf('\n\n')) >= 0) {
  const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
  const line = chunk.split('\n').find((l) => l.startsWith('data: '))
- if (line) { try { applyState(JSON.parse(line.slice(6))); setError('') } catch {} }
+ if (line) { try { applyEvent(JSON.parse(line.slice(6))); setError('') } catch {} }
  }
  }
  throw new Error('stream-ended')
@@ -98,7 +133,7 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  const ctrl = new AbortController()
  let alive = true
  ;(async () => { while (alive) { try { await stream(ctrl.signal) } catch { if (!alive) break; load(); await new Promise((r) => setTimeout(r, 800)) } } })()
- const t = setInterval(load, 10000)
+ const t = setInterval(load, 30000)
  // رجوع للصفحة/الاتصال يجلب الجديد فورًا بدل انتظار البث المعلّق
  const wake = () => { if (document.visibilityState === 'visible') load() }
  document.addEventListener('visibilitychange', wake)
@@ -108,7 +143,7 @@ export default function FriendChat({ me, token, friend, onClose, onBlock, onInvi
  document.body.style.overflow = 'hidden'
  return () => {
  alive = false; ctrl.abort()
- clearInterval(t); document.removeEventListener('keydown', onKey)
+ clearInterval(t); clearTimeout(typingExpire.current); document.removeEventListener('keydown', onKey)
  document.removeEventListener('visibilitychange', wake)
  window.removeEventListener('focus', wake); window.removeEventListener('online', wake)
  document.body.style.overflow = ''

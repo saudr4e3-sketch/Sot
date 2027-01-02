@@ -1724,8 +1724,13 @@ def _notify(acct, ntype, title, text, action_url=None, data=None):
     _social_bump(acct.get("username", ""))
     return note
 
-async def _save_acct(acct):
+async def _save_acct(acct, invalidate_chat=True):
     await storage.save(_acct_key(acct["username"]), acct)
+    # أي تغيير حساب (حظر/صداقة/خصوصية) يبطل تحقق الدردشة المخزّن فورًا
+    if invalidate_chat:
+        fn = globals().get("_invalidate_chat_pair")
+        if fn:
+            fn(acct["username"])
     # أيقظ البث بعد الحفظ لا قبله، وإلا قرأ الحالة القديمة وفاته التحديث
     _social_bump(acct["username"])
 
@@ -2119,13 +2124,33 @@ async def notifications_read(req: NotificationsReadRequest):
 
 # ==================== دردشة صديق كاملة: تاريخ دائم وقراءة وكتابة ====================
 CHAT_TYPING = {}
-CHAT_EVENTS = {}  # مفتاح المحادثة -> asyncio.Event لبث لحظي بلا فحص متكرر من الجوال
+CHAT_TYPING_PUBLISHED = {}
+CHAT_SUBS = {}  # مفتاح المحادثة -> طوابير أحداث صغيرة (رسالة/كتابة/قراءة فقط)
 CHAT_LOCKS = {}  # قفل لكل محادثة: رسالتان بنفس اللحظة ما تمسح وحدة الثانية
+CHAT_THREAD_CACHE = {}  # خيط المحادثة بالذاكرة: الإرسال ما يعيد تحميل ٣٠٠ رسالة من Neon
+CHAT_PAIR_CACHE = {}  # تحقق صديق/توكن لثوانٍ: الكتابة كل ثانيتين ما ترجع للقاعدة
+CHAT_PAIR_TTL = 20
 def _chat_lock(a, b):
     return CHAT_LOCKS.setdefault(_chat_key(a, b), asyncio.Lock())
+def _chat_publish(a, b, event):
+    for q in list(CHAT_SUBS.get(_chat_key(a, b), ())):
+        try:
+            q.put_nowait(event)
+        except asyncio.QueueFull:
+            try:
+                q.get_nowait(); q.put_nowait(event)
+            except Exception:
+                pass
 def _chat_bump(a, b):
-    for ev in list(CHAT_EVENTS.get(_chat_key(a, b), ())):
-        ev.set()
+    _chat_publish(a, b, {"type": "refresh"})
+def _invalidate_chat_pair(username):
+    u = str(username or "").strip().upper()
+    for k in [k for k in CHAT_PAIR_CACHE if k[1] == u or k[3] == u]:
+        CHAT_PAIR_CACHE.pop(k, None)
+def _cache_put(cache, key, value, cap=200):
+    cache[key] = value
+    while len(cache) > cap:
+        cache.pop(next(iter(cache)), None)
 
 class FriendChatRequest(BaseModel):
     username: str
@@ -2140,6 +2165,10 @@ def _chat_key(a, b):
     return "CHAT-" + _hashlib.sha256("|".join(pair).encode()).hexdigest()[:40]
 
 async def _load_chat_thread(a, b):
+    ckey = (id(storage), _chat_key(a, b))
+    cached = CHAT_THREAD_CACHE.get(ckey)
+    if isinstance(cached, dict) and isinstance(cached.get("messages"), list):
+        return cached
     thread = await storage.load(_chat_key(a, b))
     if not isinstance(thread, dict) or not isinstance(thread.get("messages"), list):
         # ترحيل رسائل الذاكرة القديمة لهذا الزوج عند أول فتح
@@ -2150,9 +2179,24 @@ async def _load_chat_thread(a, b):
             m.setdefault("delivered_at", m.get("ts"))
             m.setdefault("read_at", None)
         thread = {"users": sorted([a, b]), "messages": legacy[-300:]}
+    _cache_put(CHAT_THREAD_CACHE, ckey, thread)
     return thread
 
-async def _chat_pair(req):
+def _light_acct(acct):
+    return {k: acct.get(k) for k in
+            ("username", "display_name", "player_id", "club", "friends", "blocked",
+             "privacy", "last_seen", "presence_status", "presence_game")}
+
+async def _chat_pair(req, cached=False):
+    ckey = (id(storage), str(req.username or "").strip().upper(),
+            _hashlib.sha256((req.token or "").encode()).hexdigest(),
+            str(req.friend or "").strip().upper())
+    if cached:
+        hit = CHAT_PAIR_CACHE.get(ckey)
+        if hit and hit[0] > time.time():
+            me, target = hit[1], hit[2]
+            PRESENCE[me["username"]] = time.time()
+            return dict(me), dict(target)
     me, target = await asyncio.gather(_auth_acct(req.username, req.token), _find_account(req.friend))
     if not target:
         raise HTTPException(status_code=404, detail="ما لقينا صديقك")
@@ -2164,6 +2208,8 @@ async def _chat_pair(req):
         raise HTTPException(status_code=403, detail="ما تقدر تراسل هذا اللاعب")
     if target["username"] not in _clean_friends(me.get("friends", []), me["username"]):
         raise HTTPException(status_code=403, detail="الدردشة للأصدقاء بس، أضفه أول")
+    _cache_put(CHAT_PAIR_CACHE, ckey,
+               (time.time() + CHAT_PAIR_TTL, _light_acct(me), _light_acct(target)), cap=500)
     return me, target
 
 async def _chat_state(me, target, mark_read=True):
@@ -2172,11 +2218,11 @@ async def _chat_state(me, target, mark_read=True):
 
 async def _chat_state_locked(me, target, mark_read=True):
     thread = await _load_chat_thread(me["username"], target["username"])
-    now = time.time(); changed = False
+    now = time.time(); changed = False; read_ids = []
     for m in thread["messages"]:
         if m.get("to") == me["username"] and not m.get("read_at"):
             if mark_read:
-                m["read_at"] = now; changed = True
+                m["read_at"] = now; changed = True; read_ids.append(m.get("id"))
         if m.get("from") == me["username"] and not m.get("delivered_at"):
             m["delivered_at"] = m.get("ts") or now; changed = True
     notes_changed = False
@@ -2188,11 +2234,13 @@ async def _chat_state_locked(me, target, mark_read=True):
     if changed:
         saves.append(storage.save(_chat_key(me["username"], target["username"]), thread))
     if notes_changed:
-        saves.append(_save_acct(me))
+        saves.append(_save_acct(me, invalidate_chat=False))
     if saves:
         await asyncio.gather(*saves)
-    if changed:
-        _chat_bump(me["username"], target["username"])
+    if read_ids:
+        _chat_publish(me["username"], target["username"],
+                      {"type": "read", "reader": me["username"], "read_at": now,
+                       "message_ids": read_ids})
         _social_bump(me["username"]); _social_bump(target["username"])
     view = _friend_view_from(target, target["username"], me["username"])
     typing_until = float(CHAT_TYPING.get((target["username"], me["username"]), 0))
@@ -2200,6 +2248,33 @@ async def _chat_state_locked(me, target, mark_read=True):
             "version": f"{len(thread['messages'])}:{thread['messages'][-1].get('id','') if thread['messages'] else ''}:{thread['messages'][-1].get('read_at','') if thread['messages'] else ''}",
             "typing": typing_until > now,
             "privacy": _privacy(me), "blocked": False}
+
+async def _mark_chat_read_bg(me_name, target_name):
+    """رسالة وصلت والمحادثة مفتوحة: علّمها مقروءة بالخلفية وابعث حدث قراءة صغير."""
+    try:
+        async with _chat_lock(me_name, target_name):
+            thread = await _load_chat_thread(me_name, target_name)
+            now = time.time(); read_ids = []
+            for m in thread["messages"]:
+                if m.get("to") == me_name and not m.get("read_at"):
+                    m["read_at"] = now; read_ids.append(m.get("id"))
+            if not read_ids:
+                return
+            await storage.save(_chat_key(me_name, target_name), thread)
+        _chat_publish(me_name, target_name,
+                      {"type": "read", "reader": me_name, "read_at": now,
+                       "message_ids": read_ids})
+        _social_bump(me_name); _social_bump(target_name)
+        acct = await storage.load(_acct_key(me_name))
+        if acct:
+            changed = False
+            for n in acct.get("notifications", []):
+                if n.get("type") == "chat" and (n.get("data") or {}).get("from") == target_name and not n.get("read"):
+                    n["read"] = True; changed = True
+            if changed:
+                await _save_acct(acct, invalidate_chat=False)
+    except Exception:
+        pass
 
 @app.post("/friends/chat/state", tags=["Friends"])
 @app.post("/api/friends/chat/state", tags=["Friends"])
@@ -2210,7 +2285,7 @@ async def friend_chat_state(req: FriendChatRequest):
 @app.post("/friends/chat/send", tags=["Friends"])
 @app.post("/api/friends/chat/send", tags=["Friends"])
 async def friend_chat_send(req: FriendChatRequest):
-    me, target = await _chat_pair(req)
+    me, target = await _chat_pair(req, cached=True)
     text = (req.text or "").strip()[:1000]
     if not text:
         raise HTTPException(status_code=400, detail="اكتب رسالة أول")
@@ -2225,56 +2300,78 @@ async def friend_chat_send(req: FriendChatRequest):
         msg = {"id": _secrets.token_hex(8), "client_id": cid, "from": me["username"], "to": target["username"],
                "text": text, "ts": now, "delivered_at": now, "read_at": None}
         thread["messages"] = (thread["messages"] + [msg])[-300:]
-        await storage.save(_chat_key(me["username"], target["username"]), thread)
+        # حفظ الخيط وتجهيز حساب المستقبل للإشعار بالتوازي إن كان التحقق مخزّنًا
+        if "notifications" in target:
+            await storage.save(_chat_key(me["username"], target["username"]), thread)
+            fresh_target = target
+        else:
+            _, fresh_target = await asyncio.gather(
+                storage.save(_chat_key(me["username"], target["username"]), thread),
+                storage.load(_acct_key(target["username"])))
     CHAT_TYPING.pop((me["username"], target["username"]), None)
-    # البث للمستقبل فور حفظ الرسالة، قبل حفظ الإشعار — لا نؤخّر الوصول برحلة قاعدة إضافية
-    _chat_bump(me["username"], target["username"])
-    _notify(target, "chat", f"رسالة من {me.get('display_name') or me['username']} 💬",
-            text[:160], f"/?chat={me['username']}", {"from": me["username"]})
-    asyncio.create_task(_save_acct(target))
+    CHAT_TYPING_PUBLISHED.pop((me["username"], target["username"]), None)
+    # حدث صغير للمستقبل فور حفظ الرسالة، قبل حفظ الإشعار — الوصول ما ينتظر رحلة ثانية
+    _chat_publish(me["username"], target["username"],
+                  {"type": "message", "message": msg, "typing": False,
+                   "from": me["username"]})
+    _social_bump(target["username"]); _social_bump(me["username"])
+    if fresh_target:
+        _notify(fresh_target, "chat", f"رسالة من {me.get('display_name') or me['username']} 💬",
+                text[:160], f"/?chat={me['username']}", {"from": me["username"]})
+        await _save_acct(fresh_target, invalidate_chat=False)
     return {"success": True, "data": {"message": msg}}
 
 @app.post("/friends/chat/typing", tags=["Friends"])
 @app.post("/api/friends/chat/typing", tags=["Friends"])
 async def friend_chat_typing(req: FriendChatRequest):
-    me, target = await _chat_pair(req)
-    was = float(CHAT_TYPING.get((me["username"], target["username"]), 0)) > time.time()
+    me, target = await _chat_pair(req, cached=True)
+    now = time.time(); key = (me["username"], target["username"])
+    was = float(CHAT_TYPING.get(key, 0)) > now
     if req.typing:
-        CHAT_TYPING[(me["username"], target["username"])] = time.time() + 4
+        CHAT_TYPING[key] = now + 4
     else:
-        CHAT_TYPING.pop((me["username"], target["username"]), None)
-    if was != bool(req.typing):
-        _chat_bump(me["username"], target["username"])
+        CHAT_TYPING.pop(key, None); CHAT_TYPING_PUBLISHED.pop(key, None)
+    # حدث كتابة صغير فقط، بلا إعادة حالة/رسائل وبلا قاعدة عند التحقق المخزّن
+    if was != bool(req.typing) or (req.typing and now - CHAT_TYPING_PUBLISHED.get(key, 0) > 2.5):
+        CHAT_TYPING_PUBLISHED[key] = now
+        _chat_publish(me["username"], target["username"],
+                      {"type": "typing", "from": me["username"],
+                       "typing": bool(req.typing)})
     return {"success": True, "data": {"typing": bool(req.typing)}}
 
 @app.post("/friends/chat/stream", tags=["Friends"])
 @app.post("/api/friends/chat/stream", tags=["Friends"])
 async def friend_chat_stream(req: FriendChatRequest):
-    """بث لحظي: حدث عند رسالة/قراءة/كتابة فقط، ونبضة كل 20 ثانية."""
+    """حالة كاملة مرة واحدة، ثم أحداث صغيرة: رسالة/كتابة/قراءة. نبضة ١٠ ثوانٍ بلا قاعدة."""
     me, target = await _chat_pair(req)
     key = _chat_key(me["username"], target["username"])
     async def gen():
         import json as _json
-        last = None
-        while True:
-            # سجّل الحدث قبل حساب الحالة: رسالة تصل أثناء الحساب توقظنا فورًا
-            # بدل أن تضيع وننتظر نبضة العشرين ثانية (سبب تأخر الوصول)
-            ev = asyncio.Event(); CHAT_EVENTS.setdefault(key, set()).add(ev)
-            try:
-                state = await _chat_state(me, target)
-                _fv = state.get("friend") or {}
-                sig = (state.get("version"), state.get("typing"), _fv.get("online"),
-                       _fv.get("status"), _fv.get("game"))
-                if sig != last:
-                    last = sig
-                    yield "data: " + _json.dumps(state, ensure_ascii=False) + "\n\n"
-                if not ev.is_set():
-                    # كتابة تنتهي بعد ٤ ثوانٍ؛ غيرها حدث الرسالة يوقظ فورًا
-                    await asyncio.wait_for(ev.wait(), timeout=4.5 if state.get("typing") else 20)
-            except asyncio.TimeoutError:
-                yield ": ping\n\n"
-            finally:
-                CHAT_EVENTS.get(key, set()).discard(ev)
+        q = asyncio.Queue(maxsize=100)
+        CHAT_SUBS.setdefault(key, set()).add(q)
+        try:
+            state = await _chat_state(me, target)
+            yield "data: " + _json.dumps({"type": "state", **state}, ensure_ascii=False) + "\n\n"
+            pings = 0
+            while True:
+                try:
+                    event = await asyncio.wait_for(q.get(), timeout=10)
+                except asyncio.TimeoutError:
+                    pings += 1
+                    if pings % 3 == 0:
+                        view = _friend_view_from(target, target["username"], me["username"])
+                        yield "data: " + _json.dumps(
+                            {"type": "presence", "friend": view}, ensure_ascii=False) + "\n\n"
+                    else:
+                        yield ": ping\n\n"
+                    continue
+                if event.get("type") == "message":
+                    msg = event.get("message") or {}
+                    if msg.get("to") == me["username"] and not msg.get("read_at"):
+                        asyncio.create_task(_mark_chat_read_bg(me["username"], target["username"]))
+                yield "data: " + _json.dumps(event, ensure_ascii=False) + "\n\n"
+        finally:
+            CHAT_SUBS.get(key, set()).discard(q)
     from fastapi.responses import StreamingResponse
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
