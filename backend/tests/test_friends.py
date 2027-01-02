@@ -210,3 +210,36 @@ class FriendChatFlow(unittest.TestCase):
         run(main.friends_block(main.FriendTargetRequest(username="chatb", token=b["token"], target="chata")))
         with self.assertRaises(Exception):
             run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="بعد الحظر")))
+
+
+class SocialAuditFixes(unittest.TestCase):
+    def setUp(self):
+        self.old = main.storage
+        main.storage = FakeStorage()
+        main.PRESENCE.clear(); main.CHAT_MESSAGES.clear()
+    def tearDown(self):
+        main.storage = self.old
+    def test_diagnostics_hides_database_url(self):
+        import os
+        os.environ["DATABASE_URL"] = "postgresql://u:p@host/db"
+        snap = main.get_diagnostics_snapshot()
+        self.assertNotIn("postgresql://", str(snap["environment_variables"]))
+    def test_legacy_chat_cannot_impersonate_or_read(self):
+        run(main.auth_register(main.AuthRequest(username="legacyone", password="pass1234")))
+        with self.assertRaises(Exception):
+            run(main.send_chat(main.ChatRequest(sender="legacyone", recipient="x", text="هلا")))
+        with self.assertRaises(Exception):
+            run(main.get_chat(me="legacyone", friend="x"))
+    def test_presence_needs_token(self):
+        run(main.auth_register(main.AuthRequest(username="presone", password="pass1234")))
+        main.PRESENCE.clear()
+        run(main.heartbeat(main.PresenceRequest(name="presone")))
+        self.assertNotIn("presone", main.PRESENCE)
+    def test_gzip_skips_stream_paths(self):
+        seen = {}
+        async def inner(scope, receive, send):
+            seen["path"] = scope["path"]
+        mw = main._NoGzipStreamMiddleware(inner)
+        run(mw({"type": "http", "path": "/friends/chat/stream",
+                "headers": [(b"accept-encoding", b"gzip")]}, None, None))
+        self.assertEqual(seen["path"], "/friends/chat/stream")
