@@ -461,6 +461,116 @@
    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7b/ZION_SUZUKI_-_JPN_vs_THA_-_Friendly_Match_-_2024.01.01.jpg",
    "name_ar": "زيون سوزوكي",
    "club_ar": "بارما"
+  },
+  {
+   "name": "David de Gea",
+   "rating": 84,
+   "club": "Fiorentina",
+   "nationality": "Spain",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/David_de_Gea_2017.jpg/500px-David_de_Gea_2017.jpg",
+   "name_ar": "دافيد دي خيا",
+   "club_ar": "فيورنتينا",
+   "image_license": "CC BY-SA 3.0",
+   "image_source": "Wikimedia Commons: David_de_Gea_2017.jpg"
+  },
+  {
+   "name": "Kepa Arrizabalaga",
+   "rating": 82,
+   "club": "Arsenal",
+   "nationality": "Spain",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Kepa_Arrizabalaga_2021_%28cropped%29.jpg/500px-Kepa_Arrizabalaga_2021_%28cropped%29.jpg",
+   "name_ar": "كيبا أريزابالاغا",
+   "club_ar": "أرسنال",
+   "image_license": "CC BY-SA 3.0",
+   "image_source": "Wikimedia Commons: Kepa_Arrizabalaga_2021_(cropped).jpg"
+  },
+  {
+   "name": "José Sá",
+   "rating": 83,
+   "club": "Wolverhampton Wanderers",
+   "nationality": "Portugal",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Jos%C3%A9_S%C3%A1_USMNT_v_Portugal_Mar_31_2026-185_%28cropped%29.jpg/500px-Jos%C3%A9_S%C3%A1_USMNT_v_Portugal_Mar_31_2026-185_%28cropped%29.jpg",
+   "name_ar": "جوزيه سا",
+   "club_ar": "ولفرهامبتون",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: José_Sá_USMNT_v_Portugal_Mar_31_2026-185_(cropped).jpg"
+  },
+  {
+   "name": "Mark Flekken",
+   "rating": 82,
+   "club": "Bayer Leverkusen",
+   "nationality": "Netherlands",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Flekken%2C_Mark_Greuther_F%C3%BCrth_15-16_WP_%28cropped%29.jpg/500px-Flekken%2C_Mark_Greuther_F%C3%BCrth_15-16_WP_%28cropped%29.jpg",
+   "name_ar": "مارك فليكن",
+   "club_ar": "باير ليفركوزن",
+   "image_license": "CC BY-SA 3.0",
+   "image_source": "Wikimedia Commons: Flekken,_Mark_Greuther_Fürth_15-16_WP_(cropped).jpg"
+  },
+  {
+   "name": "Illan Meslier",
+   "rating": 79,
+   "club": "Leeds United",
+   "nationality": "France",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Illan_Meslier_13092025_%2810%29_%28cropped%29.jpg/500px-Illan_Meslier_13092025_%2810%29_%28cropped%29.jpg",
+   "name_ar": "إيلان ميسلييه",
+   "club_ar": "ليدز يونايتد",
+   "image_license": "CC0",
+   "image_source": "Wikimedia Commons: Illan_Meslier_13092025_(10)_(cropped).jpg"
+  },
+  {
+   "name": "Stefan Ortega",
+   "rating": 81,
+   "club": "Manchester City",
+   "nationality": "Germany",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/ManCity20240722-051_%28Ortega%29.jpg/500px-ManCity20240722-051_%28Ortega%29.jpg",
+   "name_ar": "شتيفان أورتيغا",
+   "club_ar": "مانشستر سيتي",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: ManCity20240722-051_(Ortega).jpg"
+  },
+  {
+   "name": "Alexander Nübel",
+   "rating": 83,
+   "club": "VfB Stuttgart",
+   "nationality": "Germany",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Alexander_Nubel_Ecuador_v_Germany_25_June_2026-154.jpg/500px-Alexander_Nubel_Ecuador_v_Germany_25_June_2026-154.jpg",
+   "name_ar": "ألكسندر نوبل",
+   "club_ar": "شتوتغارت",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Alexander_Nubel_Ecuador_v_Germany_25_June_2026-154.jpg"
+  },
+  {
+   "name": "Noah Atubolu",
+   "rating": 81,
+   "club": "SC Freiburg",
+   "nationality": "Germany",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Noah_Atubolu.jpg/500px-Noah_Atubolu.jpg",
+   "name_ar": "نوح أتوبولو",
+   "club_ar": "فرايبورغ",
+   "image_license": "CC BY 4.0",
+   "image_source": "Wikimedia Commons: Noah_Atubolu.jpg"
+  },
+  {
+   "name": "Vanja Milinković-Savić",
+   "rating": 82,
+   "club": "Napoli",
+   "nationality": "Serbia",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Lens_-_Torino_FC_%2802-08-2023%29_50.jpg/500px-Lens_-_Torino_FC_%2802-08-2023%29_50.jpg",
+   "name_ar": "فانيا ميلينكوفيتش سافيتش",
+   "club_ar": "نابولي",
+   "image_license": "CC0",
+   "image_source": "Wikimedia Commons: Lens_-_Torino_FC_(02-08-2023)_50.jpg"
+  },
+  {
+   "name": "Sam Johnstone",
+   "rating": 79,
+   "club": "Wolverhampton Wanderers",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Sam_Johnstone_%28cropped%29.jpg/500px-Sam_Johnstone_%28cropped%29.jpg",
+   "name_ar": "سام جونستون",
+   "club_ar": "ولفرهامبتون",
+   "image_license": "CC BY 2.0",
+   "image_source": "Wikimedia Commons: Sam_Johnstone_(cropped).jpg"
   }
  ],
  "DEF": [
@@ -1101,6 +1211,116 @@
    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Ezri_Konsa_England_v_Panama_27_June_26-259_%28cropped%29.jpg/500px-Ezri_Konsa_England_v_Panama_27_June_26-259_%28cropped%29.jpg",
    "name_ar": "إزري كونسا",
    "club_ar": "أستون فيلا"
+  },
+  {
+   "name": "Harry Maguire",
+   "rating": 82,
+   "club": "Manchester United",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Harry_Maguire_Manchester_United_16_April_2022.jpg/500px-Harry_Maguire_Manchester_United_16_April_2022.jpg",
+   "name_ar": "هاري ماغواير",
+   "club_ar": "مانشستر يونايتد",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Harry_Maguire_Manchester_United_16_April_2022.jpg"
+  },
+  {
+   "name": "Luke Shaw",
+   "rating": 81,
+   "club": "Manchester United",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Luke_Shaw%2C_2026_%28cropped%29.jpg/500px-Luke_Shaw%2C_2026_%28cropped%29.jpg",
+   "name_ar": "لوك شو",
+   "club_ar": "مانشستر يونايتد",
+   "image_license": "CC BY 4.0",
+   "image_source": "Wikimedia Commons: Luke_Shaw,_2026_(cropped).jpg"
+  },
+  {
+   "name": "João Cancelo",
+   "rating": 84,
+   "club": "Al-Hilal",
+   "nationality": "Portugal",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Joao_Cancelo_Croatia_v_Portugal_2_July_2026-220.jpg/500px-Joao_Cancelo_Croatia_v_Portugal_2_July_2026-220.jpg",
+   "name_ar": "جواو كانسيلو",
+   "club_ar": "الهلال",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Joao_Cancelo_Croatia_v_Portugal_2_July_2026-220.jpg"
+  },
+  {
+   "name": "Marcos Llorente",
+   "rating": 84,
+   "club": "Atlético Madrid",
+   "nationality": "Spain",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Marcos_Llorente_France_v_Spain_7.24.26-020.jpg/500px-Marcos_Llorente_France_v_Spain_7.24.26-020.jpg",
+   "name_ar": "ماركوس يورينتي",
+   "club_ar": "أتلتيكو مدريد",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Marcos_Llorente_France_v_Spain_7.24.26-020.jpg"
+  },
+  {
+   "name": "Levi Colwill",
+   "rating": 83,
+   "club": "Chelsea",
+   "nationality": "England",
+   "image": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Levi_Colwill_FIFA_Club_World_Cup_final_extraction.jpg",
+   "name_ar": "ليفي كولويل",
+   "club_ar": "تشيلسي",
+   "image_license": "Public domain",
+   "image_source": "Wikimedia Commons: Levi_Colwill_FIFA_Club_World_Cup_final_extraction.jpg"
+  },
+  {
+   "name": "Jarrad Branthwaite",
+   "rating": 82,
+   "club": "Everton",
+   "nationality": "England",
+   "image": "https://upload.wikimedia.org/wikipedia/commons/8/86/Celebration%21_%2854493257432%29_%28Jarrad_Branthwaite%29.jpg",
+   "name_ar": "جاراد برانثوايت",
+   "club_ar": "إيفرتون",
+   "image_license": "CC BY 2.0",
+   "image_source": "Wikimedia Commons: Celebration!_(54493257432)_(Jarrad_Branthwaite).jpg"
+  },
+  {
+   "name": "Castello Lukeba",
+   "rating": 82,
+   "club": "RB Leipzig",
+   "nationality": "France",
+   "image": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Castello_Lukeba_in_2022.png",
+   "name_ar": "كاستيلو لوكيبا",
+   "club_ar": "لايبزيغ",
+   "image_license": "CC BY-SA 3.0",
+   "image_source": "Wikimedia Commons: Castello_Lukeba_in_2022.png"
+  },
+  {
+   "name": "Dan Burn",
+   "rating": 81,
+   "club": "Newcastle United",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Dan_Burn_England_v_Panama_27_June_26-048.jpg/500px-Dan_Burn_England_v_Panama_27_June_26-048.jpg",
+   "name_ar": "دان بيرن",
+   "club_ar": "نيوكاسل يونايتد",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Dan_Burn_England_v_Panama_27_June_26-048.jpg"
+  },
+  {
+   "name": "Tino Livramento",
+   "rating": 82,
+   "club": "Newcastle United",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Tino_Livramento_07112026_%285%29.jpg/500px-Tino_Livramento_07112026_%285%29.jpg",
+   "name_ar": "تينو ليفرامينتو",
+   "club_ar": "نيوكاسل يونايتد",
+   "image_license": "CC0",
+   "image_source": "Wikimedia Commons: Tino_Livramento_07112026_(5).jpg"
+  },
+  {
+   "name": "Álvaro Carreras",
+   "rating": 82,
+   "club": "Real Madrid",
+   "nationality": "Spain",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/%C3%81lvaroCarreras.jpg/500px-%C3%81lvaroCarreras.jpg",
+   "name_ar": "ألفارو كاريراس",
+   "club_ar": "ريال مدريد",
+   "image_license": "CC BY 3.0",
+   "image_source": "Wikimedia Commons: ÁlvaroCarreras.jpg"
   }
  ],
  "MID": [
@@ -1745,6 +1965,116 @@
    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Brahim_Diaz_Morocco_v_Norway_7_June_2026-36_%28cropped_3-4%29.jpg/500px-Brahim_Diaz_Morocco_v_Norway_7_June_2026-36_%28cropped_3-4%29.jpg",
    "name_ar": "إبراهيم دياز",
    "club_ar": "ريال مدريد"
+  },
+  {
+   "name": "James Maddison",
+   "rating": 84,
+   "club": "Tottenham Hotspur",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/James_Maddison_pre-match_training_%28cropped%29.jpg/500px-James_Maddison_pre-match_training_%28cropped%29.jpg",
+   "name_ar": "جيمس ماديسون",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY 4.0",
+   "image_source": "Wikimedia Commons: James_Maddison_pre-match_training_(cropped).jpg"
+  },
+  {
+   "name": "Dejan Kulusevski",
+   "rating": 84,
+   "club": "Tottenham Hotspur",
+   "nationality": "Sweden",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Sweden-Slovenia_Nations_League_2022-09-27_17_Kulusevski_%28cropped%29.jpg/500px-Sweden-Slovenia_Nations_League_2022-09-27_17_Kulusevski_%28cropped%29.jpg",
+   "name_ar": "ديان كولوسيفسكي",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Sweden-Slovenia_Nations_League_2022-09-27_17_Kulusevski_(cropped).jpg"
+  },
+  {
+   "name": "Mason Mount",
+   "rating": 82,
+   "club": "Manchester United",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Mason_Mount_-_2021-12-08_-_FC_Zenit_Saint_Petersburg_v_Chelsea_F.C.jpg/500px-Mason_Mount_-_2021-12-08_-_FC_Zenit_Saint_Petersburg_v_Chelsea_F.C.jpg",
+   "name_ar": "ميسون ماونت",
+   "club_ar": "مانشستر يونايتد",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Mason_Mount_-_2021-12-08_-_FC_Zenit_Saint_Petersburg_v_Chelsea_F.C.jpg"
+  },
+  {
+   "name": "Mateo Kovačić",
+   "rating": 84,
+   "club": "Manchester City",
+   "nationality": "Croatia",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Mateo_Kovacic_Croatia_v_Portugal_2_July_2026-132.jpg/500px-Mateo_Kovacic_Croatia_v_Portugal_2_July_2026-132.jpg",
+   "name_ar": "ماتيو كوفاتشيتش",
+   "club_ar": "مانشستر سيتي",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Mateo_Kovacic_Croatia_v_Portugal_2_July_2026-132.jpg"
+  },
+  {
+   "name": "João Palhinha",
+   "rating": 83,
+   "club": "Tottenham Hotspur",
+   "nationality": "Portugal",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Joaopalhinha.jpg/500px-Joaopalhinha.jpg",
+   "name_ar": "جواو بالينيا",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY 3.0",
+   "image_source": "Wikimedia Commons: Joaopalhinha.jpg"
+  },
+  {
+   "name": "Amadou Onana",
+   "rating": 83,
+   "club": "Aston Villa",
+   "nationality": "Belgium",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Amadou_Onana_USMNT_v_Belgium_Mar_28_2026-96_%28cropped%29.jpg/500px-Amadou_Onana_USMNT_v_Belgium_Mar_28_2026-96_%28cropped%29.jpg",
+   "name_ar": "أمادو أونانا",
+   "club_ar": "أستون فيلا",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Amadou_Onana_USMNT_v_Belgium_Mar_28_2026-96_(cropped).jpg"
+  },
+  {
+   "name": "Manu Koné",
+   "rating": 83,
+   "club": "AS Roma",
+   "nationality": "France",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Manu_Kone_France_v_Norway_26_June_26-066_%28cropped%29.jpg/500px-Manu_Kone_France_v_Norway_26_June_26-066_%28cropped%29.jpg",
+   "name_ar": "مانو كوني",
+   "club_ar": "روما",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Manu_Kone_France_v_Norway_26_June_26-066_(cropped).jpg"
+  },
+  {
+   "name": "Lucas Bergvall",
+   "rating": 80,
+   "club": "Tottenham Hotspur",
+   "nationality": "Sweden",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Lucas_Bergvall_France_v_Sweden_6.30.26-050.jpg/500px-Lucas_Bergvall_France_v_Sweden_6.30.26-050.jpg",
+   "name_ar": "لوكاس بيرغفال",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Lucas_Bergvall_France_v_Sweden_6.30.26-050.jpg"
+  },
+  {
+   "name": "Pape Matar Sarr",
+   "rating": 82,
+   "club": "Tottenham Hotspur",
+   "nationality": "Senegal",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Pape_Matar_Sarr_France_v_Senegal_16_June_2026-227.jpg/500px-Pape_Matar_Sarr_France_v_Senegal_16_June_2026-227.jpg",
+   "name_ar": "بابي ماتار سار",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Pape_Matar_Sarr_France_v_Senegal_16_June_2026-227.jpg"
+  },
+  {
+   "name": "Thomas Partey",
+   "rating": 83,
+   "club": "Villarreal",
+   "nationality": "Ghana",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Thomas_Partey_5_England_v_Ghana_at_2026_Fifa_World_Cup_by_YantsImages_02_%28cropped%29.jpg/500px-Thomas_Partey_5_England_v_Ghana_at_2026_Fifa_World_Cup_by_YantsImages_02_%28cropped%29.jpg",
+   "name_ar": "توماس بارتي",
+   "club_ar": "فياريال",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Thomas_Partey_5_England_v_Ghana_at_2026_Fifa_World_Cup_by_YantsImages_02_(cropped).jpg"
   }
  ],
  "ATT": [
@@ -2405,6 +2735,94 @@
    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Ferran_Torres_France_v_Spain_7.24.26-237_%28cropped%29.jpg/500px-Ferran_Torres_France_v_Spain_7.24.26-237_%28cropped%29.jpg",
    "name_ar": "فيران توريس",
    "club_ar": "برشلونة"
+  },
+  {
+   "name": "Lionel Messi",
+   "rating": 90,
+   "club": "Inter Miami",
+   "nationality": "Argentina",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg/500px-Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg",
+   "name_ar": "ليونيل ميسي",
+   "club_ar": "إنتر ميامي",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg"
+  },
+  {
+   "name": "Neymar",
+   "rating": 85,
+   "club": "Santos",
+   "nationality": "Brazil",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg/500px-Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg",
+   "name_ar": "نيمار",
+   "club_ar": "سانتوس",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg"
+  },
+  {
+   "name": "Ángel Di María",
+   "rating": 83,
+   "club": "Rosario Central",
+   "nationality": "Argentina",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/NIG-ARG_%285%29.jpg/500px-NIG-ARG_%285%29.jpg",
+   "name_ar": "أنخيل دي ماريا",
+   "club_ar": "روساريو سنترال",
+   "image_license": "CC BY-SA 3.0",
+   "image_source": "Wikimedia Commons: NIG-ARG_(5).jpg"
+  },
+  {
+   "name": "Romelu Lukaku",
+   "rating": 83,
+   "club": "Napoli",
+   "nationality": "Belgium",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Romelu_Lukaku_Belgium_v_USA_6_July_2026-038.jpg/500px-Romelu_Lukaku_Belgium_v_USA_6_July_2026-038.jpg",
+   "name_ar": "روميلو لوكاكو",
+   "club_ar": "نابولي",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Romelu_Lukaku_Belgium_v_USA_6_July_2026-038.jpg"
+  },
+  {
+   "name": "Pierre-Emerick Aubameyang",
+   "rating": 82,
+   "club": "Olympique Marseille",
+   "nationality": "Gabon",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/1_Pierre-Emerick_Aubameyang_%28cropped%29.jpg/500px-1_Pierre-Emerick_Aubameyang_%28cropped%29.jpg",
+   "name_ar": "بيير إيميريك أوباميانغ",
+   "club_ar": "مارسيليا",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: 1_Pierre-Emerick_Aubameyang_(cropped).jpg"
+  },
+  {
+   "name": "Dominic Solanke",
+   "rating": 82,
+   "club": "Tottenham Hotspur",
+   "nationality": "England",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dominic_Solanke_at_Avatar_fire_and_ash_premiere_London_2025.jpg/500px-Dominic_Solanke_at_Avatar_fire_and_ash_premiere_London_2025.jpg",
+   "name_ar": "دومينيك سولانكي",
+   "club_ar": "توتنهام",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Dominic_Solanke_at_Avatar_fire_and_ash_premiere_London_2025.jpg"
+  },
+  {
+   "name": "Amad Diallo",
+   "rating": 82,
+   "club": "Manchester United",
+   "nationality": "Ivory Coast",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Amad_Diallo_Cote_D%27Ivoire_v_Ecuador_14_June_2026-256_%28cropped_2%29.jpg/500px-Amad_Diallo_Cote_D%27Ivoire_v_Ecuador_14_June_2026-256_%28cropped_2%29.jpg",
+   "name_ar": "أماد ديالو",
+   "club_ar": "مانشستر يونايتد",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Amad_Diallo_Cote_D'Ivoire_v_Ecuador_14_June_2026-256_(cropped_2).jpg"
+  },
+  {
+   "name": "Gonçalo Ramos",
+   "rating": 83,
+   "club": "Paris Saint-Germain",
+   "nationality": "Portugal",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Gon%C3%A7alo_Ramos_USMNT_v_Portugal_Mar_31_2026-32_%28cropped%29.jpg/500px-Gon%C3%A7alo_Ramos_USMNT_v_Portugal_Mar_31_2026-32_%28cropped%29.jpg",
+   "name_ar": "غونسالو راموس",
+   "club_ar": "باريس سان جيرمان",
+   "image_license": "CC BY-SA 4.0",
+   "image_source": "Wikimedia Commons: Gonçalo_Ramos_USMNT_v_Portugal_Mar_31_2026-32_(cropped).jpg"
   }
  ],
  "MGR": [

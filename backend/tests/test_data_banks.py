@@ -46,7 +46,7 @@ class DataBanksTest(unittest.TestCase):
 
     def test_auction_bank(self):
         data = json.loads((Path(__file__).parents[1] / "app/data/players.json").read_text())
-        self.assertEqual(sum(len(v) for v in data.values()), 200)
+        self.assertEqual(sum(len(v) for v in data.values()), 350)
         for rows in data.values():
             self.assertEqual(len({r["name"] for r in rows}), len(rows))
             for r in rows:
