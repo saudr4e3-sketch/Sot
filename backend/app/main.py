@@ -221,10 +221,10 @@ def get_diagnostics_snapshot() -> Dict[str, Any]:
     for var in env_vars:
         value = os.environ.get(var)
         if value:
-            if any(secret_word in var for secret_word in ("SECRET", "KEY", "PASSWORD")):
-                env_summary[var] = "***HIDDEN***"
-            else:
+            if var in ("PORT", "ENVIRONMENT", "JWT_ALGORITHM", "MAX_WORKERS", "LOG_LEVEL"):
                 env_summary[var] = value
+            else:
+                env_summary[var] = "***HIDDEN***"
         else:
             env_summary[var] = "[NOT SET]"
 
@@ -794,7 +794,16 @@ app.add_middleware(
     expose_headers=["X-Request-ID", "X-Response-Time", "X-Server-Version"],
 )
 
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+class _NoGzipStreamMiddleware(GZipMiddleware):
+    """GZip يجمّع بث SSE في مخزنه ولا يفرّغه، فتصل الرسائل متأخرة جدًا.
+    البث اللحظي يمر بلا ضغط، وبقية الردود مضغوطة كما هي."""
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path", "").endswith("/stream"):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+app.add_middleware(_NoGzipStreamMiddleware, minimum_size=1000)
 
 if SERVER_INFO["environment"] == "production":
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
@@ -1453,11 +1462,12 @@ class ChatRequest(BaseModel):
 @app.post("/api/presence", tags=["Friends"])
 async def heartbeat(req: PresenceRequest):
     import time as _t
-    PRESENCE[req.name.strip()] = _t.time()
+    # الحضور بحساب مسجل يحتاج توكنه، وإلا أي أحد يظهر غيره متصلًا باسمه
     if req.token:
         acct = await storage.load(_acct_key(req.name))
         if acct and _hmac.compare_digest(
                 _hashlib.sha256(req.token.encode()).hexdigest(), acct.get("token_hash", "")):
+            PRESENCE[acct["username"]] = _t.time()
             acct["last_seen"] = _t.time()
             old = (acct.get("presence_status"), acct.get("presence_game"))
             if req.status in ("online", "in_game", "busy"):
@@ -1488,6 +1498,9 @@ async def send_chat(req: ChatRequest):
     text = req.text.strip()[:300]
     if not text or not req.sender.strip() or not req.recipient.strip():
         raise HTTPException(status_code=400, detail="رسالة ناقصة")
+    # دعوة ضيف فقط: اسم حساب مسجل لا يُنتحل بلا تسجيل دخول
+    if await storage.load(_acct_key(req.sender)):
+        raise HTTPException(status_code=403, detail="سجّل دخولك عشان تدعو باسم حسابك")
     msg = {"from": req.sender.strip(), "to": req.recipient.strip(), "text": text, "ts": _t.time()}
     CHAT_MESSAGES.append(msg)
     try:
@@ -1504,15 +1517,13 @@ async def send_chat(req: ChatRequest):
     except Exception:
         pass
     del CHAT_MESSAGES[:-500]
-    PRESENCE[req.sender.strip()] = _t.time()
     return {"success": True, "data": msg}
 
 @app.get("/chat", tags=["Friends"])
 @app.get("/api/chat", tags=["Friends"])
 async def get_chat(me: str = "", friend: str = ""):
-    msgs = [m for m in CHAT_MESSAGES
-            if (m["from"] == me and m["to"] == friend) or (m["from"] == friend and m["to"] == me)]
-    return {"success": True, "data": msgs[-50:]}
+    # محادثات خاصة لا تُقرأ بلا تسجيل دخول؛ الدردشة الحقيقية في /friends/chat/state
+    raise HTTPException(status_code=403, detail="سجّل دخولك لقراءة محادثاتك")
 
 
 # ==================== حساب ثابت: اسم مستخدم وكلمة مرور مشفرة ====================
@@ -1715,6 +1726,8 @@ def _notify(acct, ntype, title, text, action_url=None, data=None):
 
 async def _save_acct(acct):
     await storage.save(_acct_key(acct["username"]), acct)
+    # أيقظ البث بعد الحفظ لا قبله، وإلا قرأ الحالة القديمة وفاته التحديث
+    _social_bump(acct["username"])
 
 async def _auth_acct(username, token):
     acct = await storage.load(_acct_key(username or ""))
@@ -1858,10 +1871,13 @@ async def friends_stream(req: TokenRequest):
                 fresh = await storage.load(_acct_key(me)) or acct
                 data = {**_public_profile(fresh), **await _social_state(fresh)}
                 sig = _json.dumps([data.get("chat_unread"), data.get("unread"),
-                                   [(f.get("username"), f.get("online"), f.get("unread_chat"),
+                                   [(f.get("username"), f.get("online"), f.get("status"), f.get("game"),
+                                     f.get("unread_chat"),
                                      (f.get("last_message") or {}).get("ts")) for f in data.get("friends", [])],
                                    [r.get("id") for r in data.get("incoming_requests", [])],
-                                   [n.get("id") for n in data.get("notifications", [])[:3]]],
+                                   [r.get("id") for r in data.get("outgoing_requests", [])],
+                                   [b.get("username") for b in data.get("blocked", [])],
+                                   [(n.get("id"), n.get("read")) for n in data.get("notifications", [])[:5]]],
                                   ensure_ascii=False, sort_keys=True)
                 if sig != last:
                     last = sig
@@ -1893,18 +1909,20 @@ async def friends_search(req: FriendSearchRequest):
         keys = await storage.list_keys("ACCT-*")
     except Exception:
         keys = []
+    # استعلام واحد لكل الحسابات بدل رحلة قاعدة لكل حساب (كان البحث ثواني)
+    batch = await _load_many((keys or [])[:1000])
     for k in (keys or [])[:1000]:
-        acct = await storage.load(k)
+        acct = batch.get(k)
         if not acct or acct["username"] == me["username"]:
             continue
         if me["username"] in (acct.get("blocked") or []):
             continue
-        await _ensure_player_id(acct)
         hay = " ".join([acct["username"], acct.get("display_name") or "",
                         acct.get("player_id") or ""]).lower()
         if q not in hay and not (digits and digits in (acct.get("player_id") or "")):
             continue
-        view = await _friend_view(acct["username"], me["username"])
+        await _ensure_player_id(acct)
+        view = _friend_view_from(acct, acct["username"], me["username"])
         view["relation"] = ("friend" if acct["username"] in my_friends else
                             "blocked" if acct["username"] in my_blocked else
                             "pending_out" if acct["username"] in pending_out else
@@ -2239,7 +2257,9 @@ async def friend_chat_stream(req: FriendChatRequest):
             ev = asyncio.Event(); CHAT_EVENTS.setdefault(key, set()).add(ev)
             try:
                 state = await _chat_state(me, target)
-                sig = (state.get("version"), state.get("typing"), (state.get("friend") or {}).get("online"))
+                _fv = state.get("friend") or {}
+                sig = (state.get("version"), state.get("typing"), _fv.get("online"),
+                       _fv.get("status"), _fv.get("game"))
                 if sig != last:
                     last = sig
                     yield "data: " + _json.dumps(state, ensure_ascii=False) + "\n\n"
