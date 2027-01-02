@@ -171,6 +171,7 @@ class FriendChatFlow(unittest.TestCase):
         self.old = main.storage
         main.storage = FakeStorage()
         main.PRESENCE.clear(); main.CHAT_MESSAGES.clear(); main.CHAT_TYPING.clear()
+        main.CHAT_THREAD_CACHE.clear(); main.CHAT_PAIR_CACHE.clear(); main.CHAT_SUBS.clear()
     def tearDown(self):
         main.storage = self.old
     def _register(self, name):
@@ -210,6 +211,36 @@ class FriendChatFlow(unittest.TestCase):
         run(main.friends_block(main.FriendTargetRequest(username="chatb", token=b["token"], target="chata")))
         with self.assertRaises(Exception):
             run(main.friend_chat_send(main.FriendChatRequest(username="chata", token=a["token"], friend="chatb", text="بعد الحظر")))
+
+    def test_small_events_and_cached_typing_send(self):
+        a = self._register("speeda"); b = self._register("speedb")
+        run(main.friends_request(main.FriendTargetRequest(username="speeda", token=a["token"], target="speedb")))
+        sb = run(main.friends_state(main.TokenRequest(username="speedb", token=b["token"])))["data"]
+        run(main.friends_respond(main.FriendRespondRequest(username="speedb", token=b["token"], request_id=sb["incoming_requests"][0]["id"], accept=True)))
+        # فتح المحادثة يعبّي كاش التحقق والخيط
+        run(main.friend_chat_state(main.FriendChatRequest(username="speeda", token=a["token"], friend="speedb")))
+        q = asyncio.Queue(); main.CHAT_SUBS.setdefault(main._chat_key("speeda", "speedb"), set()).add(q)
+        loads = []
+        orig_load = main.storage.load
+        async def counting_load(key):
+            loads.append(key); return await orig_load(key)
+        main.storage.load = counting_load
+        try:
+            run(main.friend_chat_typing(main.FriendChatRequest(username="speeda", token=a["token"], friend="speedb", typing=True)))
+            self.assertEqual(loads, [])  # كتابة بلا أي رحلة قاعدة
+            ev = q.get_nowait()
+            self.assertEqual(ev, {"type": "typing", "from": "speeda", "typing": True})
+            run(main.friend_chat_send(main.FriendChatRequest(username="speeda", token=a["token"], friend="speedb", text="سريع", client_id="s-1")))
+            ev = q.get_nowait()
+            self.assertEqual(ev["type"], "message"); self.assertEqual(ev["message"]["text"], "سريع")
+            self.assertNotIn("messages", ev)  # حدث صغير لا حالة كاملة
+            # الإرسال الثاني: لا تحميل حسابين ولا خيط، فقط حساب المستقبل للإشعار
+            loads.clear()
+            run(main.friend_chat_send(main.FriendChatRequest(username="speeda", token=a["token"], friend="speedb", text="ثانية", client_id="s-2")))
+            self.assertEqual(loads, [main._acct_key("speedb")])
+        finally:
+            main.storage.load = orig_load
+            main.CHAT_SUBS.get(main._chat_key("speeda", "speedb"), set()).discard(q)
 
 
 class SocialAuditFixes(unittest.TestCase):
