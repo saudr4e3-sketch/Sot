@@ -942,7 +942,7 @@ function GamePageInner() {
  <div className="rounded-2xl py-3 px-4 text-center font-black text-white shadow" style={{ background: '#0E6B57' }}>
  الجولة {state.last_result.round}: فاز {state.last_result.winner === me ? 'أنت' : opponentLabel} بـ{state.last_result.card_name} مقابل {money(state.last_result.price)}
  {state.last_result.replacement && (
- <span className="block mt-1 text-sm"> واللاعب الخفي لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position}) ({state.last_result.replacement.replacement_tier})</span>
+ <span className="block mt-1 text-sm"> واللاعب الخفي لـ{state.last_result.replacement.player === me ? 'ك' : opponentLabel}: {state.last_result.replacement.card_name} ({POS_AR[state.last_result.replacement.position] || state.last_result.replacement.position})</span>
  )}
  </div>
  )}

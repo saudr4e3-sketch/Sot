@@ -63,21 +63,21 @@ _SKILL_WEIGHTS = {
 # أسلوب اللاعب المعروف في نسخته الحالية/الأخيرة مع فريقه
 _SKILL_STYLES = {
     "pace": ({"pace": 9, "dribbling": 3, "stamina": 2},
-             "Kylian Mbappé Vinícius Júnior Alphonso Davies Achraf Hakimi Theo Hernández Kyle Walker Rafael Leão Nico Williams Ousmane Dembélé Marcus Rashford Kingsley Coman Jeremie Frimpong Micky van de Ven Pervis Estupiñán Darwin Núñez Erling Haaland Bukayo Saka Rodrygo Firas Al-Brikan Salem Al-Dawsari João Cancelo Tino Livramento Álvaro Carreras Marcos Llorente Amad Diallo Pierre-Emerick Aubameyang Ángel Di María Dejan Kulusevski"),
+             "Kylian Mbappé Vinícius Júnior Cafu Roberto Carlos Thierry Henry Ronaldo Nazário Ronaldinho Romário Pelé Diego Maradona Marco van Basten Alphonso Davies Achraf Hakimi Theo Hernández Kyle Walker Rafael Leão Nico Williams Ousmane Dembélé Marcus Rashford Kingsley Coman Jeremie Frimpong Micky van de Ven Pervis Estupiñán Darwin Núñez Erling Haaland Bukayo Saka Rodrygo Firas Al-Brikan Salem Al-Dawsari João Cancelo Tino Livramento Álvaro Carreras Marcos Llorente Amad Diallo Pierre-Emerick Aubameyang Ángel Di María Dejan Kulusevski"),
     "playmaker": ({"passing": 8, "dribbling": 5, "pace": -8, "defending": -6, "stamina": -5, "shooting": 6},
-             "Kevin De Bruyne Luka Modrić Toni Kroos Bernardo Silva Martin Ødegaard Pedri Bruno Fernandes Trent Alexander-Arnold Joshua Kimmich Hakan Çalhanoğlu Florian Wirtz Jamal Musiala Phil Foden Cole Palmer Lionel Messi Neymar James Maddison Dejan Kulusevski Mateo Kovačić Lucas Bergvall João Cancelo Ángel Di María Mason Mount"),
+             "Kevin De Bruyne Luka Modrić Zinedine Zidane Johan Cruyff Michel Platini Xavi Hernández Andrés Iniesta Andrea Pirlo Lothar Matthäus Kaká Toni Kroos Sergio Busquets Diego Maradona Ronaldinho Pelé Toni Kroos Bernardo Silva Martin Ødegaard Pedri Bruno Fernandes Trent Alexander-Arnold Joshua Kimmich Hakan Çalhanoğlu Florian Wirtz Jamal Musiala Phil Foden Cole Palmer Lionel Messi Neymar James Maddison Dejan Kulusevski Mateo Kovačić Lucas Bergvall João Cancelo Ángel Di María Mason Mount"),
     "finisher": ({"shooting": 8, "physical": 7, "passing": -3, "pace": -2, "dribbling": -10},
-             "Erling Haaland Harry Kane Robert Lewandowski Karim Benzema Cristiano Ronaldo Mohamed Salah Lautaro Martínez Victor Osimhen Alexander Isak Son Heung-min Ivan Toney Alexander Sørloth Luis Suárez Edinson Cavani Zlatan Ibrahimović Saleh Al-Shehri Lionel Messi Romelu Lukaku Pierre-Emerick Aubameyang Dominic Solanke Gonçalo Ramos Ángel Di María"),
+             "Erling Haaland Harry Kane Pelé Diego Maradona Ronaldo Nazário Marco van Basten Gerd Müller Thierry Henry Romário Ronaldinho Zlatan Ibrahimović Gareth Bale Robert Lewandowski Karim Benzema Cristiano Ronaldo Mohamed Salah Lautaro Martínez Victor Osimhen Alexander Isak Son Heung-min Ivan Toney Alexander Sørloth Luis Suárez Edinson Cavani Zlatan Ibrahimović Saleh Al-Shehri Romelu Lukaku Pierre-Emerick Aubameyang Dominic Solanke Gonçalo Ramos Ángel Di María"),
     "wall": ({"defending": 6, "physical": 6, "pace": -7, "passing": -4, "dribbling": -6},
-             "Virgil van Dijk Rúben Dias Antonio Rüdiger Kalidou Koulibaly Thiago Silva Sergio Ramos Pepe Mats Hummels Kim Min-jae Cristian Romero Ibrahima Konaté Ali Al-Bulayhi Hassan Tambakti Harry Maguire Dan Burn Levi Colwill Jarrad Branthwaite Castello Lukeba João Palhinha Thomas Partey Amadou Onana"),
+             "Virgil van Dijk Rúben Dias Paolo Maldini Franz Beckenbauer Franco Baresi Carles Puyol Fabio Cannavaro Alessandro Nesta Philipp Lahm Pepe Mats Hummels Antonio Rüdiger Kalidou Koulibaly Thiago Silva Sergio Ramos Pepe Mats Hummels Kim Min-jae Cristian Romero Ibrahima Konaté Ali Al-Bulayhi Hassan Tambakti Harry Maguire Dan Burn Levi Colwill Jarrad Branthwaite Castello Lukeba João Palhinha Thomas Partey Amadou Onana"),
     "engine": ({"stamina": 9, "defending": 4, "physical": 4},
-             "Federico Valverde Declan Rice N'Golo Kanté Rodri Aurélien Tchouaméni Eduardo Camavinga Moisés Caicedo Ryan Gravenberch Leon Goretzka Casemiro Abdullah Al-Khaibari Marcos Llorente Pape Matar Sarr Amadou Onana Manu Koné Tino Livramento Mason Mount"),
+             "Federico Valverde Declan Rice Lothar Matthäus Philipp Lahm Cafu N'Golo Kanté Rodri Aurélien Tchouaméni Eduardo Camavinga Moisés Caicedo Ryan Gravenberch Leon Goretzka Casemiro Abdullah Al-Khaibari Marcos Llorente Pape Matar Sarr Amadou Onana Manu Koné Tino Livramento Mason Mount"),
     "veteran": ({"pace": -11, "stamina": -9, "passing": 3},
-             "Cristiano Ronaldo Lionel Messi Luka Modrić Toni Kroos Sergio Ramos Thiago Silva Pepe Mats Hummels Manuel Neuer Keylor Navas Hugo Lloris Samir Handanović Rui Patrício Kasper Schmeichel Sergio Busquets Ivan Rakitić Axel Witsel Gareth Bale Zlatan Ibrahimović Luis Suárez Edinson Cavani Ángel Di María Pierre-Emerick Aubameyang Thomas Partey David de Gea Neymar"),
+             "Cristiano Ronaldo Lionel Messi Luka Modrić Sergio Ramos Thiago Silva Manuel Neuer Keylor Navas Hugo Lloris Samir Handanović Rui Patrício Kasper Schmeichel Ivan Rakitić Axel Witsel Luis Suárez Edinson Cavani Ángel Di María Pierre-Emerick Aubameyang Thomas Partey David de Gea Neymar"),
     "sweeper_gk": ({"passing": 9, "pace": 10, "dribbling": 8},
              "Ederson Manuel Neuer Marc-André ter Stegen Alisson Becker Mike Maignan David Raya Kepa Arrizabalaga Stefan Ortega Alexander Nübel Mark Flekken"),
     "shot_stopper": ({"defending": 7, "physical": 4, "passing": -5},
-             "Thibaut Courtois Jan Oblak Gianluigi Donnarumma Emiliano Martínez Yassine Bounou Nick Pope Mohammed Al-Owais David de Gea José Sá Vanja Milinković-Savić Sam Johnstone"),
+             "Thibaut Courtois Jan Oblak Lev Yashin Gianluigi Buffon Iker Casillas Peter Schmeichel Oliver Kahn Edwin van der Sar Gianluigi Donnarumma Emiliano Martínez Yassine Bounou Nick Pope Mohammed Al-Owais David de Gea José Sá Vanja Milinković-Savić Sam Johnstone"),
 }
 def _style_names(blob):
     # الأسماء مفصولة بمسافتين في القوائم أعلاه ضمنيًا عبر التجميع؛ نطابق بالاحتواء
@@ -196,14 +196,14 @@ DEF_ROLE_RB = {
     "Jules Koundé", "Dani Carvajal", "Jeremie Frimpong", "Saud Abdulhamid",
     "Sultan Al-Ghannam", "Denzel Dumfries", "Jurriën Timber", "Reece James",
     "Giovanni Di Lorenzo", "Ben White", "Pedro Porro", "Noussair Mazraoui",
-    "Marcos Llorente", "Tino Livramento",
+    "Marcos Llorente", "Tino Livramento", "Cafu", "Philipp Lahm",
 }
 DEF_ROLE_LB = {
     "Theo Hernández", "Alphonso Davies", "Josko Gvardiol", "Ferland Mendy",
     "Andrew Robertson", "Riccardo Calafiori", "Pervis Estupiñán", "Nuno Mendes",
     "Federico Dimarco", "Marc Cucurella", "Alejandro Grimaldo", "Alejandro Balde",
     "Lucas Hernández", "Destiny Udogie", "Luke Shaw", "João Cancelo",
-    "Dan Burn", "Álvaro Carreras",
+    "Álvaro Carreras", "Roberto Carlos", "Paolo Maldini",
 }
 
 
@@ -255,7 +255,21 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
             overall_raw = overall_from_skills(skills, pos)
             # القوة العامة من المهارات بأوزان المركز، مدموجة بتقييم النسخة
             blended = 0.55 * overall_raw + 0.45 * rating
-            strength = max(45, min(97, round(50 + (blended - 74) * 2.6)))
+            # فئات سعود المخفية بنطاقات منفصلة: أساطير معتزلون (ذروة) فوق
+            # الممتازين الحاليين، ثم المواهب، ثم العاديون. لا تُعرض الفئة.
+            _anchors = [(70, 52), (75, 60), (80, 68), (85, 76), (88, 82),
+                        (90, 86), (92, 90), (93, 92), (95, 95), (98, 99)]
+            strength = _anchors[-1][1]
+            for (x0, y0), (x1, y1) in zip(_anchors, _anchors[1:]):
+                if blended <= x1:
+                    strength = round(y0 + (y1 - y0) * max(0.0, blended - x0) / (x1 - x0))
+                    break
+            strength = max(45, min(99, strength))
+            # نطاق كل فئة ثابت مهما اختلفت مهارات المركز (حارس مثلًا)
+            _band = {"legend": (92, 99), "excellent": (78, 91),
+                     "talent": (68, 77), "ordinary": (52, 67)}.get(item.get("tier"))
+            if _band:
+                strength = max(_band[0], min(_band[1], strength))
             card = {
                 "id": f"{pos.lower()}_{i}",
                 "name": item.get("name_ar") or item["name"],
@@ -264,7 +278,7 @@ def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
                 "role": def_role(item["name"]) if pos == "DEF" else pos,
                 "ovr": strength,
                 "rating": strength,
-                "category": category_for(strength),
+                "tier": item.get("tier"),  # فئة مخفية: بيانات فقط، لا تُعرض أبدًا
                 "skills": skills,  # مخفية: بيانات فقط، تُجرَّد قبل الواجهة
                 "club": item.get("club_ar") or item.get("club", ""),
                 "club_en": item.get("club", ""),
@@ -483,12 +497,38 @@ class OSMDualBattle:
         self._touch(session)
         return entry
 
-    def _replacement_card(self, session, position, reference_ovr=None, price=0):
-        """اللاعب الخفي للخاسر: نفس المركز، حسب نسب الحظ الأصلية.
+    @staticmethod
+    def _hidden_luck_probabilities(price=0):
+        """توزيع شريحة الحظ 10% فقط حسب سعر حسم المزاد.
 
-        أسطوري 20% (قوة 85+)، قوي 30% (76-84)، عادي 40% (75 فأقل)،
-        حظ 10% (أي قوة). ليس أضعف دائمًا؛ قد يكون أقوى من المعروض.
-        مجاني كما فكرة سعود الأصلية.
+        المزاد الرخيص (10M أو أقل): أسطوري 5 نقاط، قوي 3،
+        متوسط/عادي نقطتان. المزاد الغالي (35M أو أكثر): لا أسطوري
+        من شريحة الحظ، قوي نقطتان، متوسط/عادي 8 نقاط. بينهما
+        انتقال تدريجي، فكلما دفع الفائز أكثر قلّت فرصة الخاسر
+        بأسطوري إضافي من الحظ.
+        """
+        try:
+            price = float(price or 0)
+        except (TypeError, ValueError):
+            price = 0
+        cheapness = min(1.0, max(0.0, (35.0 - price) / 25.0))
+        legend = 0.05 * cheapness
+        excellent = 0.02 + 0.01 * cheapness
+        talent_or_ordinary = 0.10 - legend - excellent
+        return {
+            "legend": legend,
+            "excellent": excellent,
+            "talent_or_ordinary": talent_or_ordinary,
+        }
+
+    def _replacement_card(self, session, position, reference_ovr=None, price=0):
+        """اللاعب الخفي للخاسر: نفس المركز، حسب نسب الحظ.
+
+        أسطوري 20% (أسطورة معتزل)، قوي 30% (ممتاز حالي)،
+        متوسط/عادي معًا 40% رغم اختلاف طاقاتهما، وحظ 10%
+        تتوزع حسب غلاء المزاد والمبلغ المدفوع (انظر
+        _hidden_luck_probabilities). ليس أضعف دائمًا؛ قد يكون
+        أقوى من المعروض. الفئة لا تُعرض، ومجاني.
         """
         db_pos = "COACH" if position in ("MGR", "COACH") else position
         used = {c.get("id") for c in session.get("auction_pool", [])}
@@ -504,13 +544,22 @@ class OSMDualBattle:
             return None
         roll = random.random()
         if roll < 0.20:
-            tier, pool = "أسطوري", [c for c in candidates if (c.get("ovr") or 0) >= 85]
+            tier, pool = "أسطوري", [c for c in candidates if c.get("tier") == "legend"]
         elif roll < 0.50:
-            tier, pool = "قوي", [c for c in candidates if 76 <= (c.get("ovr") or 0) <= 84]
+            tier, pool = "قوي", [c for c in candidates if c.get("tier") == "excellent"]
         elif roll < 0.90:
-            tier, pool = "عادي", [c for c in candidates if (c.get("ovr") or 0) <= 75]
+            # المتوسط (موهبة) والعادي شريحة حظ واحدة رغم اختلاف طاقاتهما.
+            tier, pool = "عادي", [c for c in candidates if c.get("tier") in ("talent", "ordinary")]
         else:
-            tier, pool = "حظ", list(candidates)
+            tier = "حظ"
+            luck = self._hidden_luck_probabilities(price)
+            luck_roll = (roll - 0.90) / 0.10
+            if luck_roll < luck["legend"] / 0.10:
+                pool = [c for c in candidates if c.get("tier") == "legend"]
+            elif luck_roll < (luck["legend"] + luck["excellent"]) / 0.10:
+                pool = [c for c in candidates if c.get("tier") == "excellent"]
+            else:
+                pool = [c for c in candidates if c.get("tier") in ("talent", "ordinary")]
         if not pool:  # فئة نفدت بالمركز: أقرب قوة متاحة لفئتها
             target = {"أسطوري": 99, "قوي": 80, "عادي": 60}.get(tier, 80)
             pool = sorted(candidates, key=lambda c: abs((c.get("ovr") or 0) - target))[:3]
@@ -520,7 +569,6 @@ class OSMDualBattle:
         card["position"] = position
         card["replacement"] = True
         card["hidden_player"] = True
-        card["category"] = category_for(card.get("ovr") or 0)
         card["replacement_tier"] = tier
         card["replacement_cost"] = 0
         return card
@@ -569,8 +617,6 @@ class OSMDualBattle:
                 session["players"][loser]["ovr"] = squad_breakdown(session["players"][loser]["squad"])["effective_ovr"]
                 replacement = {"player": loser, "card_name": repl.get("name"),
                                "position": repl.get("position"),
-                               "category": repl.get("category"),
-                               "replacement_tier": repl.get("replacement_tier"),
                                "cost": fee}
                 entry = self._log(session, "replacement", loser, fee,
                                   detail="اللاعب الخفي من نفس المركز حسب نسب الحظ")
@@ -579,7 +625,6 @@ class OSMDualBattle:
             "round": session.get("current_round"),
             "winner": winner,
             "card_name": card.get("name"),
-            "category": card.get("category"),
             "position": card.get("position"),
             "price": paid,
             "replacement": replacement,

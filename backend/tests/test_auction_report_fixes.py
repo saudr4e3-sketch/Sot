@@ -30,10 +30,27 @@ def test_hidden_player_luck_tiers_same_position_full_gk():
             if c.get("replacement"):
                 assert c["hidden_player"] and c["replacement_cost"] == 0
                 tiers[c["replacement_tier"]] = tiers.get(c["replacement_tier"], 0) + 1
-                if c["replacement_tier"] == "أسطوري": assert c["ovr"] >= 76  # أسطوري 85+، وإن نفد بالمركز فأقوى متاح
-                if c["replacement_tier"] == "قوي": assert 76 <= c["ovr"] <= 84
-                if c["replacement_tier"] == "عادي": assert c["ovr"] <= 75
+                if c["position"] != "MGR":
+                    if c["replacement_tier"] == "أسطوري": assert c["tier"] == "legend"
+                    if c["replacement_tier"] == "قوي": assert c["tier"] == "excellent"
+                    if c["replacement_tier"] == "عادي": assert c["tier"] in ("talent", "ordinary")
     assert set(tiers) == {"أسطوري", "قوي", "عادي", "حظ"}, tiers
+
+
+def test_hidden_luck_slice_changes_with_auction_price():
+    cheap = OSMDualBattle._hidden_luck_probabilities(10)
+    middle = OSMDualBattle._hidden_luck_probabilities(22.5)
+    expensive = OSMDualBattle._hidden_luck_probabilities(35)
+    for probs in (cheap, middle, expensive):
+        assert abs(sum(probs.values()) - 0.10) < 1e-9
+    # الشريحة الأساسية ثابتة: 20 أسطوري + 30 قوي + 40 متوسط/عادي معًا.
+    # الـ10 الباقية فقط تتغير: الغلاء يلغي أسطوري الحظ لصالح المتوسط/العادي.
+    assert abs(cheap["legend"] - 0.05) < 1e-9
+    assert abs(cheap["excellent"] - 0.03) < 1e-9
+    assert abs(cheap["talent_or_ordinary"] - 0.02) < 1e-9
+    assert expensive["legend"] == 0
+    assert expensive["talent_or_ordinary"] > cheap["talent_or_ordinary"]
+    assert cheap["legend"] > middle["legend"] > expensive["legend"]
 
 
 def test_timer_starts_full_on_player_turn_after_bot():
@@ -64,7 +81,7 @@ def test_reserve_limit_and_budget_pressure():
 def test_category_without_number_and_arabic_data():
     for cards in GLOBAL_PLAYERS_DB.values():
         for c in cards:
-            assert c["category"] and not any(ch.isdigit() for ch in c["category"])
+            assert "category" not in c  # الفئة مخفية ولا تُعرض
             assert any("\u0600" <= ch <= "\u06ff" for ch in c["name"]), c["name"]
     by_en = {c["name_en"]: c for cards in GLOBAL_PLAYERS_DB.values() for c in cards}
     assert by_en["Ronald Araújo"]["name"] == "رونالد أراوخو"
@@ -72,7 +89,7 @@ def test_category_without_number_and_arabic_data():
     assert by_en["Simone Inzaghi"]["club"] == "الهلال"
     assert by_en["Marcus Rashford"]["club"] == "برشلونة"
     assert by_en["Son Heung-min"]["club"] == "لوس أنجلوس إف سي"
-    assert by_en["Darwin Núñez"]["club"] == "الهلال"
+    assert by_en["Pelé"]["club"] == "سانتوس"
     assert by_en["Karim Benzema"]["club"] == "الاتحاد"
 
 
