@@ -9,7 +9,7 @@ import string
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.drawing_game import WORDS, guess_matches
+from app.drawing_game import WORDS, _norm, guess_matches
 
 router = APIRouter(tags=["Imposter"])
 from app.room_store import load_rooms as _load_rooms
@@ -309,7 +309,8 @@ async def clue(code: str, req: TextReq):
         raise HTTPException(status_code=400, detail="تلميح واحد بس لكل لاعب")
     if not text:
         raise HTTPException(status_code=400, detail="اكتب تلميحك")
-    if guess_matches(text, room["word"]):
+    word_tokens = set(_norm(room["word"]["word"]).split())
+    if guess_matches(text, room["word"]) or (word_tokens and word_tokens <= set(_norm(text).split())):
         raise HTTPException(status_code=400, detail="لا تكتب الكلمة نفسها! لمّح حولها بس")
     room["clues"][name] = text[:80]
     _advance(room)

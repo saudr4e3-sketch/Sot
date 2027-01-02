@@ -16,7 +16,7 @@ class PictureFixTest(unittest.TestCase):
         run(join(JoinReq(code=room["code"], name="ب")))
         by_name = {it["name"]: it for it in BANK}
         room["pictures"]["أ"] = by_name["قطة"]      # حي، بالبيت
-        room["pictures"]["ب"] = by_name["سيارة"]    # وسيلة نقل، مو حي
+        room["pictures"]["ب"] = by_name["دراجة"]    # وسيلة نقل، مو حي
         room["turn"] = "أ"
         return room
 
@@ -33,7 +33,7 @@ class PictureFixTest(unittest.TestCase):
         room = _new_room("أ", True)
         by_name = {it["name"]: it for it in BANK}
         room["pictures"]["أ"] = by_name["قطة"]
-        room["pictures"][BOT] = by_name["سيارة"]
+        room["pictures"][BOT] = by_name["دراجة"]
         room["turn"] = "أ"
         st = run(ask(room["code"], AskReq(name="أ", key="alive")))["data"]
         answers = [m["text"] for m in st["messages"] if m["kind"] == "answer" and m["from"] == BOT]
