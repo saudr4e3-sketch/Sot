@@ -63,21 +63,21 @@ _SKILL_WEIGHTS = {
 # أسلوب اللاعب المعروف في نسخته الحالية/الأخيرة مع فريقه
 _SKILL_STYLES = {
     "pace": ({"pace": 9, "dribbling": 3, "stamina": 2},
-             "Kylian Mbappé Vinícius Júnior Alphonso Davies Achraf Hakimi Theo Hernández Kyle Walker Rafael Leão Nico Williams Ousmane Dembélé Marcus Rashford Kingsley Coman Jeremie Frimpong Micky van de Ven Pervis Estupiñán Darwin Núñez Erling Haaland Bukayo Saka Rodrygo Firas Al-Brikan Salem Al-Dawsari"),
+             "Kylian Mbappé Vinícius Júnior Alphonso Davies Achraf Hakimi Theo Hernández Kyle Walker Rafael Leão Nico Williams Ousmane Dembélé Marcus Rashford Kingsley Coman Jeremie Frimpong Micky van de Ven Pervis Estupiñán Darwin Núñez Erling Haaland Bukayo Saka Rodrygo Firas Al-Brikan Salem Al-Dawsari João Cancelo Tino Livramento Álvaro Carreras Marcos Llorente Amad Diallo Pierre-Emerick Aubameyang Ángel Di María Dejan Kulusevski"),
     "playmaker": ({"passing": 8, "dribbling": 5, "pace": -8, "defending": -6, "stamina": -5, "shooting": 6},
-             "Kevin De Bruyne Luka Modrić Toni Kroos Bernardo Silva Martin Ødegaard Pedri Bruno Fernandes Trent Alexander-Arnold Joshua Kimmich Hakan Çalhanoğlu Florian Wirtz Jamal Musiala Phil Foden Cole Palmer Lionel Messi Neymar"),
+             "Kevin De Bruyne Luka Modrić Toni Kroos Bernardo Silva Martin Ødegaard Pedri Bruno Fernandes Trent Alexander-Arnold Joshua Kimmich Hakan Çalhanoğlu Florian Wirtz Jamal Musiala Phil Foden Cole Palmer Lionel Messi Neymar James Maddison Dejan Kulusevski Mateo Kovačić Lucas Bergvall João Cancelo Ángel Di María Mason Mount"),
     "finisher": ({"shooting": 8, "physical": 7, "passing": -3, "pace": -2, "dribbling": -10},
-             "Erling Haaland Harry Kane Robert Lewandowski Karim Benzema Cristiano Ronaldo Mohamed Salah Lautaro Martínez Victor Osimhen Alexander Isak Son Heung-min Ivan Toney Alexander Sørloth Luis Suárez Edinson Cavani Zlatan Ibrahimović Saleh Al-Shehri"),
+             "Erling Haaland Harry Kane Robert Lewandowski Karim Benzema Cristiano Ronaldo Mohamed Salah Lautaro Martínez Victor Osimhen Alexander Isak Son Heung-min Ivan Toney Alexander Sørloth Luis Suárez Edinson Cavani Zlatan Ibrahimović Saleh Al-Shehri Lionel Messi Romelu Lukaku Pierre-Emerick Aubameyang Dominic Solanke Gonçalo Ramos Ángel Di María"),
     "wall": ({"defending": 6, "physical": 6, "pace": -7, "passing": -4, "dribbling": -6},
-             "Virgil van Dijk Rúben Dias Antonio Rüdiger Kalidou Koulibaly Thiago Silva Sergio Ramos Pepe Mats Hummels Kim Min-jae Cristian Romero Ibrahima Konaté Ali Al-Bulayhi Hassan Tambakti"),
+             "Virgil van Dijk Rúben Dias Antonio Rüdiger Kalidou Koulibaly Thiago Silva Sergio Ramos Pepe Mats Hummels Kim Min-jae Cristian Romero Ibrahima Konaté Ali Al-Bulayhi Hassan Tambakti Harry Maguire Dan Burn Levi Colwill Jarrad Branthwaite Castello Lukeba João Palhinha Thomas Partey Amadou Onana"),
     "engine": ({"stamina": 9, "defending": 4, "physical": 4},
-             "Federico Valverde Declan Rice N'Golo Kanté Rodri Aurélien Tchouaméni Eduardo Camavinga Moisés Caicedo Ryan Gravenberch Leon Goretzka Casemiro Abdullah Al-Khaibari"),
+             "Federico Valverde Declan Rice N'Golo Kanté Rodri Aurélien Tchouaméni Eduardo Camavinga Moisés Caicedo Ryan Gravenberch Leon Goretzka Casemiro Abdullah Al-Khaibari Marcos Llorente Pape Matar Sarr Amadou Onana Manu Koné Tino Livramento Mason Mount"),
     "veteran": ({"pace": -11, "stamina": -9, "passing": 3},
-             "Cristiano Ronaldo Lionel Messi Luka Modrić Toni Kroos Sergio Ramos Thiago Silva Pepe Mats Hummels Manuel Neuer Keylor Navas Hugo Lloris Samir Handanović Rui Patrício Kasper Schmeichel Sergio Busquets Ivan Rakitić Axel Witsel Gareth Bale Zlatan Ibrahimović Luis Suárez Edinson Cavani"),
+             "Cristiano Ronaldo Lionel Messi Luka Modrić Toni Kroos Sergio Ramos Thiago Silva Pepe Mats Hummels Manuel Neuer Keylor Navas Hugo Lloris Samir Handanović Rui Patrício Kasper Schmeichel Sergio Busquets Ivan Rakitić Axel Witsel Gareth Bale Zlatan Ibrahimović Luis Suárez Edinson Cavani Ángel Di María Pierre-Emerick Aubameyang Thomas Partey David de Gea Neymar"),
     "sweeper_gk": ({"passing": 9, "pace": 10, "dribbling": 8},
-             "Ederson Manuel Neuer Marc-André ter Stegen Alisson Becker Mike Maignan David Raya"),
+             "Ederson Manuel Neuer Marc-André ter Stegen Alisson Becker Mike Maignan David Raya Kepa Arrizabalaga Stefan Ortega Alexander Nübel Mark Flekken"),
     "shot_stopper": ({"defending": 7, "physical": 4, "passing": -5},
-             "Thibaut Courtois Jan Oblak Gianluigi Donnarumma Emiliano Martínez Yassine Bounou Nick Pope Mohammed Al-Owais"),
+             "Thibaut Courtois Jan Oblak Gianluigi Donnarumma Emiliano Martínez Yassine Bounou Nick Pope Mohammed Al-Owais David de Gea José Sá Vanja Milinković-Savić Sam Johnstone"),
 }
 def _style_names(blob):
     # الأسماء مفصولة بمسافتين في القوائم أعلاه ضمنيًا عبر التجميع؛ نطابق بالاحتواء
