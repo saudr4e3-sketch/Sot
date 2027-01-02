@@ -141,7 +141,7 @@ def public_state(state):
     match_result = s.pop("match_result", None)
     def _strip(obj):
         if isinstance(obj, dict):
-            for k in ("ovr", "rating", "boost", "tier", "luck_roll", "weaker_by", "replacement_capped"):
+            for k in ("ovr", "rating", "boost", "tier", "luck_roll", "weaker_by", "replacement_capped", "skills", "category"):
                 obj.pop(k, None)
             for v in obj.values():
                 _strip(v)
@@ -150,6 +150,15 @@ def public_state(state):
                 _strip(v)
     _strip(s)
     if match_result is not None:
+        def _strip_skills(obj):
+            if isinstance(obj, dict):
+                obj.pop("skills", None)
+                for v in obj.values():
+                    _strip_skills(v)
+            elif isinstance(obj, list):
+                for v in obj:
+                    _strip_skills(v)
+        _strip_skills(match_result)
         s["match_result"] = match_result
     # مؤقت واحد من الخادم، وواقف أثناء تفكير البوت/المعالجة
     import time as _t
