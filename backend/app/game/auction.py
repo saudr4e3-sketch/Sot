@@ -163,6 +163,40 @@ def _poisson(lam):
             return k
         k+=1
 
+def _draw_goals(lam1, lam2, score_diff, cap=6):
+    """سحب أهداف بقوانين صارمة (قرار سعود 2027-01-02).
+
+    الأوزان 45/25/30 كما هي داخل score_diff، لكن سحب الأهداف يحترم
+    الفرق: الأقوى مجموعًا/أهدافًا متوقعة لا يخسر بفارق هدفين فأكثر
+    إلا نادرًا جدًا، وكلما كبر الفرق صارت تلك النتيجة أندر. الخسارة
+    بفارق هدف تبقى ممكنة (مفاجآت الكرة)، والتعادل والفوز الكبير
+    للأقوى لا يُمسّان.
+    """
+    edge = max(abs(score_diff), 7.0 * abs(lam1 - lam2))
+    stronger_is_1 = score_diff >= 0
+    for _ in range(80):
+        g1 = min(cap, _poisson(max(0.05, lam1)))
+        g2 = min(cap, _poisson(max(0.05, lam2)))
+        margin = (g1 - g2) if stronger_is_1 else (g2 - g1)  # موجب = الأقوى متقدم
+        if margin >= -1:
+            # خسارة الأقوى بهدف واحد مع فرق ضخم جدًا تُخفَّف قليلًا فقط
+            if margin == -1 and edge > 12 and random.random() > math.exp(-0.10 * (edge - 12)):
+                continue
+            return g1, g2
+        # خسارة الأقوى بفارق هدفين فأكثر: قبول نادر يتناقص مع الفرق والفارق
+        accept = math.exp(-0.45 * max(0.0, edge - 2.0) - 0.8 * (-margin - 2))
+        if random.random() < accept:
+            return g1, g2
+    # سقف أمان بعد محاولات كثيرة: لا خسارة كبيرة للأقوى بفرق واضح
+    g1 = min(cap, _poisson(max(0.05, lam1)))
+    g2 = min(cap, _poisson(max(0.05, lam2)))
+    if edge >= 5:
+        if stronger_is_1:
+            g2 = min(g2, g1 + 1)
+        else:
+            g1 = min(g1, g2 + 1)
+    return g1, g2
+
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
 def _player_image(name: str, position: str) -> str:
     """بديل محترم مرسوم محليًا (قميص وأحرف) عند غياب صورة حرة موثقة.
@@ -905,16 +939,23 @@ class OSMDualBattle:
             return (0.55 * skill_avg(squad, ("DEF",), ("defending", "physical"), 58)
                     + 0.45 * skill_avg(squad, ("GK",), ("defending", "physical"), 58))
 
-        goals = {}
+        lam = {}
         for pid, opp in ((p1, p2), (p2, p1)):
             attack = attack_rating(squads[pid])
             defence = defence_rating(squads[opp])
-            lam = 1.35 + (score[pid] - score[opp]) / 35 + (attack - defence) / 22
-            outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
-            if not outfield:
-                goals[pid] = 0  # بلا لاعبين ميدانيين لا أهداف، مهما كان الحظ
-            else:
-                goals[pid] = min(6, _poisson(max(0.1, min(3.8, lam))))
+            # حساسية أعلى للفرق: المجموع والهجوم ضد الدفاع ينعكسان بوضوح
+            lam[pid] = max(0.1, min(3.8, 1.35 + (score[pid] - score[opp]) / 26 + (attack - defence) / 20))
+        outfield_map = {pid: [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
+                        for pid in (p1, p2)}
+        if not outfield_map[p1] and not outfield_map[p2]:
+            goals = {p1: 0, p2: 0}
+        elif not outfield_map[p1]:
+            goals = {p1: 0, p2: min(6, _poisson(lam[p2]))}  # بلا ميدانيين لا أهداف
+        elif not outfield_map[p2]:
+            goals = {p1: min(6, _poisson(lam[p1])), p2: 0}
+        else:
+            g1, g2 = _draw_goals(lam[p1], lam[p2], score[p1] - score[p2])
+            goals = {p1: g1, p2: g2}
 
         # التبديلات تُحسم أولًا: الداخل لاعب دكة حقيقي من نفس المركز،
         # ليس أساسيًا في أيٍّ من التشكيلتين، حتى لا يظهر قبل دخوله
@@ -1048,13 +1089,16 @@ class OSMDualBattle:
         penalties = None
         if extra_time:
             events.append({"minute": 90, "type": "extra_time", "team": None, "player": None})
-            et = {}
+            et_lam = {}
             for pid, opp in ((p1, p2), (p2, p1)):
                 attack = attack_rating(squads[pid])
                 defence = defence_rating(squads[opp])
-                lam = 0.45 + (score[pid] - score[opp]) / 90 + (attack - defence) / 55
-                outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
-                et[pid] = min(2, _poisson(max(0.05, min(1.4, lam)))) if outfield else 0
+                et_lam[pid] = max(0.05, min(1.4, 0.45 + (score[pid] - score[opp]) / 60 + (attack - defence) / 40))
+            if outfield_map[p1] and outfield_map[p2]:
+                e1, e2 = _draw_goals(et_lam[p1], et_lam[p2], score[p1] - score[p2], cap=2)
+                et = {p1: e1, p2: e2}
+            else:
+                et = {pid: (min(2, _poisson(et_lam[pid])) if outfield_map[pid] else 0) for pid in (p1, p2)}
             et_total = et[p1] + et[p2]
             if et_total:
                 minutes = sorted(random.sample(range(92, 121), et_total))
@@ -1171,7 +1215,7 @@ class OSMDualBattle:
             f"قوة الفريق 45٪: {label_tmp[p1]} {ovr[p1]} × 0.45 = {contributions[p1]['strength_points']} نقطة، و{label_tmp[p2]} {ovr[p2]} × 0.45 = {contributions[p2]['strength_points']} نقطة. " + _edge("strength_points", "{who} بفارق {diff} نقطة."),
             f"المدرب 25٪: تكتيك {label_tmp[p1]} {tactic[p1]} × 0.25 = {contributions[p1]['coach_points']}، و{label_tmp[p2]} {tactic[p2]} × 0.25 = {contributions[p2]['coach_points']}. المدرب الأقوى يرفع التكتيك وقوة الفريق معًا.",
             f"الحظ 30٪: {label_tmp[p1]} {luck[p1]} × 0.30 = {contributions[p1]['luck_points']}، و{label_tmp[p2]} {luck[p2]} × 0.30 = {contributions[p2]['luck_points']}. الحظ يقدر يقلب مباراة متقاربة، لكنه ما يلغي فرق قوة كبير دائمًا.",
-            f"المجموع قبل الأهداف: {label_tmp[p1]} {contributions[p1]['total']} مقابل {label_tmp[p2]} {contributions[p2]['total']}، والأهداف تُسحب باحتمالات من هذا الفرق ومن هجوم كل فريق ضد دفاع وحارس خصمه، فالأعلى أرجح لا مضمون.",
+            f"المجموع قبل الأهداف: {label_tmp[p1]} {contributions[p1]['total']} مقابل {label_tmp[p2]} {contributions[p2]['total']}، والأهداف تُسحب باحتمالات تحترم هذا الفرق وهجوم كل فريق ضد دفاع وحارس خصمه: الأقوى قد يتعثر بهدف، لكن خسارته بفارق كبير نادرة جدًا.",
         ]
         # إحصاءات مشتقة من الأحداث نفسها، لا أرقام منفصلة عنها
         def _count(pid, kind):
