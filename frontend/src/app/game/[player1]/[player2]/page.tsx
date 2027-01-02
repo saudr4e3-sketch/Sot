@@ -242,15 +242,20 @@ function GamePageInner() {
  const v = Number(s.version ?? -1);
  if (v >= 0 && v < versionRef.current) return stateRef.current; // رد قديم لا يرجّع الشاشة
  if (v >= 0) versionRef.current = v;
+ // البث المشترك بلا ميزانيات (ميزانية الخصم مخفية للإثارة): احتفظ بميزانيتك
+ const prevBudget = stateRef.current?.players?.[me]?.budget;
+ if (prevBudget !== undefined && s.players?.[me] && s.players[me].budget === undefined) {
+ s = { ...s, players: { ...s.players, [me]: { ...s.players[me], budget: prevBudget } } };
+ }
  setState(s);
  return s;
- }, []);
+ }, [me]);
  const fetchState = useCallback(async (sid: string) => {
- const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/state`, { cache: 'no-store' });
+ const r = await fetch(`${API_BASE}/session/${encodeURIComponent(sid)}/state?viewer=${encodeURIComponent(me)}`, { cache: 'no-store' });
  if (!r.ok) throw new Error('state');
  const j = await r.json();
  return applyState(j?.data || j);
- }, [applyState]);
+ }, [applyState, me]);
 
  const start = useCallback(async () => {
  setPhase('waking');
@@ -380,7 +385,6 @@ function GamePageInner() {
  const myTurn = !state?.turn || state.turn === me;
  const botThinking = !!state?.bot_thinking || busy;
  const timerPaused = botThinking || !!state?.timer_paused;
- const oppBudget = Number(state?.players?.[opponent]?.budget ?? startBudget);
  const remainingRounds = Math.max(0, totalRounds - round);
  const reservePerRound = Number(state?.reserve_per_round || 5);
  const reserve = remainingRounds * reservePerRound;
@@ -599,7 +603,7 @@ function GamePageInner() {
  let out = [...squad];
  shownEvents.filter((e: any) => e.type === 'sub' && e.team === pid).forEach((e: any) => {
  out = out.map((c: any) => c?.name === e.player
- ? { ...c, name: e.player_in, position: e.player_in_position || c.position, image: e.player_in_image || c.image, ovr: e.player_in_ovr ?? c.ovr }
+ ? { ...c, name: e.player_in, position: e.player_in_position || c.position, role: e.player_in_role || c.role, image: e.player_in_image || c.image, ovr: e.player_in_ovr ?? c.ovr }
  : c);
  });
  return out;
@@ -904,9 +908,8 @@ function GamePageInner() {
  </div>
  </div>
 
- <div className="rounded-2xl bg-white p-3 shadow text-sm text-[#0B1E4B] border-[3px] border-[#06122E] space-y-1">
- <p className="font-black"> ميزانيتك {money(myBudget)} · صرفت {money(startBudget - myBudget)} · احتياط الجولات الباقية {money(reserve)} ({remainingRounds}×{reservePerRound}M) · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
- <p className="font-bold">خصمك {opponentLabel}: ميزانيته {money(oppBudget)} · صرف {money(startBudget - oppBudget)}</p>
+ <div className="rounded-xl bg-white px-2.5 py-1.5 shadow text-xs text-[#0B1E4B] border-2 border-[#06122E] space-y-0.5">
+ <p className="font-black">ميزانيتك {money(myBudget)} · احتياط {money(reserve)} · أقصى عرض آمن {money(Math.max(0, maxSafeBid))}</p>
  {canBid && price + 1 > maxSafeBid && <p className="font-black text-red-700"> وصلت حد الاحتياط: أي مزايدة زيادة ممنوعة، انسحب وبيجيك اللاعب الخفي من نفس المركز حسب نسب الحظ.</p>}
  {canBid && price + 1 <= maxSafeBid && price + 10 > maxSafeBid && <p className="font-black text-amber-700"> انتبه: زر +10M يتجاوز احتياطك فهو مقفل.</p>}
  </div>
@@ -965,7 +968,7 @@ function GamePageInner() {
  {/* تشكيلتك حتى الآن */}
  <div className="grid grid-cols-2 gap-2 text-sm">
  <div className="rounded-2xl bg-white p-3 shadow text-[#0B1E4B] border-[3px] border-[#06122E]">
- <p className="font-black mb-1.5">تشكيلتك ({mySquad.length})</p>
+ <p className="font-black mb-1.5 flex items-center justify-between gap-1">تشكيلتك ({mySquad.length})<span className="rounded-full bg-[#0E6B57] text-white text-[11px] px-2 py-0.5"><Num>{money(myBudget)}</Num></span></p>
  {mySquad.length ? mySquad.map((c: any, i: number) => (
  <p key={i} className="font-bold truncate">• {c.name}{c.replacement ? ' ' : ''} <span className="text-[#475569] font-bold">({POS_AR[c.position] || c.position})</span></p>
  )) : <p className="text-[#475569] font-bold">لسه ما خطفت أحد</p>}
@@ -995,7 +998,7 @@ const shortName = (name: string) => {
 
 // توزيع التشكيلة على خطوط الخطة (حارس + دفاع/وسط/هجوم)، ودائمًا 11 خانة
 // حتى لو نقصت التشكيلة: الخانة الفارغة نقطة رمادية باسم المركز.
-function pitchSlots(squad: any[], formation: string) {
+function pitchSlots(squad: any[], formation: string, mine = true) {
  const counts = String(formation || '4-3-3').split('-').map((n) => parseInt(n, 10)).filter((n) => n > 0);
  const lines = counts.length === 3 && counts.reduce((a, b) => a + b, 0) === 10 ? counts : [4, 3, 3];
  const field = (Array.isArray(squad) ? squad : []).filter((c) => ['GK', 'DEF', 'MID', 'ATT'].includes(c?.position));
@@ -1005,7 +1008,22 @@ function pitchSlots(squad: any[], formation: string) {
  picked.forEach((c) => used.add(c));
  return picked;
  };
- const rows: any[][] = [take('GK', 1), take('DEF', lines[0]), take('MID', lines[1]), take('ATT', lines[2])];
+ // خط الدفاع بمراكزه الدقيقة: فريقي تحت يهاجم فوق (يسار الشاشة ظهيره الأيسر)،
+ // والخصم فوق يهاجم تحت فينعكس. الأظهرة على الأطراف والقلوب بالوسط دائمًا.
+ const defs = take('DEF', lines[0]);
+ const byRole = (r: string) => defs.filter((c) => (c.role || 'CB') === r);
+ const defRow: any[] = new Array(lines[0]).fill(null);
+ const leftRole = mine ? 'LB' : 'RB';
+ const rightRole = mine ? 'RB' : 'LB';
+ const put = (list: any[], idxs: number[]) => list.forEach((c) => {
+ const i = idxs.find((j) => !defRow[j]);
+ if (i !== undefined) defRow[i] = c;
+ });
+ put(byRole(leftRole), [0, lines[0] - 1]);
+ put(byRole(rightRole), [lines[0] - 1, 0]);
+ put(byRole('CB'), [1, 2, 0, lines[0] - 1].filter((i) => i < lines[0]));
+ defs.forEach((c) => { if (!defRow.includes(c)) put([c], defRow.map((_, i) => i)); });
+ const rows: any[][] = [take('GK', 1), defRow, take('MID', lines[1]), take('ATT', lines[2])];
  const spare = field.filter((c) => !used.has(c));
  const posOfRow = ['GK', 'DEF', 'MID', 'ATT'];
  const want = [1, lines[0], lines[1], lines[2]];
@@ -1014,7 +1032,7 @@ function pitchSlots(squad: any[], formation: string) {
  while (row.length < want[r]) row.push({ name: '', position: posOfRow[r], placeholder: true });
  });
  return rows.flatMap((row, r) => row.map((c, i) => ({
- name: c.name || '', image: c.image || '', position: posOfRow[r], placeholder: !!c.placeholder,
+ name: c?.name || '', image: c?.image || '', position: posOfRow[r], placeholder: !c || !!c.placeholder,
  row: r, indexInRow: i, rowCount: row.length,
  })));
 }
@@ -1033,8 +1051,8 @@ function MatchPitch({ mySquad, oppSquad, formation, event, minute, live, me, opp
  }, [live]);
  const now = tick * 0.11; // ثوانٍ حركية
  const sides = [
- { id: oppId, mine: false, slots: pitchSlots(oppSquad, formation), rowY: [7, 19, 32, 44] },
- { id: me, mine: true, slots: pitchSlots(mySquad, formation), rowY: [93, 81, 68, 56] },
+ { id: oppId, mine: false, slots: pitchSlots(oppSquad, formation, false), rowY: [7, 19, 32, 44] },
+ { id: me, mine: true, slots: pitchSlots(mySquad, formation, true), rowY: [93, 81, 68, 56] },
  ];
  // فريق الهجمة: في التصدي الحدث باسم الحارس، فالمهاجم هو الطرف الثاني
  const attackId = event?.team
