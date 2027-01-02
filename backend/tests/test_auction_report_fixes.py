@@ -30,9 +30,10 @@ def test_hidden_player_luck_tiers_same_position_full_gk():
             if c.get("replacement"):
                 assert c["hidden_player"] and c["replacement_cost"] == 0
                 tiers[c["replacement_tier"]] = tiers.get(c["replacement_tier"], 0) + 1
-                if c["replacement_tier"] == "أسطوري": assert c["ovr"] >= 76  # أسطوري 85+، وإن نفد بالمركز فأقوى متاح
-                if c["replacement_tier"] == "قوي": assert 76 <= c["ovr"] <= 84
-                if c["replacement_tier"] == "عادي": assert c["ovr"] <= 75
+                if c["position"] != "MGR":
+                    if c["replacement_tier"] == "أسطوري": assert c["tier"] == "legend"
+                    if c["replacement_tier"] == "قوي": assert c["tier"] == "excellent"
+                    if c["replacement_tier"] == "عادي": assert c["tier"] in ("talent", "ordinary")
     assert set(tiers) == {"أسطوري", "قوي", "عادي", "حظ"}, tiers
 
 
@@ -64,7 +65,7 @@ def test_reserve_limit_and_budget_pressure():
 def test_category_without_number_and_arabic_data():
     for cards in GLOBAL_PLAYERS_DB.values():
         for c in cards:
-            assert c["category"] and not any(ch.isdigit() for ch in c["category"])
+            assert "category" not in c  # الفئة مخفية ولا تُعرض
             assert any("\u0600" <= ch <= "\u06ff" for ch in c["name"]), c["name"]
     by_en = {c["name_en"]: c for cards in GLOBAL_PLAYERS_DB.values() for c in cards}
     assert by_en["Ronald Araújo"]["name"] == "رونالد أراوخو"
@@ -72,7 +73,7 @@ def test_category_without_number_and_arabic_data():
     assert by_en["Simone Inzaghi"]["club"] == "الهلال"
     assert by_en["Marcus Rashford"]["club"] == "برشلونة"
     assert by_en["Son Heung-min"]["club"] == "لوس أنجلوس إف سي"
-    assert by_en["Darwin Núñez"]["club"] == "الهلال"
+    assert by_en["Pelé"]["club"] == "سانتوس"
     assert by_en["Karim Benzema"]["club"] == "الاتحاد"
 
 
