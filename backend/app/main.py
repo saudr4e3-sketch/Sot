@@ -1883,7 +1883,8 @@ async def friends_stream(req: TokenRequest):
                     last = sig
                     yield "data: " + _json.dumps(data, ensure_ascii=False) + "\n\n"
                 if not ev.is_set():
-                    await asyncio.wait_for(ev.wait(), timeout=5)
+                    # حدث الرسالة يوقظ فورًا؛ الانتظار الطويل بس نبضة وحضور
+                    await asyncio.wait_for(ev.wait(), timeout=20)
             except asyncio.TimeoutError:
                 yield ": ping\n\n"
             finally:
@@ -2178,17 +2179,21 @@ async def _chat_state_locked(me, target, mark_read=True):
                 m["read_at"] = now; changed = True
         if m.get("from") == me["username"] and not m.get("delivered_at"):
             m["delivered_at"] = m.get("ts") or now; changed = True
-    if changed:
-        await storage.save(_chat_key(me["username"], target["username"]), thread)
-        _chat_bump(me["username"], target["username"])
-        _social_bump(me["username"]); _social_bump(target["username"])
+    notes_changed = False
     if mark_read:
-        notes_changed = False
         for n in me.get("notifications", []):
             if n.get("type") == "chat" and (n.get("data") or {}).get("from") == target["username"] and not n.get("read"):
                 n["read"] = True; notes_changed = True
-        if notes_changed:
-            await _save_acct(me)
+    saves = []
+    if changed:
+        saves.append(storage.save(_chat_key(me["username"], target["username"]), thread))
+    if notes_changed:
+        saves.append(_save_acct(me))
+    if saves:
+        await asyncio.gather(*saves)
+    if changed:
+        _chat_bump(me["username"], target["username"])
+        _social_bump(me["username"]); _social_bump(target["username"])
     view = _friend_view_from(target, target["username"], me["username"])
     typing_until = float(CHAT_TYPING.get((target["username"], me["username"]), 0))
     return {"friend": view, "messages": thread["messages"][-200:],
@@ -2264,7 +2269,8 @@ async def friend_chat_stream(req: FriendChatRequest):
                     last = sig
                     yield "data: " + _json.dumps(state, ensure_ascii=False) + "\n\n"
                 if not ev.is_set():
-                    await asyncio.wait_for(ev.wait(), timeout=5)
+                    # كتابة تنتهي بعد ٤ ثوانٍ؛ غيرها حدث الرسالة يوقظ فورًا
+                    await asyncio.wait_for(ev.wait(), timeout=4.5 if state.get("typing") else 20)
             except asyncio.TimeoutError:
                 yield ": ping\n\n"
             finally:
