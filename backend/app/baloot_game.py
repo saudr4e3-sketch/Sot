@@ -237,7 +237,7 @@ class BidIn(BaseModel):
 class PlayIn(BaseModel):
     name: str = Field(max_length=40); suit: str; rank: str
 class ChatIn(BaseModel):
-    name: str = Field(max_length=40); text: str = Field(max_length=80); to_seat: int = -1; scope: str = "table"
+    name: str = Field(max_length=40); text: str = Field(max_length=80); to_seat: int = -1; scope: str = "table"; msg_id: str = Field(default="", max_length=64)
 class SeatIn(BaseModel):
     name: str = Field(max_length=40); seat: int
 
@@ -1076,7 +1076,10 @@ async def chat(code: str, body: ChatIn):
         if signal:
             _err("ممنوع الإشارة لورقك أو مشروعك أثناء اللعب، خلّها بعد الجولة")
     scope = "partner" if body.scope == "partner" else "table"
-    room["chat"].append({"seat": seat, "name": body.name.strip(), "text": text, "at": time.time(), "scope": scope})
+    # إعادة الإرسال عند انقطاع الشبكة لا تكرر الرسالة ولا الهدية
+    if body.msg_id and any(c.get("msg_id") == body.msg_id for c in room["chat"]):
+        return {"success": True, "data": state(room, body.name.strip())}
+    room["chat"].append({"seat": seat, "name": body.name.strip(), "text": text, "at": time.time(), "scope": scope, "msg_id": body.msg_id})
     if text in GIFTS and 0 <= body.to_seat < 4 and body.to_seat != seat:
         room.setdefault("gifts", []).append({"from_seat": seat, "to_seat": body.to_seat,
             "gift": text, "name": body.name.strip(), "at": time.time()})

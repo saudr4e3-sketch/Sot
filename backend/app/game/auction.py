@@ -94,11 +94,28 @@ def _poisson(lam):
 
 # ==================== قاعدة البيانات الضخمة (اللاعبين والمدربين) ====================
 def _player_image(name: str, position: str) -> str:
-    """صورة بطاقة مولّدة بالاسم (أفاتار أحرف) تعمل دائمًا ولا تنكسر."""
-    colors = {"GK": "0E6B57", "DEF": "2B1A0E", "MID": "B9822E", "ATT": "C63B2A", "COACH": "3B2413", "MGR": "3B2413"}
-    q = urllib.parse.urlencode({"name": name, "background": colors.get(position, "2B1A0E"),
-                                "color": "FFF8E8", "size": 512, "bold": "true", "format": "png"})
-    return f"https://ui-avatars.com/api/?{q}"
+    """بديل محترم مرسوم محليًا (قميص وأحرف) عند غياب صورة حرة موثقة.
+
+    لا خدمة خارجية ولا وجه شخص آخر: SVG أصلي مضمّن يعمل دائمًا.
+    """
+    colors = {"GK": "#0E6B57", "DEF": "#123B7A", "MID": "#B9822E", "ATT": "#C63B2A", "COACH": "#3B2413", "MGR": "#3B2413"}
+    pos_ar = {"GK": "حارس", "DEF": "مدافع", "MID": "وسط", "ATT": "مهاجم", "COACH": "مدرب", "MGR": "مدرب"}
+    initials = "".join(w[0] for w in str(name or "?").split()[:2]) or "؟"
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'>"
+        "<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>"
+        f"<stop offset='0' stop-color='{colors.get(position, '#2B1A0E')}'/>"
+        "<stop offset='1' stop-color='#06122E'/></linearGradient></defs>"
+        "<rect width='512' height='512' fill='url(#g)'/>"
+        "<circle cx='256' cy='196' r='118' fill='rgba(255,248,232,.16)'/>"
+        "<path d='M150 430 L196 318 Q256 288 316 318 L362 430 L316 430 L316 356 L196 356 L196 430Z' fill='#FFF8E8'/>"
+        f"<path d='M196 318 Q256 288 316 318 L300 356 L212 356Z' fill='{colors.get(position, '#2B1A0E')}'/>"
+        "<circle cx='256' cy='212' r='62' fill='#F2C49B'/>"
+        "<path d='M194 206 Q198 146 256 144 Q314 146 318 206 L300 188 Q256 168 212 188Z' fill='#17233B'/>"
+        f"<text x='256' y='472' text-anchor='middle' font-family='sans-serif' font-size='40' font-weight='900' fill='#F7C65C'>{initials} · {pos_ar.get(position, '')}</text>"
+        "</svg>"
+    )
+    return "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg)
 
 
 def load_players_database() -> Dict[str, List[Dict[str, Any]]]:
@@ -737,18 +754,39 @@ class OSMDualBattle:
             else:
                 goals[pid] = min(6, _poisson(max(0.1, min(3.8, lam))))
 
-        # التبديلات تُحسم أولًا حتى لا يسجل/يصنع/يسدد ركلة من خرج،
-        # ولا يظهر البديل قبل دخوله.
+        # التبديلات تُحسم أولًا: الداخل لاعب دكة حقيقي من نفس المركز،
+        # ليس أساسيًا في أيٍّ من التشكيلتين، حتى لا يظهر قبل دخوله
+        # ولا يسجل/يصنع/يسدد ركلة من خرج أو طُرد.
         subs = {}
+        bench = {}
         events = []
+        taken_names = {c.get("name") for pid in (p1, p2) for c in squads[pid]}
         for pid in (p1, p2):
             outfield = [c for c in squads[pid] if c.get("position") in ("DEF", "MID", "ATT")]
             if len(outfield) >= 2 and random.random() < 0.75:
-                out_c, in_c = random.sample(outfield, 2)
+                out_c = random.choice(outfield)
+                pool = [c for c in GLOBAL_PLAYERS_DB.get(out_c.get("position"), [])
+                        if c.get("name") not in taken_names]
+                if not pool:
+                    continue
+                pool.sort(key=lambda c: abs((c.get("ovr") or 75) - ((out_c.get("ovr") or 75) - 3)))
+                in_c = dict(random.choice(pool[:6]))
+                in_c["position"] = out_c.get("position")
+                taken_names.add(in_c.get("name"))
                 sub = {"minute": random.randint(55, 82), "type": "sub", "team": pid,
-                       "player": out_c.get("name"), "player_in": in_c.get("name")}
+                       "player": out_c.get("name"), "player_in": in_c.get("name"),
+                       "player_in_position": in_c.get("position"),
+                       "player_in_image": in_c.get("image"),
+                       "player_in_ovr": in_c.get("ovr")}
                 subs[pid] = sub
+                bench[pid] = in_c
                 events.append(sub)
+
+        # الطرد يُحسم قبل بقية الأحداث: صفراء ثانية = حمراء، والمطرود
+        # لا يظهر في أي حدث بعد دقيقة طرده.
+        yellows = {}
+        dismissed = {}  # (pid, name) -> minute
+        card_events = []
 
         def available(pid, minute):
             sub = subs.get(pid)
@@ -756,9 +794,13 @@ class OSMDualBattle:
             for c in squads[pid]:
                 if sub and c.get("name") == sub["player"] and minute > sub["minute"]:
                     continue
-                if sub and c.get("name") == sub["player_in"] and minute < sub["minute"]:
+                if dismissed.get((pid, c.get("name")), 999) < minute:
                     continue
                 pool.append(c)
+            in_c = bench.get(pid)
+            if in_c and sub and minute > sub["minute"] \
+                    and dismissed.get((pid, in_c.get("name")), 999) >= minute:
+                pool.append(in_c)
             return pool
 
         def pick_scorer(pid, minute):
@@ -784,6 +826,25 @@ class OSMDualBattle:
             return {"minute": minute, "type": "goal", "team": pid, "player": scorer_name,
                     "assist": assist.get("name") if assist else None, **({"extra": True} if extra else {})}
 
+        for pid, opp in ((p1, p2), (p2, p1)):
+            for minute in sorted(random.randint(5, 89) for _ in range(random.randint(3, 4))):
+                shooter = pick_scorer(pid, minute)
+                gk = next((c for c in squads[opp] if c.get("position") == "GK"), None)
+                kind = random.choice(["chance", "save", "yellow"])
+                if kind == "save" and gk and dismissed.get((opp, gk.get("name")), 999) >= minute:
+                    events.append({"minute": minute, "type": "save", "team": opp, "player": gk.get("name")})
+                elif kind == "yellow" and shooter and shooter.get("position") != "GK":
+                    key = (pid, shooter.get("name"))
+                    yellows[key] = yellows.get(key, 0) + 1
+                    if yellows[key] >= 2:
+                        dismissed[key] = minute
+                        events.append({"minute": minute, "type": "red", "team": pid,
+                                       "player": shooter.get("name"), "second_yellow": True})
+                    else:
+                        events.append({"minute": minute, "type": "yellow", "team": pid, "player": shooter.get("name")})
+                elif shooter:
+                    events.append({"minute": minute, "type": "chance", "team": pid, "player": shooter.get("name")})
+
         total_goals = goals[p1] + goals[p2]
         goal_minutes = sorted(random.sample(range(3, 91), min(total_goals, 88))) if total_goals else []
         goal_teams = [p1] * goals[p1] + [p2] * goals[p2]
@@ -797,19 +858,6 @@ class OSMDualBattle:
             if g["minute"] < 90:
                 events.append({"minute": g["minute"] + 1, "type": "var", "team": g["team"],
                                "player": g["player"]})
-        for pid, opp in ((p1, p2), (p2, p1)):
-            for _ in range(random.randint(3, 4)):
-                minute = random.randint(5, 89)
-                shooter = pick_scorer(pid, minute)
-                gk = next((c for c in squads[opp] if c.get("position") == "GK"), None)
-                kind = random.choice(["chance", "save", "yellow"])
-                if kind == "save" and gk:
-                    events.append({"minute": minute, "type": "save", "team": opp, "player": gk.get("name")})
-                elif kind == "yellow" and shooter and shooter.get("position") != "GK":
-                    events.append({"minute": minute, "type": "yellow", "team": pid, "player": shooter.get("name")})
-                elif shooter:
-                    events.append({"minute": minute, "type": "chance", "team": pid, "player": shooter.get("name")})
-
         # ركنيات وأخطاء من لاعبين متاحين في دقيقتها: أحداث غنية صادقة
         for pid in (p1, p2):
             for kind in ("corner", "foul"):
@@ -818,6 +866,14 @@ class OSMDualBattle:
                 if actor:
                     events.append({"minute": minute, "type": kind, "team": pid,
                                    "player": actor.get("name")})
+        for pid in list(subs):
+            sub = subs[pid]
+            if dismissed.get((pid, sub["player"]), 999) <= sub["minute"]:
+                events = [e for e in events if e is not sub
+                          and not (e.get("team") == pid and e.get("player") == sub["player_in"])
+                          and not (e.get("team") == pid and e.get("assist") == sub["player_in"])]
+                del subs[pid]
+                bench.pop(pid, None)
         extra_time = goals[p1] == goals[p2]
         penalties = None
         if extra_time:
@@ -837,8 +893,11 @@ class OSMDualBattle:
                 for minute, pid in zip(minutes, teams):
                     events.append(make_goal(pid, minute, extra=True))
         # ترتيب ونتيجة جارية واحدة صادقة بعد كل الأحداث
-        order = {"goal": 0, "var": 1, "chance": 2, "save": 2, "yellow": 2, "corner": 2, "foul": 2, "sub": 3, "extra_time": 4}
-        events.sort(key=lambda e: (e["minute"], order.get(e["type"], 5)))
+        order = {"goal": 0, "var": 1, "chance": 2, "save": 2, "yellow": 2, "red": 2,
+                 "corner": 2, "foul": 2, "offside": 2, "woodwork": 2, "sub": 3,
+                 "extra_time": 4, "penalties_start": 5, "penalty": 6}
+        events.sort(key=lambda e: (e["minute"], e.get("seq", 0) if e["type"] in ("penalty", "penalties_start") else 0,
+                                   order.get(e["type"], 5)))
         running = {p1: 0, p2: 0}
         for e in events:
             if e["type"] == "goal":
@@ -848,11 +907,13 @@ class OSMDualBattle:
 
         if goals[p1] == goals[p2]:
             pens = {p1: 0, p2: 0}
-            events.append({"minute": 120, "type": "penalties_start", "team": None, "player": None})
+            events.append({"minute": 120, "type": "penalties_start", "team": None, "player": None, "seq": 0})
             def pen_takers(pid):
                 sub = subs.get(pid)
-                pool = [c for c in squads[pid] if c.get("position") in ("ATT", "MID", "DEF")
-                        and not (sub and c.get("name") == sub["player"])]  # المستبدَل خارج الركلات
+                roster = list(squads[pid]) + ([bench[pid]] if pid in bench else [])
+                pool = [c for c in roster if c.get("position") in ("ATT", "MID", "DEF")
+                        and not (sub and c.get("name") == sub["player"])
+                        and (pid, c.get("name")) not in dismissed]  # المستبدَل والمطرود خارج الركلات
                 pool.sort(key=lambda c: -(c.get("ovr") or 80))
                 return pool or [{"name": pid, "ovr": 80}]
             takers = {pid: pen_takers(pid) for pid in (p1, p2)}
@@ -896,6 +957,8 @@ class OSMDualBattle:
                 commentary.append(f"🧤 الدقيقة {m}: تصدٍّ رائع من الحارس {e['player']}!")
             elif e["type"]=="yellow":
                 commentary.append(f"🟨 الدقيقة {m}: بطاقة صفراء على {e['player']}")
+            elif e["type"]=="red":
+                commentary.append(f"🟥 الدقيقة {m}: صفراء ثانية وحمراء! {e['player']} يغادر الملعب")
             elif e["type"]=="sub":
                 commentary.append(f"🔁 الدقيقة {m}: تبديل في {label[e['team']]}: يخرج {e['player']} ويدخل {e.get('player_in')}")
             elif e["type"]=="var":
@@ -955,11 +1018,12 @@ class OSMDualBattle:
                 "corners": _count(pid, "corner"),
                 "fouls": _count(pid, "foul"),
                 "yellows": _count(pid, "yellow"),
+                "reds": _count(pid, "red"),
                 "saves": _count(pid, "save"),
             }
         ratings = {}
         for pid in (p1, p2):
-            for c in squads[pid]:
+            for c in list(squads[pid]) + ([bench[pid]] if pid in bench else []):
                 if c.get("position") in ("MGR", "COACH"):
                     continue
                 name = c.get("name")
@@ -968,6 +1032,7 @@ class OSMDualBattle:
                 r += 0.5 * sum(1 for e in events if e["type"] == "goal" and e.get("assist") == name)
                 r += 0.4 * sum(1 for e in events if e["type"] == "save" and e.get("player") == name)
                 r -= 0.3 * sum(1 for e in events if e["type"] == "yellow" and e.get("player") == name)
+                r -= 1.0 * sum(1 for e in events if e["type"] == "red" and e.get("player") == name)
                 ratings[name] = round(max(4.5, min(9.8, r)), 1)
         man_of_match = max(ratings, key=ratings.get) if ratings else None
         # مدة العرض حسب عدد الأحداث: مباراة هادئة أقصر ومليانة أطول
@@ -981,7 +1046,7 @@ class OSMDualBattle:
             "luck": luck, "score": {k: round(v,1) for k,v in score.items()},
             "breakdown": breakdown, "events": events, "commentary": commentary,
             "extra_time": extra_time, "penalties": penalties,
-            "squads": squads,
+            "squads": squads, "bench": bench,
         }
         session["formation"] = FORMATION
         session["match_result"] = result
