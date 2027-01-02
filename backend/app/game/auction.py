@@ -497,13 +497,38 @@ class OSMDualBattle:
         self._touch(session)
         return entry
 
+    @staticmethod
+    def _hidden_luck_probabilities(price=0):
+        """توزيع شريحة الحظ 10% فقط حسب سعر حسم المزاد.
+
+        المزاد الرخيص (10M أو أقل): أسطوري 5 نقاط، قوي 3،
+        متوسط/عادي نقطتان. المزاد الغالي (35M أو أكثر): لا أسطوري
+        من شريحة الحظ، قوي نقطتان، متوسط/عادي 8 نقاط. بينهما
+        انتقال تدريجي، فكلما دفع الفائز أكثر قلّت فرصة الخاسر
+        بأسطوري إضافي من الحظ.
+        """
+        try:
+            price = float(price or 0)
+        except (TypeError, ValueError):
+            price = 0
+        cheapness = min(1.0, max(0.0, (35.0 - price) / 25.0))
+        legend = 0.05 * cheapness
+        excellent = 0.02 + 0.01 * cheapness
+        talent_or_ordinary = 0.10 - legend - excellent
+        return {
+            "legend": legend,
+            "excellent": excellent,
+            "talent_or_ordinary": talent_or_ordinary,
+        }
+
     def _replacement_card(self, session, position, reference_ovr=None, price=0):
-        """اللاعب الخفي للخاسر: نفس المركز، حسب نسب الحظ الأصلية.
+        """اللاعب الخفي للخاسر: نفس المركز، حسب نسب الحظ.
 
         أسطوري 20% (أسطورة معتزل)، قوي 30% (ممتاز حالي)،
-        عادي 40% (موهبة أو عادي)، حظ 10% (أي فئة).
-        ليس أضعف دائمًا؛ قد يكون أقوى من المعروض. الفئة لا تُعرض.
-        مجاني كما فكرة سعود الأصلية.
+        متوسط/عادي معًا 40% رغم اختلاف طاقاتهما، وحظ 10%
+        تتوزع حسب غلاء المزاد والمبلغ المدفوع (انظر
+        _hidden_luck_probabilities). ليس أضعف دائمًا؛ قد يكون
+        أقوى من المعروض. الفئة لا تُعرض، ومجاني.
         """
         db_pos = "COACH" if position in ("MGR", "COACH") else position
         used = {c.get("id") for c in session.get("auction_pool", [])}
@@ -523,9 +548,18 @@ class OSMDualBattle:
         elif roll < 0.50:
             tier, pool = "قوي", [c for c in candidates if c.get("tier") == "excellent"]
         elif roll < 0.90:
+            # المتوسط (موهبة) والعادي شريحة حظ واحدة رغم اختلاف طاقاتهما.
             tier, pool = "عادي", [c for c in candidates if c.get("tier") in ("talent", "ordinary")]
         else:
-            tier, pool = "حظ", list(candidates)
+            tier = "حظ"
+            luck = self._hidden_luck_probabilities(price)
+            luck_roll = (roll - 0.90) / 0.10
+            if luck_roll < luck["legend"] / 0.10:
+                pool = [c for c in candidates if c.get("tier") == "legend"]
+            elif luck_roll < (luck["legend"] + luck["excellent"]) / 0.10:
+                pool = [c for c in candidates if c.get("tier") == "excellent"]
+            else:
+                pool = [c for c in candidates if c.get("tier") in ("talent", "ordinary")]
         if not pool:  # فئة نفدت بالمركز: أقرب قوة متاحة لفئتها
             target = {"أسطوري": 99, "قوي": 80, "عادي": 60}.get(tier, 80)
             pool = sorted(candidates, key=lambda c: abs((c.get("ovr") or 0) - target))[:3]

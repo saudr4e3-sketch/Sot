@@ -37,6 +37,22 @@ def test_hidden_player_luck_tiers_same_position_full_gk():
     assert set(tiers) == {"أسطوري", "قوي", "عادي", "حظ"}, tiers
 
 
+def test_hidden_luck_slice_changes_with_auction_price():
+    cheap = OSMDualBattle._hidden_luck_probabilities(10)
+    middle = OSMDualBattle._hidden_luck_probabilities(22.5)
+    expensive = OSMDualBattle._hidden_luck_probabilities(35)
+    for probs in (cheap, middle, expensive):
+        assert abs(sum(probs.values()) - 0.10) < 1e-9
+    # الشريحة الأساسية ثابتة: 20 أسطوري + 30 قوي + 40 متوسط/عادي معًا.
+    # الـ10 الباقية فقط تتغير: الغلاء يلغي أسطوري الحظ لصالح المتوسط/العادي.
+    assert abs(cheap["legend"] - 0.05) < 1e-9
+    assert abs(cheap["excellent"] - 0.03) < 1e-9
+    assert abs(cheap["talent_or_ordinary"] - 0.02) < 1e-9
+    assert expensive["legend"] == 0
+    assert expensive["talent_or_ordinary"] > cheap["talent_or_ordinary"]
+    assert cheap["legend"] > middle["legend"] > expensive["legend"]
+
+
 def test_timer_starts_full_on_player_turn_after_bot():
     g, s = _bot_game("hard", seed=3)
     # زايد حتى يرد البوت أو ينسحب؛ بعد الرد مؤقت اللاعب كامل تقريبًا
